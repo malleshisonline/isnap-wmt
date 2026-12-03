@@ -5,7 +5,7 @@ import morgan from 'morgan';
 
 import {env} from './config/env.js';
 import routes from './routes/index.js';
-import { notFound, errorHandler } from '../src/middlewares/errorHandler.js';
+import { notFound, errorHandler } from './middlewares/errorHandler.js';
 
 export const app = express();
 
