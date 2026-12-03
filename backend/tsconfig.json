@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["prisma7.config.ts"]
+  "include": ["prisma.config.ts"]
 }
