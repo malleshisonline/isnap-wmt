@@ -1,9 +1,10 @@
-import './env.js';
+import { env } from './env.js';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import prismaPkg from '@prisma/client';
 
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL,
-});
+const { PrismaClient } = prismaPkg;
+
+// Prisma 7 needs a driver adapter to talk to PostgreSQL
+const adapter = new PrismaPg({ connectionString: env.databaseUrl });
 
 export const prisma = new PrismaClient({ adapter });
