@@ -4,10 +4,188 @@
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// ───────── Enums ─────────
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  WON                    // set only by conversion to seller
+  LOST
+}
+
+enum LeadSource {
+  SOCIAL_MEDIA
+  WEBSITE
+  REFERRAL
+  COLD_CALL
+  OTHER
+}
+
+enum SellerOnboardingStatus {
+  PENDING_AGREEMENT
+  PENDING_BUSINESS_DETAILS
+  PENDING_PRODUCTS
+  COMPLETED
+}
+
+// ───────── Admin ─────────
+
+model Admin {
+  id                 String    @id @default(cuid())
+  name               String
+  email              String    @unique
+  phone              String    @unique
+  passwordHash       String
+  status             Status    @default(ACTIVE)
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  leads   Lead[]
+  sellers Seller[]
+}
+
+// ───────── Master data ─────────
+
+model State {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sellers Seller[]
+}
+
+model Category {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  sampleCsvUrl String?
+  status       Status   @default(ACTIVE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sellers Seller[]
+}
+
+model Service {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  code         String   @unique
+  cost         Decimal  @db.Decimal(10, 2)
+  durationDays Int
+  status       Status   @default(ACTIVE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sellerAssignments SellerService[]
+}
+
+// ───────── Lead ─────────
+
+model Lead {
+  id           String     @id @default(cuid())
+  customerName String
+  phone        String
+  email        String     @unique
+  businessName String?
+  businessType String?
+  source       LeadSource @default(OTHER)
+  referredBy   String?
+  details      String?
+
+  status      LeadStatus @default(NEW)
+  followUpAt  DateTime?
+  lostReason  String?
+  convertedAt DateTime?
+
+  createdById String
+  createdBy   Admin  @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seller Seller?
+
+  @@index([phone])
+  @@index([status])
+  @@index([followUpAt])
+}
+
+// ───────── Seller ─────────
+
+model Seller {
+  // login
+  id                 String    @id @default(cuid())
+  sellerName         String
+  email              String    @unique
+  phone              String    @unique
+  passwordHash       String
+  status             Status    @default(ACTIVE)
+  mustChangePassword Boolean   @default(true)
+  lastLoginAt        DateTime?
+
+  // business
+  businessName    String
+  gstNumber       String? @unique
+  businessLogoUrl String?
+  address         String?
+  pincode         String?
+  city            String
+  referredBy      String?
+
+  stateId String
+  state   State  @relation(fields: [stateId], references: [id])
+
+  categories Category[]
+  serviceAssignments SellerService[]
+
+  // point of contact
+  spocName   String
+  spocMobile String
+  spocEmail  String?
+
+  onboardingStatus SellerOnboardingStatus @default(PENDING_AGREEMENT)
+
+  // links
+  leadId String? @unique
+  lead   Lead?   @relation(fields: [leadId], references: [id])
+
+  createdById String
+  createdBy   Admin  @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([stateId])
+}
+
+model SellerService {
+  id           String   @id @default(cuid())
+  sellerId     String
+  serviceId    String
+  cost         Decimal  @db.Decimal(10, 2)
+  duration     String?
+  numberOfDays Int
+  teamName     String?
+  createdAt    DateTime @default(now())
+
+  seller  Seller  @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([sellerId, serviceId])
+  @@index([serviceId])
 }

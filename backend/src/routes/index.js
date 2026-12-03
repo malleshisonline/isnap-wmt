@@ -15,6 +15,6 @@ router.get("/health", async (req, res) => {
   });
 });
 
-// router.use("/admin", adminRoutes);
+router.use("/admin", adminRoutes);
 
 export default router;
