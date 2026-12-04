@@ -19,6 +19,26 @@ export const getAllLeads = async () =>
     },
   });
 
+export const searchLeads = ({ search, status }) =>
+  prisma.lead.findMany({
+    where: {
+      OR: ["customerName", "businessName", "email", "phone"].map((field) => ({
+        [field]: { contains: search, mode: "insensitive" },
+      })),
+      ...(status ? { status } : {}),
+    },
+    orderBy: { customerName: "asc" },
+    select: {
+      id: true,
+      customerName: true,
+      businessName: true,
+      email: true,
+      phone: true,
+      status: true,
+      followUpAt: true,
+    },
+  });
+
 export const updateLead = async (id, data) =>
   prisma.lead.update({
     where: { id },

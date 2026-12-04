@@ -19,6 +19,11 @@ const leadFields = {
 
 export const leadCreationSchema = z.object(leadFields);
 
+export const leadSearchSchema = z.object({
+  search: z.string().trim().min(1).max(100),
+  status: z.enum(["NEW", "CONTACTED", "FOLLOW_UP", "WON", "LOST"]).optional(),
+});
+
 export const leadUpdateSchema = z
   .object(leadFields)
   .partial()

@@ -6,6 +6,7 @@ import {
   getAllSellers as fetchAllSellers,
   getSellerById,
   getSellerFormOptions as fetchSellerFormOptions,
+  searchSellers as searchSellerRecords,
   updateSeller as updateSellerRecord,
 } from "./adminSeller.service.js";
 import { getSellerLogoUrl, removeSellerLogo } from "./sellerLogo.js";
@@ -25,24 +26,35 @@ export const createSeller = asyncHandler(async (req, res) => {
     ? getSellerLogoUrl(req.file.filename)
     : undefined;
 
-  let result;
   try {
-    result = await createSellerRecord(req.body, req.user.id, businessLogoUrl);
+    const { seller, credentialsSent } = await createSellerRecord(
+      req.body,
+      req.user.id,
+      businessLogoUrl,
+    );
+    console.log(seller,credentialsSent)
+    res.status(201).json({
+      success: true,
+      message: credentialsSent
+        ? "Seller created and credentials emailed"
+        : "Seller created, but the email failed. Use resend-credentials.",
+      data: seller,
+    });
   } catch (error) {
     if (businessLogoUrl) await removeLogoOrReport(businessLogoUrl);
     throw error;
   }
-
-  res.status(201).json({
-    success: true,
-    message: "Seller created",
-    data: result.seller,
-    temporaryPassword: result.temporaryPassword,
-  });
 });
 
 export const getAllSellers = asyncHandler(async (_req, res) => {
   const data = await fetchAllSellers();
+
+  res.status(200).json({ success: true, data });
+});
+
+export const searchSellers = asyncHandler(async (req, res) => {
+  console.log("line 56",req.body)
+  const data = await searchSellerRecords(req.body);
 
   res.status(200).json({ success: true, data });
 });

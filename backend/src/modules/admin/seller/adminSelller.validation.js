@@ -55,6 +55,11 @@ const sellerFields = {
 };
 
 export const sellerCreateSchema = z.object(sellerFields);
+export const sellerSearchSchema = z.object({
+  search: z.string().trim().min(1).max(100),
+  status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+});
+
 export const sellerUpdateSchema = z
   .object({
     ...sellerFields,

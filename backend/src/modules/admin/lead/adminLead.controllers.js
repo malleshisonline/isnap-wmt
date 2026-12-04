@@ -3,6 +3,7 @@ import {
   deleteLead as deleteLeadRecord,
   getAllLeads as fetchAllLeads,
   leadCreation,
+  searchLeads as searchLeadRecords,
   updateLead as updateLeadRecord,
 } from "./adminLead.service.js";
 
@@ -23,6 +24,12 @@ export const getAllLeads = asyncHandler(async (req, res) => {
     success: true,
     data,
   });
+});
+
+export const searchLeads = asyncHandler(async (req, res) => {
+  const data = await searchLeadRecords(req.body);
+
+  res.status(200).json({ success: true, data });
 });
 
 export const updateLead = asyncHandler(async (req, res) => {

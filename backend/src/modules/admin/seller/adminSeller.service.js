@@ -1,4 +1,5 @@
 import { prisma } from "../../../config/db.js";
+import { sendSellerCredentials } from "../../../services/email/index.js";
 import ApiError from "../../../utils/ApiError.js";
 import { generatePassword } from "../../../utils/generatePassword.js";
 import { hashPassword } from "../../../utils/password.js";
@@ -117,14 +118,44 @@ export const createSeller = async (data, createdById, businessLogoUrl) => {
       select: sellerSelect,
     });
   });
-
-  return { seller, temporaryPassword };
+  let credentialsSent = true;
+  try {
+    await sendSellerCredentials({
+      email: seller.email,
+      businessName: seller.businessName,
+      password: temporaryPassword,
+      services: seller.services,
+    });
+  } catch (err) {
+    console.error("Credentials email failed:", err.message);
+    credentialsSent = false;
+  }
+  return { seller, credentialsSent };
 };
 
 export const getAllSellers = () =>
   prisma.seller.findMany({
     orderBy: { createdAt: "desc" },
     select: sellerSelect,
+  });
+
+export const searchSellers = ({ search, status }) =>
+  prisma.seller.findMany({
+    where: {
+      OR: ["sellerName", "businessName", "email", "phone"].map((field) => ({
+        [field]: { contains: search, mode: "insensitive" },
+      })),
+      ...(status ? { status } : {}),
+    },
+    orderBy: { sellerName: "asc" },
+    select: {
+      id: true,
+      sellerName: true,
+      businessName: true,
+      email: true,
+      phone: true,
+      status: true,
+    },
   });
 
 export const getSellerFormOptions = async () => {
@@ -175,13 +206,7 @@ export const getSellerById = async (id) => {
 };
 
 export const updateSeller = async (id, data, businessLogoUrl) => {
-  const {
-    services,
-    leadId,
-    stateId,
-    removeBusinessLogo,
-    ...sellerData
-  } = data;
+  const { services, leadId, stateId, removeBusinessLogo, ...sellerData } = data;
 
   return prisma.$transaction(async (tx) => {
     const currentSeller = await tx.seller.findUnique({
@@ -192,7 +217,10 @@ export const updateSeller = async (id, data, businessLogoUrl) => {
 
     if (leadId !== undefined && leadId !== currentSeller.leadId) {
       if (currentSeller.leadId) {
-        throw new ApiError(409, "A seller's lead association cannot be changed");
+        throw new ApiError(
+          409,
+          "A seller's lead association cannot be changed",
+        );
       }
       if (leadId) {
         await convertLeadToSeller(tx, leadId);

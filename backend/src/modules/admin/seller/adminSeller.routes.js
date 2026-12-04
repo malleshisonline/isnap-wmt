@@ -5,14 +5,17 @@ import {
   getAllSellers,
   getSeller,
   getSellerFormOptions,
+  searchSellers,
   updateSeller,
 } from "./adminSeller.controllers.js";
 import {
   sellerCreateSchema,
+  sellerSearchSchema,
   sellerUpdateSchema,
   validateSellerBody,
 } from "./adminSelller.validation.js";
 import { uploadSellerLogo, verifySellerLogo } from "./sellerLogo.js";
+import validateBody from "../../../middlewares/validateBody.js";
 
 const router = Router();
 
@@ -23,6 +26,7 @@ router.post(
   validateSellerBody(sellerCreateSchema),
   createSeller,
 );
+router.post("/search", validateBody(sellerSearchSchema), searchSellers);
 router.get("/options", getSellerFormOptions);
 router.get("/", getAllSellers);
 router.get("/:id", getSeller);
