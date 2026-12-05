@@ -20,7 +20,6 @@ export const authenticateAdmin = async ({ email, password }) => {
   const passwordMatches = admin
     ? await comparePassword(password, admin.passwordHash)
     : false;
-  console.log(email,password)
   if (!admin || !passwordMatches || admin.status !== "ACTIVE") {
     throw new ApiError(401, "Invalid email or password");
   }

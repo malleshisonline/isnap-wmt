@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../config/db.js";
 import adminRoutes from './admin.routes.js';
+import sellerRoutes from './seller.routes.js';
 
 const router = Router();
 
@@ -16,5 +17,6 @@ router.get("/health", async (req, res) => {
 });
 
 router.use("/admin", adminRoutes);
+router.use("/seller", sellerRoutes);
 
 export default router;

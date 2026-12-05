@@ -7,4 +7,11 @@ export const signToken = (user) =>
     expiresIn: env.jwt.expiresIn,
   });
 
+export const signPasswordResetToken = (sellerId, passwordHash) =>
+  jwt.sign(
+    { role: 'SELLER', purpose: 'PASSWORD_RESET', passwordHash },
+    env.jwt.secret,
+    { subject: sellerId, expiresIn: '30m' },
+  );
+
 export const verifyToken = (token) => jwt.verify(token, env.jwt.secret);
