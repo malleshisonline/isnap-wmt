@@ -1,12 +1,130 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+  SELLER
+}
+
+enum AccountStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id              String        @id @default(cuid())
+  name            String
+  email           String        @unique
+  passwordHash    String?
+  role            Role
+  accountStatus   AccountStatus @default(INVITED)
+  emailVerifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  verificationTokens EmailVerificationToken[]
+
+  sellerProfile   SellerProfile?
+  employeeProfile EmployeeProfile?
+  managerProfile  ManagerProfile?
+}
+
+model SellerProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  // Business information
+  businessName     String
+  sellerName       String
+  mobileNumber     String
+  contactEmail     String
+  spocName         String
+  spocMobileNumber String
+
+  // Business address
+  state           String
+  city            String
+  gstNumber       String
+  referredBy      String?
+  address         String?
+  businessLogoUrl String?
+
+  // Contract tracking
+  isContracted Boolean   @default(false)
+  contractedAt DateTime?
+
+  // Seller assignments
+  managerId String?
+  manager   ManagerProfile? @relation("ManagerSellers", fields: [managerId], references: [id], onDelete: SetNull)
+
+  employees EmployeeProfile[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([managerId])
+  @@index([businessName])
+  @@index([mobileNumber])
+  @@index([gstNumber])
+  @@index([isContracted])
+}
+
+model EmployeeProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  employeeCode String? @unique
+  department   String?
+  designation  String?
+
+  // Employee may be assigned to a seller
+  sellerId String?
+  seller   SellerProfile? @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId])
+}
+
+model ManagerProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  managerCode String? @unique
+  department  String?
+
+  // A manager can oversee multiple sellers
+  sellers SellerProfile[] @relation("ManagerSellers")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

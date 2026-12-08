@@ -1,0 +1,277 @@
+# iSnap WMT Backend — Postman Guide
+
+This guide covers the API routes currently mounted by the backend. It is for local development and testing; it is not an API specification for routes that are not yet mounted.
+
+## Run locally
+
+From the `backend` directory:
+
+```powershell
+Copy-Item .env.example .env
+npm install
+npx prisma generate
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Set `DATABASE_URL` and replace the example `SESSION_SECRET` in `.env`. Set `FRONTEND_URL` to the web app origin. For invitation email delivery, configure the SMTP variables with your provider's values; never commit `.env` or paste credentials into Postman or chat.
+
+The API listens on `http://localhost:5000` by default.
+
+## Postman environment
+
+Create a Postman environment with:
+
+| Variable | Local value |
+|---|---|
+| `baseUrl` | `http://localhost:5000` |
+| `adminEmail` | `admin@isnap.local` |
+| `adminPassword` | `Password@123` |
+| `inviteEmail` | An inbox you control for testing invitations |
+| `userId` | Copy from the create-user response |
+| `invitationToken` | Copy from the invitation link |
+
+The seeded credentials are for local development only. Change or remove them outside a disposable local database.
+
+### Session cookies
+
+Login uses a server-side session, not a bearer token. After login, Postman should retain the `isnap.sid` cookie for `localhost` and send it on later requests. Keep the host consistent: do not switch between `localhost` and `127.0.0.1`.
+
+## Endpoints
+
+All paths below are relative to `{{baseUrl}}`. JSON requests use `Content-Type: application/json`. `{{baseUrl}}` is `http://localhost:5000`, so for example `GET {{baseUrl}}/api/v1/health` is `GET http://localhost:5000/api/v1/health`.
+
+### Health check
+
+**GET** `/api/v1/health` — no authentication or body.
+
+Example success response:
+
+```json
+{
+  "success": true,
+  "message": "iSNAP API is running",
+  "db": "connected"
+}
+```
+
+### Login
+
+**POST** `/api/v1/auth/login` — no authentication required.
+
+```json
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+```
+
+The seeded admin is active and email-verified. A successful response is `200`; save the session cookie from the response.
+
+```json
+{
+  "message": "Login successful.",
+  "user": {
+    "id": "user-id",
+    "name": "System Admin",
+    "email": "admin@isnap.local",
+    "role": "ADMIN",
+    "accountStatus": "ACTIVE"
+  }
+}
+```
+
+Missing fields return `400`; invalid credentials return `401`; an inactive or unverified account returns `403`.
+
+### Current session
+
+**GET** `/api/v1/auth/me` — requires the session cookie from login; no body.
+
+Example response:
+
+```json
+{
+  "user": {
+    "id": "user-id",
+    "name": "System Admin",
+    "email": "admin@isnap.local",
+    "role": "ADMIN",
+    "accountStatus": "ACTIVE",
+    "emailVerifiedAt": "2026-12-08T00:00:00.000Z"
+  }
+}
+```
+
+### Logout
+
+**POST** `/api/v1/auth/logout` — requires the session cookie; no body.
+
+Example response:
+
+```json
+{
+  "message": "Logged out successfully."
+}
+```
+
+### Admin dashboard
+
+**GET** `/api/v1/admin/dashboard` — requires a logged-in `ADMIN`; no body.
+
+```json
+{
+  "message": "Welcome to the admin dashboard."
+}
+```
+
+Unauthenticated requests return `401`; other roles return `403`.
+
+### List users
+
+**GET** `/api/v1/admin/users` — requires a logged-in `ADMIN`; no body.
+
+Example response:
+
+```json
+{
+  "users": [
+    {
+      "id": "user-id",
+      "name": "Postman Seller",
+      "email": "seller@example.com",
+      "role": "SELLER",
+      "accountStatus": "INVITED",
+      "emailVerifiedAt": null,
+      "createdAt": "2026-12-08T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+### Create an invited seller
+
+**POST** `/api/v1/admin/users` — requires a logged-in `ADMIN`.
+
+Replace `{{inviteEmail}}` with an inbox you control. The required seller profile fields are shown below.
+
+```json
+{
+  "name": "Postman Seller",
+  "email": "{{inviteEmail}}",
+  "role": "SELLER",
+  "profile": {
+    "businessName": "Postman Test Business",
+    "sellerName": "Postman Seller",
+    "mobileNumber": "9876543210",
+    "contactEmail": "{{inviteEmail}}",
+    "spocName": "Test SPOC",
+    "spocMobileNumber": "9876543211",
+    "state": "Telangana",
+    "city": "Hyderabad",
+    "gstNumber": "36AAACD1234F1Z5",
+    "address": "Test address"
+  }
+}
+```
+
+`201` means the invited user was created. Check `invitationEmailSent`: it can be `false` if SMTP delivery fails; in that case the user remains `INVITED`.
+
+### Create an invited employee
+
+**POST** `/api/v1/admin/users` — requires a logged-in `ADMIN`.
+
+```json
+{
+  "name": "Postman Employee",
+  "email": "{{inviteEmail}}",
+  "role": "EMPLOYEE",
+  "profile": {
+    "employeeCode": "EMP-POSTMAN-01",
+    "department": "Catalog",
+    "designation": "Catalog Executive"
+  }
+}
+```
+
+Optional `profile.sellerId` must refer to an existing seller profile.
+
+### Create an invited manager
+
+**POST** `/api/v1/admin/users` — requires a logged-in `ADMIN`.
+
+```json
+{
+  "name": "Postman Manager",
+  "email": "{{inviteEmail}}",
+  "role": "MANAGER",
+  "profile": {
+    "managerCode": "MGR-POSTMAN-01",
+    "department": "KAM"
+  }
+}
+```
+
+Use a unique email address for each create request. `ADMIN` accounts cannot be created through this endpoint.
+
+### Verify an invitation
+
+**GET** `/api/v1/auth/verify-invitation?token={{invitationToken}}` — no session required.
+
+The token is the 64-character raw token in the invitation link. It is single-use and currently expires after 24 hours.
+
+Example valid response:
+
+```json
+{
+  "valid": true,
+  "user": {
+    "name": "Postman Seller",
+    "email": "seller@example.com",
+    "role": "SELLER"
+  }
+}
+```
+
+### Accept an invitation
+
+**POST** `/api/v1/auth/accept-invitation` — no session required.
+
+```json
+{
+  "token": "{{invitationToken}}",
+  "password": "Choose-A-Unique-Password-123"
+}
+```
+
+The password must be 12–128 characters. Success activates the account; the user can then log in. Invalid, expired, or used tokens return `400`.
+
+### Resend an invitation
+
+**POST** `/api/v1/auth/users/{{userId}}/resend-invitation` — no body.
+
+This route currently has **no authentication middleware**. Use only against a local test database; it must be restricted to admins before production use. It only works for an existing account that is still `INVITED` and has not accepted its invitation. A successful resend returns:
+
+```json
+{
+  "message": "Invitation email sent successfully."
+}
+```
+
+### Seller dashboard stub
+
+**GET** `/api/v1/seller/dashboard` — no body.
+
+This currently returns a static welcome message. Authentication is commented out in the route, so it is not a protected seller endpoint yet.
+
+## Invitation/email troubleshooting
+
+- Check the backend terminal for `Invitation email failed: ...` if the response has `"invitationEmailSent": false`.
+- `SMTP_HOST` must be a hostname such as `smtp.gmail.com`, not a URL with `https://`.
+- For Gmail on port `587`, use a Google App Password and a matching authenticated sender or verified alias.
+- After fixing SMTP, resend the existing invited account rather than creating it again; duplicate emails return `409`.
+- Never put SMTP credentials in Postman request bodies, source code, or this README.
+
+## Routes not included
+
+Controllers or route files that are not mounted by `src/routes/index.js` are not callable through this API yet. This README lists the routes currently mounted there only.

@@ -1,18 +1,17 @@
-import { Router } from 'express';
-// import adminAuthRoutes from '../modules/admin/auth/adminAuth.routes.js';
-// import adminSellersRoutes from "../modules/admin/seller/adminSeller.routes.js"
-import { authenticate } from '../middlewares/authenticate.js';
-import { authorizeRole } from '../middlewares/authorizeRole.js';
-import { ADMIN_ROLES } from '../rbac/roles.js';
+import express from "express";
+import requireAuth from "../middlewares/requireAuth.js";
+import requireRole from '../middlewares/requireRole.js'
+import { createUser,listUsers } from "../controllers/admin-user.controller.js";
 
-const router = Router();
+const router = express.Router();
 
-// router.use('/auth', adminAuthRoutes); // login must stay public, so it goes first
+router.use(requireAuth, requireRole("ADMIN"));
 
-// Everything below requires a logged-in admin or super admin
-router.use(authenticate, authorizeRole(...ADMIN_ROLES));
+router.get("/dashboard", (req, res) => {
+  res.json({ message: "Welcome to the admin dashboard." });
+});
 
-// router.use('/sellers', adminSellersRoutes);
-// router.use('/leads', leadRoutes);
+router.get("/users", listUsers);
+router.post("/users", createUser);
 
 export default router;
