@@ -15,7 +15,7 @@ const LoginPage = () => {
 
     const {
         register,
-        handleSubmit,
+        handleSubmit,reset,
         formState:{errors,isSubmitting},
 
     }=useForm({
@@ -27,11 +27,15 @@ const LoginPage = () => {
         setServerError("")
 
         try{
+
+
             const result=await loginUser({
                 email:values.email,
                 password:values.password
             })
             console.log(result)
+            reset()
+
         }catch(error){
             error.response?.data?.message ||
           "Unable to log in. Please check your credentials."
@@ -76,7 +80,7 @@ const LoginPage = () => {
             </p>
 
             <h1 className="text-xl font-semibold leading-snug text-[#409b3e] sm:text-2xl">
-              Isnap Work Management System
+              iSnap Work Management System
             </h1>
           </header>
 
