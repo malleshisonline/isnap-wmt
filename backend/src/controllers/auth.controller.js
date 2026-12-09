@@ -1,6 +1,12 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../config/db.js";
 
+import {
+  requestPasswordReset,
+  resetPassword as resetPasswordService,
+} from "../services/password-reset.service.js";
+
+//login controler
 export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -34,10 +40,7 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const passwordMatches = await bcrypt.compare(
-      password,
-      user.passwordHash
-    );
+    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
 
     if (!passwordMatches) {
       return res.status(401).json({
@@ -99,6 +102,8 @@ export const login = async (req, res, next) => {
   }
 };
 
+//logout controller
+
 export const logout = (req, res, next) => {
   if (!req.session) {
     return res.status(200).json({ message: "Logged out successfully." });
@@ -120,6 +125,7 @@ export const logout = (req, res, next) => {
   });
 };
 
+//generate current user details (me)
 export const me = async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({
@@ -146,3 +152,57 @@ export const me = async (req, res, next) => {
   }
 };
 
+// Forgot password
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (typeof email !== "string" || !email.trim() || email.length > 254) {
+      return res.status(400).json({
+        message: "Please provide a valid email address.",
+      });
+    }
+
+    await requestPasswordReset(email);
+
+    return res.status(200).json({
+      message:
+        "If an eligible account exists for that email, a password reset link will be sent.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Reset password
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    if (
+      typeof token !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(token) ||
+      typeof newPassword !== "string" ||
+      newPassword.length < 8 ||
+      newPassword.length > 128
+    ) {
+      return res.status(400).json({
+        message:
+          "Provide a valid reset token and a password between 8 and 128 characters.",
+      });
+    }
+
+    await resetPasswordService({ token, newPassword });
+
+    return res.status(200).json({
+      message:
+        "Password reset successfully. Please log in with your new password.",
+    });
+  } catch (error) {
+    if (error.status === 400) {
+      return res.status(400).json({ message: error.message });
+    }
+
+    next(error);
+  }
+};
