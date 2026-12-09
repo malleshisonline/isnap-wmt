@@ -1,64 +1,111 @@
-import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient, Role, AccountStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { env } from '../src/config/env.js';
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({ connectionString: env.databaseUrl });
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  // 1. Super admin
-  const email = process.env.SEED_ADMIN_EMAIL;
-  const passwordHash = await bcrypt.hash(process.env.SEED_ADMIN_PASSWORD, 10);
+  // Default password for all seeded accounts: "Password@123"
+  const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
 
-  await prisma.user.upsert({
-    where: { email },
+  // 1. ADMIN (No separate profile table in schema)
+  const admin = await prisma.user.upsert({
+    where: { email: 'admin@isnap.local' },
     update: {},
     create: {
-      name: 'Super Admin',
-      email,
-      passwordHash,
-      role: 'SUPER_ADMIN',
-      emailVerified: true,
+      name: 'System Admin',
+      email: 'admin@isnap.local',
+      passwordHash: defaultPasswordHash,
+      role: Role.ADMIN,
+      accountStatus: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
     },
   });
 
-  // 2. States
-  const states = [
-    'Telangana', 'Andhra Pradesh', 'Karnataka', 'Tamil Nadu',
-    'Maharashtra', 'Delhi', 'Gujarat', 'Kerala',
-  ];
-  for (const name of states) {
-    await prisma.state.upsert({ where: { name }, update: {}, create: { name } });
-  }
-
-  // 3. Teams (placeholders: replace with your real teams)
-  const teamNames = ['Cataloging Team', 'Photography Team'];
-  const teams = {};
-  for (const name of teamNames) {
-    teams[name] = await prisma.team.upsert({
-      where: { name },
-      update: {},
-      create: { name, description: `${name} (placeholder)` },
-    });
-  }
-
-  // 4. Services (placeholders: replace with your real services)
-  const services = [
-    { name: 'Product Cataloging', serviceCode: 'CATALOG', team: 'Cataloging Team' },
-    { name: 'Product Photography', serviceCode: 'PHOTO', team: 'Photography Team' },
-  ];
-  for (const s of services) {
-    await prisma.service.upsert({
-      where: { name: s.name },
-      update: {},
-      create: {
-        name: s.name,
-        serviceCode: s.serviceCode,
-        teamId: teams[s.team].id,
+  // 2. MANAGER + ManagerProfile
+  const managerUser = await prisma.user.upsert({
+    where: { email: 'manager@isnap.local' },
+    update: {},
+    create: {
+      name: 'Ravi Kumar',
+      email: 'manager@isnap.local',
+      passwordHash: defaultPasswordHash,
+      role: Role.MANAGER,
+      accountStatus: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
+      managerProfile: {
+        create: {
+          managerCode: 'MGR-001',
+          department: 'KAM',
+        },
       },
-    });
-  }
+    },
+    include: { managerProfile: true },
+  });
 
-  console.log('Seed complete');
+  // 3. SELLER + SellerProfile (linked to ManagerProfile)
+  const sellerUser = await prisma.user.upsert({
+    where: { email: 'seller@isnap.local' },
+    update: {},
+    create: {
+      name: 'Ananya Sharma',
+      email: 'seller@isnap.local',
+      passwordHash: defaultPasswordHash,
+      role: Role.SELLER,
+      accountStatus: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
+      sellerProfile: {
+        create: {
+          businessName: 'Deccan Traders Pvt Ltd',
+          sellerName: 'Ananya Sharma',
+          mobileNumber: '9876543210',
+          contactEmail: 'contact@deccantraders.local',
+          spocName: 'Vikram Reddy',
+          spocMobileNumber: '9876543211',
+          state: 'Telangana',
+          city: 'Hyderabad',
+          gstNumber: '36AAACD1234F1Z5',
+          address: 'Plot 42, HITEC City, Hyderabad',
+          isContracted: true,
+          contractedAt: new Date(),
+          managerId: managerUser.managerProfile?.id,
+        },
+      },
+    },
+    include: { sellerProfile: true },
+  });
+
+  // 4. EMPLOYEE + EmployeeProfile (linked to SellerProfile)
+  const employeeUser = await prisma.user.upsert({
+    where: { email: 'employee@isnap.local' },
+    update: {},
+    create: {
+      name: 'Karthik Rao',
+      email: 'employee@isnap.local',
+      passwordHash: defaultPasswordHash,
+      role: Role.EMPLOYEE,
+      accountStatus: AccountStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
+      employeeProfile: {
+        create: {
+          employeeCode: 'EMP-001',
+          department: 'Catalog & Fulfillment',
+          designation: 'Account Executive',
+          sellerId: sellerUser.sellerProfile?.id,
+        },
+      },
+    },
+    include: { employeeProfile: true },
+  });
+
+  console.log('Seeded users:', {
+    admin: admin.email,
+    manager: managerUser.email,
+    seller: sellerUser.email,
+    employee: employeeUser.email,
+  });
 }
 
 main()
@@ -66,4 +113,6 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
