@@ -1,15 +1,18 @@
-import React from 'react'
 import { useState }  from 'react'
-import { loginUser } from '../api/authApi'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema } from '../schemas/authSchemas'
 import { Eye, EyeOff, Mail, LockKeyhole } from "lucide-react";
-import { email } from 'zod'
+import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { getDashboardRoute } from '../utils/roleRoutes'
 
 const LoginPage = () => {
     const [showPassword,setShowPassword]=useState(false)
     const [serverError, setServerError]=useState("")
+    const navigate=useNavigate();
+    const {login}=useAuth();
 
     const schema=loginSchema;
 
@@ -23,22 +26,28 @@ const LoginPage = () => {
         defaultValues:{email:"",password:""}
 
     })
+
     async function onSubmit(values) {
         setServerError("")
 
         try{
 
 
-            const result=await loginUser({
+            const authenticatedUser=await login({
                 email:values.email,
                 password:values.password
             })
-            console.log(result)
             reset()
+            navigate(getDashboardRoute(authenticatedUser.role) ||"/login",{
+              replace:true
+            })
 
         }catch(error){
-            error.response?.data?.message ||
-          "Unable to log in. Please check your credentials."
+            setServerError(
+              error.response?.data?.message ||
+              error.message ||
+              "Unable to log in. Please check your credentials."
+            )
 
         }
 
@@ -108,7 +117,7 @@ const LoginPage = () => {
                 />
               </div>
 
-              {errors.identifier && (
+              {errors.email && (
                 <p className="mt-1 text-sm text-red-600">
                   {errors.email.message}
                 </p>
@@ -163,12 +172,12 @@ const LoginPage = () => {
 
             {/* Forgot password */}
             <div className="mb-4 flex justify-center">
-              <button
-                type="button"
+              <Link
+                to="/forgot-password"
                 className="py-1 text-base text-neutral-600 transition hover:text-green-700"
               >
                 Forgot Password?
-              </button>
+              </Link>
             </div>
 
             {/* API error */}
