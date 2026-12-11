@@ -1,19 +1,22 @@
-
-import crypto from 'crypto'
-import { prisma } from '../config/db.js'
-import { env } from '../config/env.js';
-import { createInvitedUser,hashToken,INVITATION_EXPIRY_HOURS } from '../services/user.service.js';
-import sendInvitationEmail from '../services/email.service.js';
+import crypto from "crypto";
+import { prisma } from "../config/db.js";
+import { env } from "../config/env.js";
+import {
+  createInvitedUser,
+  hashToken,
+  INVITATION_EXPIRY_HOURS,
+} from "../services/user.service.js";
+import sendInvitationEmail from "../services/email.service.js";
 
 const buildInvitationUrl = (token) => {
-  const invitationUrl = new URL('/accept-invitation', env.clientUrl);
-  invitationUrl.searchParams.set('token', token);
+  const invitationUrl = new URL("/accept-invitation", env.clientUrl);
+  invitationUrl.searchParams.set("token", token);
   return invitationUrl.toString();
 };
 
 export const createUser = async (req, res, next) => {
   try {
-    const { name, email, role, profile } = req.body;
+    const { name, email, role, profile, teamId } = req.body;
 
     if (
       typeof name !== "string" ||
@@ -47,10 +50,7 @@ export const createUser = async (req, res, next) => {
     }[role];
 
     for (const field of requiredFields) {
-      if (
-        typeof profile[field] !== "string" ||
-        !profile[field].trim()
-      ) {
+      if (typeof profile[field] !== "string" || !profile[field].trim()) {
         return res.status(400).json({
           message: `The profile field '${field}' is required.`,
         });
@@ -78,12 +78,50 @@ export const createUser = async (req, res, next) => {
         message: "The selected seller does not exist.",
       });
     }
+    let selectedTeamId = null;
+
+    if (role === "EMPLOYEE" || role === "MANAGER") {
+      if (typeof teamId !== "string" || !teamId.trim()) {
+        return res.status(400).json({
+          message: "Team selection is required for employees and managers.",
+        });
+      }
+
+      selectedTeamId = teamId.trim();
+
+      const team = await prisma.team.findUnique({
+        where: { id: selectedTeamId },
+        select: {
+          id: true,
+          managerProfileId: true,
+        },
+      });
+
+      if (!team) {
+        return res.status(400).json({
+          message: "The selected team does not exist.",
+        });
+      }
+
+      if (role === "MANAGER" && team.managerProfileId) {
+        return res.status(409).json({
+          message: "The selected team already has a manager.",
+        });
+      }
+    }
+
+    if (role === "SELLER" && teamId !== undefined && teamId !== null) {
+      return res.status(400).json({
+        message: "Team selection is not supported for seller accounts.",
+      });
+    }
 
     const { user, rawToken } = await createInvitedUser({
       name,
       email,
       role,
       profile,
+      teamId: selectedTeamId,
     });
 
     let invitationEmailSent = false;
@@ -117,7 +155,8 @@ export const createUser = async (req, res, next) => {
   } catch (error) {
     if (error.code === "P2002") {
       return res.status(409).json({
-        message: "A user with this email or unique profile identifier already exists.",
+        message:
+          "A user with this email or unique profile identifier already exists.",
       });
     }
 
@@ -146,7 +185,8 @@ export const activateUser = async (req, res, next) => {
 
     if (!["SELLER", "EMPLOYEE", "MANAGER"].includes(user.role)) {
       return res.status(400).json({
-        message: "This endpoint only activates seller, employee, or manager accounts.",
+        message:
+          "This endpoint only activates seller, employee, or manager accounts.",
       });
     }
 
@@ -209,8 +249,6 @@ export const listUsers = async (req, res, next) => {
   }
 };
 
-
-
 export const resendInvitation = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -257,7 +295,7 @@ export const resendInvitation = async (req, res, next) => {
           userId: user.id,
           tokenHash,
           expiresAt: new Date(
-            now.getTime() + INVITATION_EXPIRY_HOURS * 60 * 60 * 1000
+            now.getTime() + INVITATION_EXPIRY_HOURS * 60 * 60 * 1000,
           ),
         },
       });
@@ -282,11 +320,5 @@ export const resendInvitation = async (req, res, next) => {
     next(error);
   }
 };
-
-
-
-
-
-
 
 // This endpoint accepts the common user fields and a profile object based on the selected role.
