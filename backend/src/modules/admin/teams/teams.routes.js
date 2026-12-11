@@ -1,7 +1,7 @@
 import { Router } from "express";
-import requireAuth from "../middlewares/requireAuth.js";
-import requireRole from "../middlewares/requireRole.js";
-import { createTeam,getAllTeams,getTeamById,updateTeam,deleteTeam,addTeamMembers,removeTeamMember} from "../controllers/teams.controller.js";
+import requireAuth from "../../../middlewares/requireAuth.js";
+import requireRole from "../../../middlewares/requireRole.js";
+import { createTeam,getAllTeams,getTeamById,updateTeam,deleteTeam,addTeamMembers,removeTeamMember} from "./teams.controller.js";
 
 const router = Router();
 

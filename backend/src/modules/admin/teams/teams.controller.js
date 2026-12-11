@@ -6,7 +6,7 @@ import {
   deleteTeamService,
   addTeamMembersService,
   removeTeamMemberService,
-} from "../services/teams.service.js";
+} from "./teams.service.js";
 
 const isNonEmptyString = (value) =>
   typeof value === "string" && value.trim() !== "";

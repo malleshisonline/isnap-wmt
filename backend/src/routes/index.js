@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { prisma } from "../config/db.js";
-import adminRoutes from "./admin.routes.js";
-import authRoutes from "./auth.routes.js";
+import adminRoutes from "../modules/shared/user-creation/admin.routes.js";
+import authRoutes from "../modules/shared/auth/auth.routes.js";
 import sellerRoutes from "./seller.routes.js"
-import teamRoutes from"./teams.routes.js"
+import teamRoutes from "../modules/admin/teams/teams.routes.js";
 
 const router = Router();
 

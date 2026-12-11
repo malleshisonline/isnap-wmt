@@ -1,7 +1,7 @@
 import express from "express";
-import requireAuth from "../middlewares/requireAuth.js";
-import requireRole from '../middlewares/requireRole.js'
-import { createUser,listUsers } from "../controllers/admin-user.controller.js";
+import requireAuth from "../../../middlewares/requireAuth.js";
+import requireRole from '../../../middlewares/requireRole.js'
+import { createUser,listUsers } from "./admin-user.controller.js";
 
 const router = express.Router();
 
