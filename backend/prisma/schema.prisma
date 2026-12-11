@@ -93,6 +93,8 @@ model EmployeeProfile {
   sellerId String?
   seller   SellerProfile? @relation(fields: [sellerId], references: [id], onDelete: SetNull)
 
+  teamMemberships TeamMember[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -110,6 +112,8 @@ model ManagerProfile {
 
   // A manager can oversee multiple sellers
   sellers SellerProfile[] @relation("ManagerSellers")
+
+  teams Team[] @relation("ManagerTeams")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -130,24 +134,29 @@ model EmailVerificationToken {
   @@index([userId])
 }
 
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+model Team {
+  id               String  @id @default(cuid())
+  name             String  @unique
+  description      String?
+  managerProfileId String? @unique
 
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  manager ManagerProfile? @relation("ManagerTeams", fields: [managerProfileId], references: [id], onDelete: Restrict)
 
-  @@index([userId])
-  @@index([expiresAt])
+  members TeamMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
-model user_sessions {
-  sid    String   @id(map: "session_pkey") @db.VarChar
-  sess   Json     @db.Json
-  expire DateTime @db.Timestamp(6)
+model TeamMember {
+  teamId            String
+  employeeProfileId String
 
-  @@index([expire], map: "IDX_session_expire")
+  team     Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  employee EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Cascade)
+
+  joinedAt DateTime @default(now())
+
+  @@id([teamId, employeeProfileId])
+  @@index([employeeProfileId])
 }

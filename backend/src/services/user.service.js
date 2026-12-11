@@ -1,6 +1,5 @@
-
-import crypto from "crypto"
-import {prisma} from '../config/db.js'
+import crypto from "crypto";
+import { prisma } from "../config/db.js";
 
 export const INVITATION_EXPIRY_HOURS = 24;
 
@@ -12,7 +11,13 @@ export function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-export async function createInvitedUser({ name, email, role, profile }) {
+export async function createInvitedUser({
+  name,
+  email,
+  role,
+  profile,
+  teamId,
+}) {
   const normalizedEmail = email.trim().toLowerCase();
 
   if (!["SELLER", "EMPLOYEE", "MANAGER"].includes(role)) {
@@ -23,6 +28,28 @@ export async function createInvitedUser({ name, email, role, profile }) {
     throw error;
   }
 
+  // Employees and managers must be assigned to a team.
+  if (
+    (role === "EMPLOYEE" || role === "MANAGER") &&
+    (typeof teamId !== "string" || !teamId.trim())
+  ) {
+    const error = new Error(
+      "Team selection is required for employees and managers."
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (role === "SELLER" && teamId != null) {
+    const error = new Error(
+      "Team assignment is not supported for seller accounts."
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const selectedTeamId = teamId?.trim() || null;
+
   const rawToken = generateInvitationToken();
   const tokenHash = hashToken(rawToken);
 
@@ -31,6 +58,32 @@ export async function createInvitedUser({ name, email, role, profile }) {
   );
 
   const user = await prisma.$transaction(async (tx) => {
+    // Validate the team within the transaction.
+    if (selectedTeamId) {
+      const team = await tx.team.findUnique({
+        where: { id: selectedTeamId },
+        select: {
+          id: true,
+          managerProfileId: true,
+        },
+      });
+
+      if (!team) {
+        const error = new Error("The selected team does not exist.");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (role === "MANAGER" && team.managerProfileId) {
+        const error = new Error(
+          "The selected team already has a manager."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+    }
+
+    // 1. Create the invited user.
     const createdUser = await tx.user.create({
       data: {
         name: name.trim(),
@@ -41,6 +94,7 @@ export async function createInvitedUser({ name, email, role, profile }) {
       },
     });
 
+    // 2. Create the role-specific profile.
     if (role === "SELLER") {
       await tx.sellerProfile.create({
         data: {
@@ -62,7 +116,7 @@ export async function createInvitedUser({ name, email, role, profile }) {
     }
 
     if (role === "EMPLOYEE") {
-      await tx.employeeProfile.create({
+      const employee = await tx.employeeProfile.create({
         data: {
           userId: createdUser.id,
           employeeCode: profile.employeeCode || null,
@@ -71,18 +125,48 @@ export async function createInvitedUser({ name, email, role, profile }) {
           sellerId: profile.sellerId || null,
         },
       });
+
+      // 3. Add the employee to the selected team.
+      await tx.teamMember.create({
+        data: {
+          teamId: selectedTeamId,
+          employeeProfileId: employee.id,
+        },
+      });
     }
 
     if (role === "MANAGER") {
-      await tx.managerProfile.create({
+      const manager = await tx.managerProfile.create({
         data: {
           userId: createdUser.id,
           managerCode: profile.managerCode || null,
           department: profile.department || null,
         },
       });
+
+      // 3. Assign the new manager to the selected team.
+      // Conditional update prevents assigning a manager to a team
+      // that has already been assigned to another manager.
+      const assignment = await tx.team.updateMany({
+        where: {
+          id: selectedTeamId,
+          managerProfileId: null,
+        },
+        data: {
+          managerProfileId: manager.id,
+        },
+      });
+
+      if (assignment.count !== 1) {
+        const error = new Error(
+          "The selected team no longer exists or already has a manager."
+        );
+        error.statusCode = 409;
+        throw error;
+      }
     }
 
+    // 4. Create the hashed invitation token.
     await tx.emailVerificationToken.create({
       data: {
         userId: createdUser.id,
@@ -100,5 +184,5 @@ export async function createInvitedUser({ name, email, role, profile }) {
   };
 }
 
-
-//This service creates the account, the role-specific profile, and the hashed invitation token in one Prisma transaction
+// Creates the user, profile, team assignment, and invitation token
+// in one Prisma transaction.
