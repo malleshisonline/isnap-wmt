@@ -32,6 +32,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   verificationTokens EmailVerificationToken[]
+  passwordResetTokens PasswordResetToken[]
 
   sellerProfile   SellerProfile?
   employeeProfile EmployeeProfile?

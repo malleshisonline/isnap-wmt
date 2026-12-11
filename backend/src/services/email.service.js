@@ -46,6 +46,46 @@ async function sendInvitationEmail({ email, name, invitationUrl }) {
   });
 }
 
+export async function sendPasswordResetEmail({
+  email,
+  name,
+  resetUrl,
+}) {
+  return transporter.sendMail({
+    from: process.env.SMTP_FROM,
+    to: email,
+    subject: "Reset your iSnap WMT password",
+
+    text: [
+      `Hello ${name},`,
+      "",
+      "We received a request to reset your iSnap WMT password.",
+      "Open the link below to choose a new password:",
+      resetUrl,
+      "",
+      "This link expires in 15 minutes and can only be used once.",
+      "If you did not request this reset, you can ignore this email.",
+    ].join("\n"),
+
+    html: `
+      <div style="font-family:Arial,sans-serif;line-height:1.6">
+        <h2>Reset your iSnap WMT password</h2>
+        <p>Hello ${escapeHtml(name)},</p>
+        <p>We received a request to reset your password.</p>
+        <p>
+          <a href="${escapeHtml(resetUrl)}"
+             style="background:#1f3d2b;color:white;padding:12px 18px;
+                    border-radius:6px;text-decoration:none">
+            Reset Password
+          </a>
+        </p>
+        <p>This link expires in 15 minutes and can only be used once.</p>
+        <p>If you did not request this reset, you can safely ignore this email.</p>
+      </div>
+    `,
+  });
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
