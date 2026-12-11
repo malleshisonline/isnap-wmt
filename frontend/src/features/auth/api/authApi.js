@@ -1,17 +1,21 @@
-import axios from "axios";
 
-const api=axios.create({
-    baseURL:import.meta.env.BASE_URL,
-    withCredentials:true,
-    headers:{
-        "Content-Type": "application/json",
-    }
-})
 
-export const loginUser=async(credientials)=>{
+import { api } from "../../../lib/axios";
 
-    const response=await api.post('/api/v1/auth/login')
+export const loginUser = async ({ email, password }) => {
+  const response = await api.post("/api/v1/auth/login", {
+    email,
+    password,
+  });
 
-    return response.data
+  return response.data;
+};
+export const getCurrentUser = async () => {
+  const response = await api.get("/api/v1/auth/me", { skipAuthRedirect: true });
+  return response.data;
+};
 
-}
+export const logoutUser = async () => {
+  const response = await api.post("/api/v1/auth/logout");
+  return response.data;
+};
