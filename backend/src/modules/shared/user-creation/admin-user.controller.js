@@ -1,12 +1,12 @@
 import crypto from "crypto";
-import { prisma } from "../config/db.js";
-import { env } from "../config/env.js";
+import { prisma } from "../../../config/db.js";
+import { env } from "../../../config/env.js";
 import {
   createInvitedUser,
   hashToken,
   INVITATION_EXPIRY_HOURS,
-} from "../services/user.service.js";
-import sendInvitationEmail from "../services/email.service.js";
+} from "../../../services/user.service.js";
+import sendInvitationEmail from "../../../services/email.service.js";
 
 const buildInvitationUrl = (token) => {
   const invitationUrl = new URL("/accept-invitation", env.clientUrl);

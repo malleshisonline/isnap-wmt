@@ -1,7 +1,7 @@
 
 import bcrypt from "bcryptjs";
-import { prisma } from "../config/db.js";
-import { hashToken } from "../services/user.service.js";
+import { prisma } from "../../../config/db.js";
+import { hashToken } from "../../../services/user.service.js";
 
 export const verifyInvitation = async (req, res, next) => {
   try {

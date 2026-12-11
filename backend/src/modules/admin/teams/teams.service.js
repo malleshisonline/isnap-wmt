@@ -1,4 +1,4 @@
-import { prisma } from "../config/db.js";
+import { prisma } from "../../../config/db.js";
 
 const userSelect = { id: true, name: true, email: true, accountStatus: true };
 
