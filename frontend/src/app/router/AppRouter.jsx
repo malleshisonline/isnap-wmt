@@ -1,13 +1,14 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import ProtectedRoute from "./ProtectedRoute";
-import { useAuth } from "../features/auth/context/AuthContext";
-import LoginPage from "../features/auth/pages/LoginPage";
-import { getDashboardRoute, ROLE_ROUTES } from "../features/auth/utils/roleRoutes";
-import DashboardPage from "../features/dashboard/pages/DashboardPage";
-import DashboardLayout from "../layouts/DashboardLayout";
-import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage"
-import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage"
+import { useAuth } from "../../features/auth/context/AuthContext";
+import LoginPage from "../../features/auth/pages/LoginPage";
+import { getDashboardRoute, ROLE_ROUTES } from "../../features/auth/utils/roleRoutes";
+import DashboardPage from "../../features/dashboard/pages/DashboardPage";
+import DashboardLayout from "../../layouts/DashboardLayout";
+import ForgotPasswordPage from "../../features/auth/pages/ForgotPasswordPage";
+import ResetPasswordPage from "../../features/auth/pages/ResetPasswordPage";
+import ManageLeadsPage from "../../features/admin/pages/ManageLeadsPage";
 
 
 function HomeRedirect() {
@@ -37,6 +38,13 @@ export default function AppRouter() {
         <Route key={role} element={<ProtectedRoute allowedRole={role} />}>
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
             <Route path="dashboard" element={<DashboardPage />} />
+             {role === "ADMIN" && (
+                <>
+                  <Route path="leads" element={<ManageLeadsPage />} />
+                  <Route path="leads/all-leads" element={<Navigate to="/admin/leads" replace />} />
+                  <Route path="leads/add-lead" element={<Navigate to="/admin/leads" replace />} />
+                </>
+              )}
             {/* Sidebar pages you haven't built yet */}
             <Route path="*" element={<p className="p-4">Page coming soon.</p>} />
           </Route>

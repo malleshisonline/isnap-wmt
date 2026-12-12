@@ -4,7 +4,7 @@ import { Eye, EyeOff, Lock, LockKeyhole } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router-dom";
 import { resetPassword } from "../api/authApi";
-import { AuthCard, Field, SubmitButton } from "../../../components/shared/AuthUI";
+import { AuthCard, Field, SubmitButton } from "../../../layouts/AuthUI";
 import { resetSchema } from "../schemas/passwordSchemas";
 import { useState } from "react";
 

@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { forgotPassword } from "../api/authApi";
-import { AuthCard, Field, SubmitButton } from "../../../components/shared/AuthUI";
+import { AuthCard, Field, SubmitButton } from "../../../layouts/AuthUI";
 import { forgotSchema } from "../schemas/passwordSchemas";
 
 export default function ForgotPasswordPage() {

@@ -2,7 +2,7 @@ import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound } from "luci
 
 const dashboard = { label: "Dashboard", icon: LayoutGrid, path: "dashboard" };
 const master = { label: "Master Data", icon: Users, children: ["Departments", "Designations"] };
-const leads = { label: "Leads", icon: FileText, children: ["All Leads", "Add Lead"] };
+const leads = { label: "Leads", icon: FileText, path: "leads" };
 const sellers = { label: "Sellers", icon: Users, children: ["All Sellers", "Add Seller"] };
 const teams = { label: "Teams", icon: FileText, children: ["All Teams", "Add Team"] };
 const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", "Add Task"] };

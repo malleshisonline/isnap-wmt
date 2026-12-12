@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
-import Sidebar from "../components/layout/Sidebar";
-import Topbar from "../components/layout/Topbar";
-import useIdleLogout from "../features/auth/hooks/useIdleLogout.js"
+import Sidebar from "./components/Sidebar";
+import Topbar from "./components/Topbar";
+import useIdleLogout from "../features/auth/hooks/useIdleLogout.js";
 
 export default function DashboardLayout() {
   const [open, setOpen] = useState(() => window.innerWidth >= 1024);
@@ -10,7 +10,7 @@ export default function DashboardLayout() {
   useIdleLogout();
 
   return (
-    <div className="flex h-dvh bg-[#f9f9fb]">
+    <div className="flex h-dvh bg-page">
       {open && (
         <>
           <div className="fixed inset-0 z-10 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />
