@@ -6,6 +6,8 @@ import LoginPage from "../features/auth/pages/LoginPage";
 import { getDashboardRoute, ROLE_ROUTES } from "../features/auth/utils/roleRoutes";
 import DashboardPage from "../features/dashboard/pages/DashboardPage";
 import DashboardLayout from "../layouts/DashboardLayout";
+import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage"
+import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage"
 
 
 function HomeRedirect() {
@@ -27,6 +29,9 @@ export default function AppRouter() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {Object.keys(ROLE_ROUTES).map((role) => (
         <Route key={role} element={<ProtectedRoute allowedRole={role} />}>
