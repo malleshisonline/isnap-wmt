@@ -34,9 +34,11 @@ model User {
   verificationTokens  EmailVerificationToken[]
   passwordResetTokens PasswordResetToken[]
 
-  sellerProfile   SellerProfile?
-  employeeProfile EmployeeProfile?
-  managerProfile  ManagerProfile?
+  sellerProfile SellerProfile?
+  teamMember    TeamMembers?   
+  teamManager   TeamManager?
+
+  leadsCreated Lead[]          // Lead.createdBy
 }
 
 model SellerProfile {
@@ -65,9 +67,13 @@ model SellerProfile {
 
   // Seller assignments
   managerId String?
-  manager   ManagerProfile? @relation("ManagerSellers", fields: [managerId], references: [id], onDelete: SetNull)
+  manager   TeamManager? @relation("ManagerSellers", fields: [managerId], references: [id], onDelete: SetNull)
 
-  employees EmployeeProfile[]
+  teamMembers TeamMembers[]   // was employees
+
+  // Lead this seller was converted from
+  leadId String? @unique
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -81,7 +87,7 @@ model SellerProfile {
   @@index([isContracted])
 }
 
-model EmployeeProfile {
+model TeamMembers {
   id     String @id @default(cuid())
   userId String @unique
 
@@ -89,21 +95,22 @@ model EmployeeProfile {
   department   String?
   designation  String?
 
-  // Employee may be assigned to a seller
+  teamId String?
+  team   Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
   sellerId String?
   seller   SellerProfile? @relation(fields: [sellerId], references: [id], onDelete: SetNull)
-
-  teamMemberships TeamMember[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([teamId])
   @@index([sellerId])
 }
 
-model ManagerProfile {
+model TeamManager {
   id     String @id @default(cuid())
   userId String @unique
 
@@ -113,7 +120,7 @@ model ManagerProfile {
   // A manager can oversee multiple sellers
   sellers SellerProfile[] @relation("ManagerSellers")
 
-  teams Team[] @relation("ManagerTeams")
+  team Team? @relation("ManagerTeams")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -135,31 +142,20 @@ model EmailVerificationToken {
 }
 
 model Team {
-  id               String  @id @default(cuid())
-  name             String  @unique
-  description      String?
-  managerProfileId String? @unique
+  id            String  @id @default(cuid())
+  name          String  @unique
+  description   String?
+  teamManagerId String? @unique
 
-  manager ManagerProfile? @relation("ManagerTeams", fields: [managerProfileId], references: [id], onDelete: Restrict)
+  manager TeamManager? @relation("ManagerTeams", fields: [teamManagerId], references: [id], onDelete: Restrict)
 
-  members TeamMember[]
+  members TeamMembers[]
+  leads   Lead[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
-model TeamMember {
-  teamId            String
-  employeeProfileId String
-
-  team     Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  employee EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Cascade)
-
-  joinedAt DateTime @default(now())
-
-  @@id([teamId, employeeProfileId])
-  @@index([employeeProfileId])
-}
 
 model PasswordResetToken {
   id        String    @id @default(cuid())
@@ -173,4 +169,55 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  WON        // set only by conversion to seller
+  LOST
+}
+
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  SOCIAL_MEDIA
+  COLD_CALL
+  EVENT
+  OTHER
+}
+
+model Lead {
+  id           String     @id @default(cuid())
+  customerName String
+  phone        String
+  email        String     @unique
+  businessName String?
+  businessType String?
+  source       LeadSource @default(OTHER)
+  referredBy   String?
+  details      String?
+
+  status      LeadStatus @default(NEW)
+  followUpAt  DateTime?
+  lostReason  String?
+  convertedAt DateTime?
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seller SellerProfile?
+
+  @@index([phone])
+  @@index([status])
+  @@index([followUpAt])
+  @@index([teamId])
+  @@index([createdById])
 }

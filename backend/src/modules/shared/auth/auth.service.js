@@ -6,8 +6,8 @@ const httpError = (statusCode, message, details) =>
 
 const PROFILE_BY_ROLE = {
   SELLER: "sellerProfile",
-  EMPLOYEE: "employeeProfile",
-  MANAGER: "managerProfile",
+  EMPLOYEE: "teamMember",
+  MANAGER: "teamManager",
 };
 
 export const loginService = async ({ email, password }) => {
@@ -15,8 +15,8 @@ export const loginService = async ({ email, password }) => {
     where: { email },
     include: {
       sellerProfile: true,
-      employeeProfile: true,
-      managerProfile: true,
+      teamMember: true,
+      teamManager: true,
     },
   });
 
