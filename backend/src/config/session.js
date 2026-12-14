@@ -13,7 +13,7 @@ const pool = new Pool({
 const sessionStore = new PgStore({
   pool,
   tableName: "user_sessions",
-  createTableIfMissing: true,
+  createTableIfMissing: false,
   ttl: 30 * 60,
 });
 

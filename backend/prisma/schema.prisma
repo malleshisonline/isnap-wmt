@@ -35,10 +35,10 @@ model User {
   passwordResetTokens PasswordResetToken[]
 
   sellerProfile SellerProfile?
-  teamMember    TeamMembers?   
+  teamMember    TeamMembers?
   teamManager   TeamManager?
 
-  leadsCreated Lead[]          // Lead.createdBy
+  leadsCreated Lead[] // Lead.createdBy
 }
 
 model SellerProfile {
@@ -56,10 +56,11 @@ model SellerProfile {
   // Business address
   state           String
   city            String
-  gstNumber       String
+  gstNumber       String          @unique
   referredBy      String?
   address         String?
   businessLogoUrl String?
+  services        SellerService[]
 
   // Contract tracking
   isContracted Boolean   @default(false)
@@ -69,7 +70,7 @@ model SellerProfile {
   managerId String?
   manager   TeamManager? @relation("ManagerSellers", fields: [managerId], references: [id], onDelete: SetNull)
 
-  teamMembers TeamMembers[]   // was employees
+  teamMembers TeamMembers[] // was employees
 
   // Lead this seller was converted from
   leadId String? @unique
@@ -83,7 +84,6 @@ model SellerProfile {
   @@index([managerId])
   @@index([businessName])
   @@index([mobileNumber])
-  @@index([gstNumber])
   @@index([isContracted])
 }
 
@@ -149,13 +149,13 @@ model Team {
 
   manager TeamManager? @relation("ManagerTeams", fields: [teamManagerId], references: [id], onDelete: Restrict)
 
-  members TeamMembers[]
-  leads   Lead[]
+  members  TeamMembers[]
+  leads    Lead[]
+  services Service[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
-
 
 model PasswordResetToken {
   id        String    @id @default(cuid())
@@ -175,7 +175,7 @@ enum LeadStatus {
   NEW
   CONTACTED
   FOLLOW_UP
-  WON        // set only by conversion to seller
+  WON // set only by conversion to seller
   LOST
 }
 
@@ -220,4 +220,63 @@ model Lead {
   @@index([followUpAt])
   @@index([teamId])
   @@index([createdById])
+}
+
+enum MasterStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Service {
+  id              String          @id @default(cuid())
+  name            String          @unique
+  serviceCode     String          @unique
+  description     String?
+  defaultCost     Decimal?        @db.Decimal(12, 2)
+  defaultDuration String?
+  defaultDays     Int?
+  status          MasterStatus    @default(ACTIVE)
+  teamId          String
+  team            Team            @relation(fields: [teamId], references: [id])
+  sellerServices  SellerService[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([teamId])
+}
+
+model SellerService {
+  id              String   @id @default(cuid())
+  sellerProfileId String
+  serviceId       String
+  cost            Decimal  @db.Decimal(12, 2)
+  duration        String
+  noOfDays        Int
+  createdAt       DateTime @default(now())
+
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  service       Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([sellerProfileId, serviceId])
+  @@index([serviceId])
+}
+
+
+model UserSession {
+  sid    String   @id @db.VarChar
+  sess   Json     @db.Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], map: "IDX_session_expire")
+  @@map("user_sessions")
+}
+
+model State {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  status    MasterStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([status])
 }
