@@ -1,8 +1,12 @@
-name: Comment notifications
+name: Google Chat PR notifications
 
 on:
   issue_comment:
     types: [created]
+  pull_request:
+    types: [opened, synchronize, closed]
+  pull_request_review:
+    types: [submitted]
   pull_request_review_comment:
     types: [created]
 
@@ -15,12 +19,9 @@ jobs:
     env:
       CHAT_WEBHOOK_URL: ${{ vars.GOOGLE_CHAT_WEBHOOK_URL || vars.GOOGLE_CHAT_WEBHOOK || vars.CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK_URL || secrets.GOOGLE_CHAT_WEBHOOK }}
     steps:
-      - name: Send comment to Google Chat
+      - name: Send notification to Google Chat
         env:
-          COMMENT_BODY: ${{ github.event.comment.body }}
-          COMMENT_URL: ${{ github.event.comment.html_url }}
-          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
         run: |
           if [ -z "$CHAT_WEBHOOK_URL" ]; then
             echo "::error::No Google Chat webhook variable or secret was found."
@@ -32,21 +33,106 @@ jobs:
           import os
           import urllib.request
 
-          comment_body = os.environ["COMMENT_BODY"]
-          comment_url = os.environ["COMMENT_URL"]
-          comment_author = os.environ["COMMENT_AUTHOR"]
-          issue_title = os.environ["ISSUE_TITLE"]
-          subject = issue_title or "a pull request or issue"
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event_file:
+              payload = json.load(event_file)
 
-          message = (
-              f"{comment_author} commented on {subject}\n"
-              f"{comment_body}\n"
-              f"{comment_url}"
-          )
+          event_name = os.environ["GITHUB_EVENT_NAME"]
+          action = payload.get("action")
+          pull_request = payload.get("pull_request")
+          if not pull_request and event_name == "issue_comment":
+              issue = payload.get("issue", {})
+              if issue.get("pull_request"):
+                  pull_request = issue
+
+          if not pull_request:
+              print("Ignoring a comment that is not on a pull request.")
+              raise SystemExit(0)
+
+          display_names = {
+              "malleshisonline": "Renu Yadav",
+              "PraveenKumar-Katta": "Katta",
+          }
+
+          def display_name(user):
+              login = (user or {}).get("login", "Someone")
+              return display_names.get(login, login)
+
+          number = pull_request.get("number")
+          title = pull_request.get("title", f"PR #{number}")
+          html_url = pull_request.get("html_url", "")
+          author = display_name(pull_request.get("user"))
+          actor = display_name(payload.get("sender"))
+          body = None
+
+          if event_name == "issue_comment":
+              comment = payload["comment"]
+              category = "Comment notification"
+              heading = "New comment"
+              detail = f"{actor} commented on {author}'s PR #{number}."
+              body = comment.get("body", "")
+              html_url = comment.get("html_url", html_url)
+              body_label = "Comment"
+          elif event_name == "pull_request_review_comment":
+              comment = payload["comment"]
+              is_reply = comment.get("in_reply_to_id") is not None
+              category = "Developer reply" if is_reply else "Comment notification"
+              heading = "Reply" if is_reply else "New comment"
+              detail = (
+                  f"{actor} replied to the PR #{number}."
+                  if is_reply
+                  else f"{actor} commented on {author}'s PR #{number}."
+              )
+              body = comment.get("body", "")
+              html_url = comment.get("html_url", html_url)
+              body_label = "Reply" if is_reply else "Comment"
+          elif event_name == "pull_request_review":
+              review = payload.get("review", {})
+              state = review.get("state")
+              if state == "approved":
+                  category, heading = "PR approval", "Approved"
+                  detail = f"{actor} approved PR #{number}."
+              elif state == "changes_requested":
+                  category, heading = "Changes requested", "Changes requested"
+                  detail = f"{actor} requested changes on PR #{number}."
+              else:
+                  print(f"Ignoring review with state {state!r}.")
+                  raise SystemExit(0)
+              html_url = review.get("html_url", html_url)
+              body = review.get("body")
+              body_label = "Review"
+          elif event_name == "pull_request":
+              if action == "opened":
+                  category, heading = "New PR", "New PR"
+                  detail = f"{actor} created a new PR #{number}."
+              elif action == "synchronize":
+                  category, heading = "New commit", "Commit pushed"
+                  detail = f"{actor} added a new commit to PR #{number}."
+                  commit = pull_request.get("head", {}).get("sha")
+                  if commit:
+                      body = f"Commit: https://github.com/{os.environ['GITHUB_REPOSITORY']}/commit/{commit}"
+                      body_label = "Commit"
+              elif action == "closed" and pull_request.get("merged"):
+                  category, heading = "PR merged", "Merged"
+                  base = pull_request.get("base", {}).get("ref", "the base branch")
+                  detail = f"PR #{number} merged to {base}."
+              else:
+                  print(f"Ignoring pull request action {action!r}.")
+                  raise SystemExit(0)
+          else:
+              print(f"Ignoring event {event_name!r}.")
+              raise SystemExit(0)
+
+          lines = [category, heading, detail]
+          if title:
+              lines.append(f"Title: {title}")
+          if body:
+              lines.append(f"{body_label}: {body}")
+          if html_url:
+              lines.append(html_url)
 
           request = urllib.request.Request(
               os.environ["CHAT_WEBHOOK_URL"],
-              data=json.dumps({"text": message}).encode("utf-8"),
+              data=json.dumps({"text": "\n".join(lines)}).encode("utf-8"),
               headers={"Content-Type": "application/json"},
               method="POST",
           )
