@@ -10,7 +10,7 @@ async function main() {
   // Default password for all seeded accounts: "Password@123"
   const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
 
-  // 1. ADMIN (No separate profile table in schema)
+  // 1. ADMIN (no separate profile table in schema)
   const admin = await prisma.user.upsert({
     where: { email: 'admin@isnap.local' },
     update: {},
@@ -24,7 +24,7 @@ async function main() {
     },
   });
 
-  // 2. MANAGER + ManagerProfile
+  // 2. MANAGER + TeamManager profile
   const managerUser = await prisma.user.upsert({
     where: { email: 'manager@isnap.local' },
     update: {},
@@ -35,17 +35,28 @@ async function main() {
       role: Role.MANAGER,
       accountStatus: AccountStatus.ACTIVE,
       emailVerifiedAt: new Date(),
-      managerProfile: {
+      teamManager: {
         create: {
           managerCode: 'MGR-001',
           department: 'KAM',
         },
       },
     },
-    include: { managerProfile: true },
+    include: { teamManager: true },
   });
 
-  // 3. SELLER + SellerProfile (linked to ManagerProfile)
+  // 3. TEAM (managed by the TeamManager above)
+  const team = await prisma.team.upsert({
+    where: { name: 'KAM Team' },
+    update: {},
+    create: {
+      name: 'KAM Team',
+      description: 'Key account management team',
+      teamManagerId: managerUser.teamManager?.id,
+    },
+  });
+
+  // 4. SELLER + SellerProfile (linked to TeamManager)
   const sellerUser = await prisma.user.upsert({
     where: { email: 'seller@isnap.local' },
     update: {},
@@ -70,14 +81,14 @@ async function main() {
           address: 'Plot 42, HITEC City, Hyderabad',
           isContracted: true,
           contractedAt: new Date(),
-          managerId: managerUser.managerProfile?.id,
+          managerId: managerUser.teamManager?.id,
         },
       },
     },
     include: { sellerProfile: true },
   });
 
-  // 4. EMPLOYEE + EmployeeProfile (linked to SellerProfile)
+  // 5. EMPLOYEE + TeamMembers profile (in the team, assigned to the seller)
   const employeeUser = await prisma.user.upsert({
     where: { email: 'employee@isnap.local' },
     update: {},
@@ -88,16 +99,17 @@ async function main() {
       role: Role.EMPLOYEE,
       accountStatus: AccountStatus.ACTIVE,
       emailVerifiedAt: new Date(),
-      employeeProfile: {
+      teamMember: {
         create: {
           employeeCode: 'EMP-001',
           department: 'Catalog & Fulfillment',
           designation: 'Account Executive',
+          teamId: team.id,
           sellerId: sellerUser.sellerProfile?.id,
         },
       },
     },
-    include: { employeeProfile: true },
+    include: { teamMember: true },
   });
 
   console.log('Seeded users:', {
@@ -106,6 +118,7 @@ async function main() {
     seller: sellerUser.email,
     employee: employeeUser.email,
   });
+  console.log('Seeded team:', { id: team.id, name: team.name });
 }
 
 main()

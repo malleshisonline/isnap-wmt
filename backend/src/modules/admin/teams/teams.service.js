@@ -2,11 +2,10 @@ import { prisma } from "../../../config/db.js";
 
 const userSelect = { id: true, name: true, email: true, accountStatus: true };
 
+// TeamMembers now has `teamId` directly, so members include `user` (no join table)
 const teamDetails = {
   manager: { include: { user: { select: userSelect } } },
-  members: {
-    include: { employee: { include: { user: { select: userSelect } } } },
-  },
+  members: { include: { user: { select: userSelect } } },
 };
 
 const httpError = (statusCode, message) => {
@@ -27,9 +26,9 @@ const accountCheck = {
 };
 
 // A manager must be valid and not already leading a different team.
-const assertManagerAvailable = async (managerProfileId, teamId) => {
-  const manager = await prisma.managerProfile.findUnique({
-    where: { id: managerProfileId },
+const assertManagerAvailable = async (teamManagerId, teamId) => {
+  const manager = await prisma.teamManager.findUnique({
+    where: { id: teamManagerId },
     include: accountCheck,
   });
 
@@ -37,33 +36,43 @@ const assertManagerAvailable = async (managerProfileId, teamId) => {
     throw httpError(400, "A valid, active, verified manager is required.");
   }
 
-  const managerTeam = await prisma.team.findUnique({
-    where: { managerProfileId },
-  });
+  // Delete this check if one manager may lead several teams
+  const managerTeam = await prisma.team.findFirst({ where: { teamManagerId } });
 
   if (managerTeam && managerTeam.id !== teamId) {
     throw httpError(409, "This manager is already assigned to a team.");
   }
 };
 
-// Check all employees with a single query.
-const assertEmployeesValid = async (ids) => {
-  const employees = await prisma.employeeProfile.findMany({
+// Members must be valid, and (one team per member) not in a different team.
+const assertMembersAvailable = async (ids, teamId) => {
+  const members = await prisma.teamMembers.findMany({
     where: { id: { in: ids } },
     include: accountCheck,
   });
 
-  const validIds = new Set(
-    employees
-      .filter((e) => isUsableAccount(e.user, "EMPLOYEE"))
-      .map((e) => e.id)
-  );
-  const invalidIds = ids.filter((id) => !validIds.has(id));
+  const byId = new Map(members.map((m) => [m.id, m]));
+
+  const invalidIds = ids.filter((id) => {
+    const member = byId.get(id);
+    return !member || !isUsableAccount(member.user, "EMPLOYEE");
+  });
 
   if (invalidIds.length > 0) {
     throw httpError(
       400,
-      `Invalid, inactive or unverified employees: ${invalidIds.join(", ")}`
+      `Invalid, inactive or unverified team members: ${invalidIds.join(", ")}`
+    );
+  }
+
+  const takenIds = members
+    .filter((m) => m.teamId && m.teamId !== teamId)
+    .map((m) => m.id);
+
+  if (takenIds.length > 0) {
+    throw httpError(
+      409,
+      `Already in another team: ${takenIds.join(", ")}`
     );
   }
 };
@@ -71,8 +80,8 @@ const assertEmployeesValid = async (ids) => {
 export const createTeamService = async ({
   name,
   description,
-  managerProfileId,
-  employeeProfileIds = [],
+  teamManagerId,
+  teamMemberIds = [],
 }) => {
   const existingTeam = await prisma.team.findUnique({ where: { name } });
 
@@ -80,30 +89,27 @@ export const createTeamService = async ({
     throw httpError(409, "A team with this name already exists.");
   }
 
-  if (managerProfileId) await assertManagerAvailable(managerProfileId);
-  if (employeeProfileIds.length) await assertEmployeesValid(employeeProfileIds);
+  const memberIds = [...new Set(teamMemberIds)];
+
+  if (teamManagerId) await assertManagerAvailable(teamManagerId);
+  if (memberIds.length) await assertMembersAvailable(memberIds);
 
   try {
-    // A nested write is atomic: the team and members succeed or fail together.
+    // A nested write is atomic: the team and its members succeed or fail together.
     return await prisma.team.create({
       data: {
         name,
         description: description || null,
-        managerProfileId: managerProfileId || null,
+        teamManagerId: teamManagerId || null,
         members: {
-          create: employeeProfileIds.map((id) => ({
-            employee: { connect: { id } },
-          })),
+          connect: memberIds.map((id) => ({ id })),
         },
       },
       include: teamDetails,
     });
   } catch (error) {
     if (error.code === "P2002") {
-      throw httpError(
-        409,
-        "The team name, manager or an employee is already assigned."
-      );
+      throw httpError(409, "The team name or manager is already assigned.");
     }
     throw error;
   }
@@ -134,8 +140,8 @@ export const updateTeamService = async (id, data) => {
 
   if (!existingTeam) throw httpError(404, "Team not found.");
 
-  if (data.managerProfileId) {
-    await assertManagerAvailable(data.managerProfileId, id);
+  if (data.teamManagerId) {
+    await assertManagerAvailable(data.teamManagerId, id);
   }
 
   try {
@@ -162,40 +168,41 @@ export const deleteTeamService = async (id) => {
 
   if (!existingTeam) throw httpError(404, "Team not found.");
 
-  await prisma.team.delete({ where: { id } });
+  try {
+    // Members are kept; their teamId is set to null by the schema (SetNull)
+    await prisma.team.delete({ where: { id } });
+  } catch (error) {
+    // Lead.team is onDelete: Restrict
+    if (error.code === "P2003") {
+      throw httpError(409, "This team has leads and cannot be deleted.");
+    }
+    throw error;
+  }
 
   return existingTeam;
 };
 
 // POST /api/teams/:id/members
-export const addTeamMembersService = async (teamId, employeeProfileIds) => {
+export const addTeamMembersService = async (teamId, teamMemberIds) => {
   await getTeamByIdService(teamId);
-  await assertEmployeesValid(employeeProfileIds);
 
-  try {
-    // Employees already in the team are skipped.
-    const { count } = await prisma.teamMember.createMany({
-      data: employeeProfileIds.map((employeeProfileId) => ({
-        teamId,
-        employeeProfileId,
-      })),
-      skipDuplicates: true,
-    });
+  const memberIds = [...new Set(teamMemberIds)];
+  await assertMembersAvailable(memberIds, teamId);
 
-    return { addedCount: count, team: await getTeamByIdService(teamId) };
-  } catch (error) {
-    // The team or an employee was deleted during the request.
-    if (error.code === "P2003") {
-      throw httpError(404, "Team or employee not found.");
-    }
-    throw error;
-  }
+  // Members already in this team are skipped (teamId: null filter)
+  const { count } = await prisma.teamMembers.updateMany({
+    where: { id: { in: memberIds }, teamId: null },
+    data: { teamId },
+  });
+
+  return { addedCount: count, team: await getTeamByIdService(teamId) };
 };
 
-// DELETE /api/teams/:id/members/:employeeProfileId
-export const removeTeamMemberService = async (teamId, employeeProfileId) => {
-  const { count } = await prisma.teamMember.deleteMany({
-    where: { teamId, employeeProfileId },
+// DELETE /api/teams/:id/members/:teamMemberId
+export const removeTeamMemberService = async (teamId, teamMemberId) => {
+  const { count } = await prisma.teamMembers.updateMany({
+    where: { id: teamMemberId, teamId },
+    data: { teamId: null },
   });
 
   if (count === 0) throw httpError(404, "Team member not found.");
