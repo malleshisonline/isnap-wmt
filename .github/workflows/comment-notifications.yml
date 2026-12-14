@@ -5,8 +5,6 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
-  commit_comment:
-    types: [created]
 
 permissions:
   contents: read
@@ -19,16 +17,14 @@ jobs:
     steps:
       - name: Send comment to Google Chat
         env:
-          EVENT_NAME: ${{ github.event_name }}
           COMMENT_BODY: ${{ github.event.comment.body }}
           COMMENT_URL: ${{ github.event.comment.html_url }}
           COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
-          COMMIT_ID: ${{ github.event.comment.commit_id }}
         run: |
           if [ -z "$CHAT_WEBHOOK_URL" ]; then
-            echo "::notice::No Google Chat webhook variable or secret was found."
-            exit 0
+            echo "::error::No Google Chat webhook variable or secret was found."
+            exit 1
           fi
 
           python3 - <<'PY'
@@ -36,17 +32,11 @@ jobs:
           import os
           import urllib.request
 
-          event_name = os.environ["EVENT_NAME"]
           comment_body = os.environ["COMMENT_BODY"]
           comment_url = os.environ["COMMENT_URL"]
           comment_author = os.environ["COMMENT_AUTHOR"]
           issue_title = os.environ["ISSUE_TITLE"]
-          commit_id = os.environ["COMMIT_ID"]
-
-          if event_name == "commit_comment":
-              subject = f"commit {commit_id[:7]}" if commit_id else "a commit"
-          else:
-              subject = issue_title or "a pull request or issue"
+          subject = issue_title or "a pull request or issue"
 
           message = (
               f"{comment_author} commented on {subject}\n"
