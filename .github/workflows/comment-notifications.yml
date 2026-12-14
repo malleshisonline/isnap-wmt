@@ -122,7 +122,10 @@ jobs:
               print(f"Ignoring event {event_name!r}.")
               raise SystemExit(0)
 
-          lines = [category, heading, detail]
+          lines = [category]
+          if heading != category:
+              lines.append(heading)
+          lines.append(detail)
           if title:
               lines.append(f"Title: {title}")
           if body:
