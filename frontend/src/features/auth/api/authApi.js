@@ -19,3 +19,9 @@ export const logoutUser = async () => {
   const response = await api.post("/api/v1/auth/logout");
   return response.data;
 };
+
+export const forgotPassword = async ({ email }) =>
+  (await api.post("/api/v1/auth/forgot-password", { email })).data;
+
+export const resetPassword = async ({ token, newPassword }) =>
+  (await api.post("/api/v1/auth/reset-password", { token, newPassword })).data;

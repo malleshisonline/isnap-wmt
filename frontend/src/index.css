@@ -15,3 +15,72 @@ body {
   min-width: 320px;
   font-family: Arial, Helvetica, sans-serif;
 }
+/* Dark mode is switched by a "dark" class on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --page: #f9f9fb;
+  --surface: #ffffff;
+  --field: #f5f7fb;
+  --thead: #f1f4f8;
+  --line: #e5e7eb;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --hover: #f0fdf4;
+}
+
+.dark {
+  color-scheme: dark; /* dark date pickers, scrollbars and selects */
+  --page: #0e1511;
+  --surface: #172019;
+  --field: #1f2a22;
+  --thead: #1c2820;
+  --line: #2b3a31;
+  --ink: #e8efe9;
+  --muted: #9aaa9f;
+  --hover: #1f2f24;
+}
+
+.dark .bg-white {
+  background-color: var(--surface);
+}
+
+.dark .bg-gray-50,
+.dark [class~="bg-[#f5f7fb]"] {
+  background-color: var(--field);
+}
+
+.dark [class~="bg-[#f1f4f8]"] {
+  background-color: var(--thead);
+}
+
+.dark .text-gray-800,
+.dark .text-gray-700 {
+  color: var(--ink);
+}
+
+.dark .text-gray-600,
+.dark .text-gray-500 {
+  color: var(--muted);
+}
+
+.dark .border-gray-200,
+.dark .border-gray-100 {
+  border-color: var(--line);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-field: var(--field);
+  --color-thead: var(--thead);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hover: var(--hover);
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}

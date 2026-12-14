@@ -1,8 +1,12 @@
-import { Bell, CircleUserRound, Menu, Moon, Search, Settings } from "lucide-react";
+import { Bell, CircleUserRound, Menu, Moon, Search, Settings,Sun } from "lucide-react";
 import { useAuth } from "../../features/auth/context/AuthContext";
+import { useTheme } from "../../app/providers/ThemeProvider";
+
 
 export default function Topbar({ onMenu }) {
   const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const dark = theme === "dark";
 
   return (
     <header className="flex h-20 shrink-0 items-center gap-4 bg-white px-5">
@@ -16,8 +20,15 @@ export default function Topbar({ onMenu }) {
         <input type="search" placeholder="Search" aria-label="Search" className="h-10 w-44 bg-transparent text-sm outline-none" />
         <Search size={16} />
       </label>
-      <div className="ml-auto flex items-center gap-4 text-gray-600 xl:ml-0">
-        <Moon size={20} />
+     <div className="ml-auto flex items-center gap-4 text-muted xl:ml-0">
+        <button
+          onClick={toggleTheme}
+          aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+          aria-pressed={dark}
+          className="cursor-pointer"
+        >
+          {dark ? <Sun size={20} /> : <Moon size={20} />}
+        </button>
         <Bell size={20} />
         <Settings size={20} />
         <CircleUserRound size={32} aria-label={user.name} />
