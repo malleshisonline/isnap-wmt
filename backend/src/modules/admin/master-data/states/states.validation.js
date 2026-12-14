@@ -1,0 +1,36 @@
+import { z } from "zod";
+
+// "  andhra   pradesh " -> "andhra pradesh"
+const stateName = z
+  .string()
+  .transform((v) => v.trim().replace(/\s+/g, " "))
+  .pipe(
+    z
+      .string()
+      .min(2, "State name must be at least 2 characters")
+      .max(100, "State name must be at most 100 characters"),
+  );
+
+export const createStateSchema = z
+  .object({
+    name: stateName,
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  })
+  .strict();
+
+export const updateStateSchema = z.object({ name: stateName }).strict();
+
+export const updateStateStatusSchema = z
+  .object({ status: z.enum(["ACTIVE", "INACTIVE"]) })
+  .strict();
+
+export const listStatesQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().trim().optional(),
+  status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+});
+
+export const stateIdParamSchema = z.object({
+  id: z.string().trim().min(1, "State id is required"),
+});
