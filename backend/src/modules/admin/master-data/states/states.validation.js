@@ -18,7 +18,15 @@ export const createStateSchema = z
   })
   .strict();
 
-export const updateStateSchema = z.object({ name: stateName }).strict();
+export const updateStateSchema = z
+  .object({
+    name: stateName.optional(),
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one field to update",
+  });
 
 export const updateStateStatusSchema = z
   .object({ status: z.enum(["ACTIVE", "INACTIVE"]) })
