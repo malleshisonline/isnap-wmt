@@ -40,6 +40,8 @@ export const listServices = async ({ page, limit, search, status, teamId }) => {
       OR: [
         { name: { contains: search, mode: "insensitive" } },
         { serviceCode: { contains: search, mode: "insensitive" } },
+        { description: { contains: search, mode: "insensitive" } },
+        { team: { name: { contains: search, mode: "insensitive" } } },
       ],
     }),
   };
