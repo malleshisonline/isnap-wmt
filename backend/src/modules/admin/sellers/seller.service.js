@@ -60,6 +60,8 @@ const sellerListSelect = {
       sellerName: true,
       mobileNumber: true,
       city: true,
+      spocName:true,
+      spocMobileNumber:true,
       state: true,
       gstNumber: true,
       isContracted: true,

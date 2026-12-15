@@ -3,13 +3,18 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import LoginPage from "../../features/auth/pages/LoginPage";
-import { getDashboardRoute, ROLE_ROUTES } from "../../features/auth/utils/roleRoutes";
+import {
+  getDashboardRoute,
+  ROLE_ROUTES,
+} from "../../features/auth/utils/roleRoutes";
 import DashboardPage from "../../features/dashboard/pages/DashboardPage";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import ForgotPasswordPage from "../../features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../../features/auth/pages/ResetPasswordPage";
 import ManageLeadsPage from "../../features/admin/pages/ManageLeadsPage";
-
+import ManageSellersPage from "../../features/admin/pages/ManageSellersPage";
+import AddSellerPage from "../../features/admin/pages/AddSellerPage";
+import AcceptInvitationPage from "../../features/auth/pages/AcceptInvitationPage";
 
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
@@ -22,7 +27,9 @@ function HomeRedirect() {
     );
   }
 
-  return <Navigate to={user ? getDashboardRoute(user.role) : "/login"} replace />;
+  return (
+    <Navigate to={user ? getDashboardRoute(user.role) : "/login"} replace />
+  );
 }
 
 export default function AppRouter() {
@@ -30,23 +37,41 @@ export default function AppRouter() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
-
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-
+      <Route path="/accept-invitation" element={<AcceptInvitationPage/>}/>
       {Object.keys(ROLE_ROUTES).map((role) => (
         <Route key={role} element={<ProtectedRoute allowedRole={role} />}>
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
             <Route path="dashboard" element={<DashboardPage />} />
-             {role === "ADMIN" && (
-                <>
-                  <Route path="leads" element={<ManageLeadsPage />} />
-                  <Route path="leads/all-leads" element={<Navigate to="/admin/leads" replace />} />
-                  <Route path="leads/add-lead" element={<Navigate to="/admin/leads" replace />} />
-                </>
-              )}
+            {role === "ADMIN" && (
+              <>
+                <Route path="leads" element={<ManageLeadsPage />} />
+                <Route
+                  path="leads/all-leads"
+                  element={<Navigate to="/admin/leads" replace />}
+                />
+                <Route
+                  path="leads/add-lead"
+                  element={<Navigate to="/admin/leads" replace />}
+                />
+                <Route path="sellers" element={<ManageSellersPage />} />
+                <Route
+                  path="sellers/sellers"
+                  element={<Navigate to="/admin/sellers" replace />}
+                />
+                <Route
+                  path="sellers/all-sellers"
+                  element={<Navigate to="/admin/sellers" replace />}
+                />
+                <Route path="sellers/add-seller" element={<AddSellerPage />} />
+              </>
+            )}
             {/* Sidebar pages you haven't built yet */}
-            <Route path="*" element={<p className="p-4">Page coming soon.</p>} />
+            <Route
+              path="*"
+              element={<p className="p-4">Page coming soon.</p>}
+            />
           </Route>
         </Route>
       ))}
