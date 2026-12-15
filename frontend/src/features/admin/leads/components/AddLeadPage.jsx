@@ -1,7 +1,7 @@
-import Drawer from "../../../components/ui/Drawer";
-import LeadForm from "../leads/components/LeadForm";
-import { errorMessage, useCreateLead } from "../leads/hooks/useLeads";
-import { emptyLead, toPayload } from "../leads/schemas/leadSchema";
+import Drawer from "../../../../components/ui/Drawer";
+import LeadForm from "../../../admin/leads/components/LeadForm";
+import { errorMessage, useCreateLead } from "../../../admin/leads/hooks/useLeads";
+import { emptyLead, toPayload } from "../../../admin/leads/schemas/leadSchema";
 
 export default function AddLeadPage({ onClose, onCreated }) {
   const { mutate, isPending, error } = useCreateLead();
