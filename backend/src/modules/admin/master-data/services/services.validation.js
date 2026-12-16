@@ -48,9 +48,13 @@ const optional = (schema) => z.preprocess(emptyToUndefined, schema.optional());
 export const listServicesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
-  search: optional(z.string().trim()),
-  status: optional(z.enum(["ACTIVE", "INACTIVE"])),
-  teamId: optional(z.string().trim()),
+  search: z.string().trim().optional(),
+  status: z.preprocess(
+    (v) =>
+      typeof v === "string" && v.trim() ? v.trim().toUpperCase() : undefined,
+    z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  ),
+  teamId: z.string().trim().optional(),
 });
 
 export const serviceIdParamSchema = z.object({
