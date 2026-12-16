@@ -26,20 +26,39 @@ export async function createLead(data, adminId) {
       include: leadInclude,
     });
   } catch (e) {
-    if (e.code === "P2002") throw new ApiError(409, "A lead with this email already exists");
+    if (e.code === "P2002")
+      throw new ApiError(409, "A lead with this email already exists");
     throw e;
   }
 }
 
 export async function getAllLeads(q) {
-  const { page, limit, status, source, teamId, search, followUpFrom, followUpTo, sortBy, order } = q;
+  const {
+    page,
+    limit,
+    status,
+    source,
+    teamId,
+    search,
+    followUpFrom,
+    followUpTo,
+    sortBy,
+    order,
+  } = q;
+
+  const digits = search?.replace(/\D/g, "") ?? "";
 
   const where = {
     ...(status && { status }),
     ...(source && { source }),
     ...(teamId && { teamId }),
     ...((followUpFrom || followUpTo) && {
-      followUpAt: { ...(followUpFrom && { gte: followUpFrom }), ...(followUpTo && { lte: followUpTo }) },
+      followUpAt: {
+        ...(followUpFrom && { gte: followUpFrom }),
+        ...(followUpTo && {
+          lte: new Date(followUpTo.getTime() + 86_400_000 - 1),
+        }),
+      },
     }),
     ...(search && {
       OR: [
@@ -47,6 +66,9 @@ export async function getAllLeads(q) {
         { email: { contains: search, mode: "insensitive" } },
         { phone: { contains: search } },
         { businessName: { contains: search, mode: "insensitive" } },
+        ...(digits.length >= 3 && digits !== search
+          ? [{ phone: { contains: digits } }]
+          : []),
       ],
     }),
   };
@@ -77,7 +99,8 @@ export async function getLeadById(id) {
 export async function updateLead(id, data) {
   const existing = await prisma.lead.findUnique({ where: { id } });
   if (!existing) throw new ApiError(404, "Lead not found");
-  if (existing.status === "WON") throw new ApiError(409, "Converted leads cannot be edited");
+  if (existing.status === "WON")
+    throw new ApiError(409, "Converted leads cannot be edited");
 
   if (data.teamId) {
     const team = await prisma.team.findUnique({ where: { id: data.teamId } });
@@ -91,9 +114,14 @@ export async function updateLead(id, data) {
   if (data.status && data.status !== "LOST") data.lostReason = null;
 
   try {
-    return await prisma.lead.update({ where: { id }, data, include: leadInclude });
+    return await prisma.lead.update({
+      where: { id },
+      data,
+      include: leadInclude,
+    });
   } catch (e) {
-    if (e.code === "P2002") throw new ApiError(409, "A lead with this email already exists");
+    if (e.code === "P2002")
+      throw new ApiError(409, "A lead with this email already exists");
     throw e;
   }
 }
@@ -105,7 +133,10 @@ export async function deleteLead(id) {
   });
   if (!lead) throw new ApiError(404, "Lead not found");
   if (lead.seller || lead.status === "WON") {
-    throw new ApiError(409, "Cannot delete a lead that was converted to a seller");
+    throw new ApiError(
+      409,
+      "Cannot delete a lead that was converted to a seller",
+    );
   }
   await prisma.lead.delete({ where: { id } });
 }

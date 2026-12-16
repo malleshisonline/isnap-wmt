@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emptyToUndefined } from "../../../../utils/zod.helpers.js";
 
 const text = (label) => z.string().trim().min(1, `${label} is required`);
 
@@ -41,6 +42,8 @@ export const updateServiceSchema = z
 export const updateServiceStatusSchema = z
   .object({ status: z.enum(["ACTIVE", "INACTIVE"]) })
   .strict();
+
+const optional = (schema) => z.preprocess(emptyToUndefined, schema.optional());
 
 export const listServicesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import pkg from "@prisma/client";
+import { emptyToUndefined } from "../../../utils/zod.helpers.js";
 
 const { LeadSource, LeadStatus } = pkg;
 
@@ -40,15 +41,22 @@ export const updateLeadSchema = createLeadSchema
 
 export const leadIdParamSchema = z.object({ id: z.string().min(1) });
 
-export const listLeadsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.nativeEnum(LeadStatus).optional(),
-  source: z.nativeEnum(LeadSource).optional(),
-  teamId: z.string().optional(),
-  search: z.string().trim().optional(),
-  followUpFrom: z.coerce.date().optional(),
-  followUpTo: z.coerce.date().optional(),
-  sortBy: z.enum(["createdAt", "followUpAt", "customerName"]).default("createdAt"),
-  order: z.enum(["asc", "desc"]).default("desc"),
-});
+const optional = (schema) => z.preprocess(emptyToUndefined, schema.optional());
+
+export const listLeadsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    status: optional(z.nativeEnum(LeadStatus)),
+    source: optional(z.nativeEnum(LeadSource)),
+    teamId: optional(z.string().trim()),
+    search: optional(z.string().trim().max(100)),
+    followUpFrom: optional(z.coerce.date()),
+    followUpTo: optional(z.coerce.date()),
+    sortBy: z.enum(["createdAt", "followUpAt", "customerName"]).default("createdAt"),
+    order: z.enum(["asc", "desc"]).default("desc"),
+  })
+  .refine(
+    (q) => !q.followUpFrom || !q.followUpTo || q.followUpFrom <= q.followUpTo,
+    { message: "followUpFrom must be on or before followUpTo" },
+  );
