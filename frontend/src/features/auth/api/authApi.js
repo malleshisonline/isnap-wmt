@@ -1,6 +1,6 @@
 import { api } from "../../../lib/axios";
 
-const AUTH = "/api/v1/auth";
+const AUTH = "/auth";
 
 // skipAuthRedirect: these calls can return 401 as a normal answer (wrong password,
 // not logged in, expired token), so the 401 interceptor in lib/axios.js must not
