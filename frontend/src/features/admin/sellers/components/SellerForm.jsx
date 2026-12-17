@@ -54,7 +54,7 @@ export default function SellerForm({
   return (
     <form noValidate onSubmit={handleSubmit((values) => onSubmit(values, logo))} className="flex min-h-full flex-col">
       <fieldset disabled={readOnly} className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
-        <h2 className="text-lg font-semibold text-ink md:col-span-full">Lead</h2>
+        {/* <h2 className="text-lg font-semibold text-ink md:col-span-full">Lead</h2> */}
 
         {!isEdit ? (
           <FormField id="leadId" label="Select Client" className="md:col-span-1">
@@ -65,7 +65,7 @@ export default function SellerForm({
                   : leads.isError
                     ? "Unable to load clients"
                     : leads.data?.length
-                      ? "Select Client"
+                      ? "Select Lead"
                       : "No eligible leads found"}
               </option>
               {leads.data?.map((l) => (

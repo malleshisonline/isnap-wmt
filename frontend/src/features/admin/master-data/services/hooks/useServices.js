@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createService, getServices, getTeams, updateService } from "../api/servicesApi";
 
-export const useServicesQuery = (params) =>
+export const useServiceOptions = (params) =>
   useQuery({
     queryKey: ["services", params],
     queryFn: () => getServices(params),
