@@ -1,0 +1,14 @@
+import { api } from "../../../../lib/axios";
+
+const URL = "/api/v1/leads";
+// Drops empty filters so the backend doesn't receive "status=" or "search=".
+const withoutEmpty = (params = {}) =>
+  Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== "" && value != null)
+  );
+
+export const getLeads = async (params) =>
+  (await api.get(URL, { params: withoutEmpty(params) })).data;
+export const createLead = async (payload) => (await api.post(URL, payload)).data;
+export const updateLead = async ({ id, payload }) => (await api.patch(`${URL}/${id}`, payload)).data;
+export const deleteLead = async (id) => (await api.delete(`${URL}/${id}`)).data;

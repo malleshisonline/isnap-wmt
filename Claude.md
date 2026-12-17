@@ -65,7 +65,7 @@ reassignment, deactivation) need a **specific permission** and are always audit-
 | Backend | Node.js + Express, REST under `/api/v1`, OpenAPI docs |
 | Jobs | `node-cron` running inside the API process |
 | Database | **PostgreSQL** with **Prisma ORM** |
-| Auth | JWT access token (15 min) + httpOnly refresh cookie, email OTP |
+| Auth | Express sessions with 30 min inactive logout, email OTP |
 | Validation | Zod schemas, shared between web and api |
 | Files | Private storage behind an adapter (Cloudinary or S3, **to be confirmed**) |
 | Email | Behind an adapter (Google SMTP / Resend / SES, **to be confirmed**) |

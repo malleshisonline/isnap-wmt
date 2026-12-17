@@ -1,0 +1,86 @@
+import { CirclePlus, RefreshCw, Search } from "lucide-react";
+import { useState } from "react";
+import { useLocation } from "react-router-dom";
+import PageHeader from "../../../components/ui/PageHeader";
+import Pagination from "../../../components/ui/Pagination";
+import { errorMessage } from "../../../lib/errorMessage";
+import SellerDrawer from "../sellers/components/SellerDrawer";
+import SellersTable from "../sellers/components/SellersTable";
+import { useDeleteSeller, useResendInvitation, useSellersQuery, useSellerStatus } from "../sellers/hooks/useSellers";
+import { SELLER_STATUSES } from "../sellers/schemas/sellerSchema";
+
+
+const LIMIT = 10;
+const EMPTY = { search: "", status: "" };
+
+export default function ManageSellersPage() {
+  const location = useLocation();
+  const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
+  const [draft, setDraft] = useState(EMPTY);
+  const [drawer, setDrawer] = useState(null); // { sellerId, readOnly }
+  const [notice, setNotice] = useState(location.state?.notice ?? "");
+
+  const { data, isPending, isError, error } = useSellersQuery({ ...filters, limit: LIMIT });
+  const remove = useDeleteSeller();
+  const setStatus = useSellerStatus();
+  const resend = useResendInvitation();
+  const actionError = remove.error ?? setStatus.error ?? resend.error;
+
+  const handleDelete = (seller) => {
+    if (!window.confirm(`Delete ${seller.sellerProfile?.businessName ?? seller.name}? The linked lead returns to Follow Up.`)) return;
+    remove.mutate(seller.id, { onSuccess: () => setNotice("Seller deleted.") });
+  };
+
+  const menuItems = (seller) => {
+    const { id, accountStatus } = seller;
+    if (accountStatus === "ACTIVE")
+      return [{ label: "Suspend", onClick: () => window.confirm("Suspend this seller? They won't be able to log in.") && setStatus.mutate({ id, accountStatus: "SUSPENDED" }, { onSuccess: () => setNotice("Seller suspended.") }) }];
+    if (accountStatus === "SUSPENDED")
+      return [{ label: "Activate", onClick: () => setStatus.mutate({ id, accountStatus: "ACTIVE" }, { onSuccess: () => setNotice("Seller activated.") }) }];
+    return [{ label: "Resend invitation", onClick: () => resend.mutate(id, { onSuccess: (d) => setNotice(d?.message ?? "Invitation sent.") }) }];
+  };
+
+  const control = "h-12 rounded-md border border-line bg-field px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-[#3fa535]";
+  const banner = "rounded-md bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40";
+
+  return (
+    <div className="space-y-3">
+      <PageHeader title="Manage Sellers" actionLabel="Add Seller" actionTo="/admin/sellers/add-seller" actionIcon={CirclePlus} />
+
+      <form onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft, page: 1 }); }} className="flex flex-wrap gap-3 rounded-md bg-surface p-4">
+        <input type="search" aria-label="Search sellers" placeholder="Search" value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} className={`${control} w-full max-w-sm flex-1`} />
+        <select aria-label="Filter by status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })} className={`${control} w-44`}>
+          <option value="">Select Status</option>
+          {SELLER_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
+        <button type="submit" aria-label="Search" className="grid h-12 w-14 cursor-pointer place-items-center rounded-md bg-[#3fa535] text-white"><Search size={20} /></button>
+        <button type="button" aria-label="Reset filters" onClick={() => { setDraft(EMPTY); setFilters({ ...EMPTY, page: 1 }); }} className="grid h-12 w-14 cursor-pointer place-items-center rounded-md border border-line bg-field text-muted"><RefreshCw size={18} /></button>
+      </form>
+
+      {notice && (
+        <p role="status" className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-900/30 dark:text-green-300">
+          {notice}<button onClick={() => setNotice("")} className="cursor-pointer" aria-label="Dismiss">✕</button>
+        </p>
+      )}
+      {actionError && <p role="alert" className={banner}>{errorMessage(actionError)}</p>}
+      {isError && <p role="alert" className={banner}>{errorMessage(error, "Couldn't load sellers.")}</p>}
+
+      <section className="min-h-[28rem] rounded-md bg-surface">
+        <SellersTable
+          sellers={data?.sellers ?? []}
+          startIndex={(filters.page - 1) * LIMIT}
+          loading={isPending}
+          menuItems={menuItems}
+          onView={(s) => setDrawer({ sellerId: s.id, readOnly: true })}
+          onEdit={(s) => setDrawer({ sellerId: s.id, readOnly: false })}
+          onDelete={handleDelete}
+        />
+        <Pagination page={filters.page} totalPages={data?.pagination?.totalPages ?? 1} onChange={(page) => setFilters({ ...filters, page })} />
+      </section>
+
+      {drawer && (
+        <SellerDrawer key={drawer.sellerId} sellerId={drawer.sellerId} readOnly={drawer.readOnly} onClose={() => setDrawer(null)} onSaved={(m) => { setDrawer(null); setNotice(m); }} />
+      )}
+    </div>
+  );
+}
