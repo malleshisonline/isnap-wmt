@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emptyToUndefined } from "../../../../utils/zod.helpers.js";
 
 // "  andhra   pradesh " -> "andhra pradesh"
 const stateName = z
@@ -18,17 +19,27 @@ export const createStateSchema = z
   })
   .strict();
 
-export const updateStateSchema = z.object({ name: stateName }).strict();
+export const updateStateSchema = z
+  .object({
+    name: stateName.optional(),
+    status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one field to update",
+  });
 
 export const updateStateStatusSchema = z
   .object({ status: z.enum(["ACTIVE", "INACTIVE"]) })
   .strict();
 
+const optional = (schema) => z.preprocess(emptyToUndefined, schema.optional());
+
 export const listStatesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
-  search: z.string().trim().optional(),
-  status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  search: optional(z.string().trim()),
+  status: optional(z.enum(["ACTIVE", "INACTIVE"])),
 });
 
 export const stateIdParamSchema = z.object({

@@ -15,6 +15,9 @@ import ManageLeadsPage from "../../features/admin/pages/ManageLeadsPage";
 import ManageSellersPage from "../../features/admin/pages/ManageSellersPage";
 import AddSellerPage from "../../features/admin/pages/AddSellerPage";
 import AcceptInvitationPage from "../../features/auth/pages/AcceptInvitationPage";
+import ManageMasterData from "../../features/admin/pages/ManageMasterData";
+import ManageServicesPage from "../../features/admin/master-data/services/pages/ManageServicesPage";
+import ManageStatesPage from "../../features/admin/master-data/states/pages/ManageStatesPage";
 
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
@@ -65,6 +68,11 @@ export default function AppRouter() {
                   element={<Navigate to="/admin/sellers" replace />}
                 />
                 <Route path="sellers/add-seller" element={<AddSellerPage />} />
+                <Route path="master-data" element={<ManageMasterData />}>
+                  <Route index element={<Navigate to="services" replace />} />
+                  <Route path="services" element={<ManageServicesPage />} />
+                  <Route path="states" element={<ManageStatesPage />} />
+                </Route>
               </>
             )}
             {/* Sidebar pages you haven't built yet */}

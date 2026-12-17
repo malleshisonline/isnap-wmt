@@ -86,10 +86,13 @@ export const updateSellerStatusSchema = z
   .object({ accountStatus: z.enum(["ACTIVE", "SUSPENDED"]) })
   .strict();
 
+const emptyToUndefined = (v) =>
+  typeof v === "string" && v.trim() === "" ? undefined : v;
+
 export const listSellersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
-  search: z.string().trim().optional(),
+  search: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
   status: z.enum(["INVITED", "ACTIVE", "SUSPENDED"]).optional(),
 });
 

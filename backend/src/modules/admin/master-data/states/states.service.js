@@ -76,21 +76,35 @@ export const getStateById = async (id) => {
   return state;
 };
 
-export const updateState = async (id, { name }) => {
+export const updateState = async (id, { name, status }) => {
   const state = await getStateById(id);
+  const updatedName = name ?? state.name;
+  const nameChanged = state.name !== updatedName;
+  const statusChanged = status !== undefined && state.status !== status;
 
-  if (state.name === name) return state;
-  await assertNameAvailable(name, id);
+  if (!nameChanged && !statusChanged) return state;
+  if (nameChanged) await assertNameAvailable(updatedName, id);
 
-  // Keep existing sellers in sync, because they store the name as text
-  const [updated] = await prisma.$transaction([
-    prisma.state.update({ where: { id }, data: { name }, select: stateSelect }),
-    prisma.sellerProfile.updateMany({
-      where: { state: state.name },
-      data: { state: name },
+  const updateData = {
+    ...(nameChanged && { name: updatedName }),
+    ...(statusChanged && { status }),
+  };
+  const updates = [
+    prisma.state.update({
+      where: { id },
+      data: updateData,
+      select: stateSelect,
     }),
-  ]);
+  ];
 
+  if (nameChanged) {
+    updates.push(prisma.sellerProfile.updateMany({
+      where: { state: state.name },
+      data: { state: updatedName },
+    }));
+  }
+
+  const [updated] = await prisma.$transaction(updates);
   return updated;
 };
 

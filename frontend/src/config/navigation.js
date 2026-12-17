@@ -1,7 +1,7 @@
 import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound } from "lucide-react";
 
 const dashboard = { label: "Dashboard", icon: LayoutGrid, path: "dashboard" };
-const master = { label: "Master Data", icon: Users, children: ["Departments", "Designations"] };
+const master = { label: "Master Data", icon: Users, children: ["Services", "States"] };
 const leads = { label: "Leads", icon: FileText, path: "leads" };
 const sellers = { label: "Sellers", icon: Users, path: "sellers" };
 const teams = { label: "Teams", icon: FileText, children: ["All Teams", "Add Team"] };

@@ -172,6 +172,16 @@ export const createSeller = async (data, logoFile) => {
   return { user, invitationEmailSent };
 };
 
+const SEARCHABLE_PROFILE_FIELDS = [
+  "businessName",
+  "sellerName",
+  "mobileNumber",
+  "spocName",
+  "spocMobileNumber",
+  "city",
+  "gstNumber",
+];
+
 export const listSellers = async ({ page, limit, search, status }) => {
   const where = {
     role: "SELLER",
@@ -180,16 +190,9 @@ export const listSellers = async ({ page, limit, search, status }) => {
       OR: [
         { name: { contains: search, mode: "insensitive" } },
         { email: { contains: search, mode: "insensitive" } },
-        {
-          sellerProfile: {
-            businessName: { contains: search, mode: "insensitive" },
-          },
-        },
-        {
-          sellerProfile: {
-            gstNumber: { contains: search, mode: "insensitive" },
-          },
-        },
+        ...SEARCHABLE_PROFILE_FIELDS.map((field) => ({
+          sellerProfile: { [field]: { contains: search, mode: "insensitive" } },
+        })),
       ],
     }),
   };
