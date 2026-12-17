@@ -12,6 +12,9 @@ import DashboardLayout from "../../layouts/DashboardLayout";
 import ForgotPasswordPage from "../../features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../../features/auth/pages/ResetPasswordPage";
 import ManageLeadsPage from "../../features/admin/pages/ManageLeadsPage";
+import ManageSellersPage from "../../features/admin/pages/ManageSellersPage";
+import AddSellerPage from "../../features/admin/pages/AddSellerPage";
+import AcceptInvitationPage from "../../features/auth/pages/AcceptInvitationPage";
 import ManageMasterData from "../../features/admin/pages/ManageMasterData";
 import ManageServicesPage from "../../features/admin/master-data/services/pages/ManageServicesPage";
 import ManageStatesPage from "../../features/admin/master-data/states/pages/ManageStatesPage";
@@ -37,10 +40,9 @@ export default function AppRouter() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
-
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-
+      <Route path="/accept-invitation" element={<AcceptInvitationPage/>}/>
       {Object.keys(ROLE_ROUTES).map((role) => (
         <Route key={role} element={<ProtectedRoute allowedRole={role} />}>
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
@@ -48,6 +50,24 @@ export default function AppRouter() {
             {role === "ADMIN" && (
               <>
                 <Route path="leads" element={<ManageLeadsPage />} />
+                <Route
+                  path="leads/all-leads"
+                  element={<Navigate to="/admin/leads" replace />}
+                />
+                <Route
+                  path="leads/add-lead"
+                  element={<Navigate to="/admin/leads" replace />}
+                />
+                <Route path="sellers" element={<ManageSellersPage />} />
+                <Route
+                  path="sellers/sellers"
+                  element={<Navigate to="/admin/sellers" replace />}
+                />
+                <Route
+                  path="sellers/all-sellers"
+                  element={<Navigate to="/admin/sellers" replace />}
+                />
+                <Route path="sellers/add-seller" element={<AddSellerPage />} />
                 <Route path="master-data" element={<ManageMasterData />}>
                   <Route index element={<Navigate to="services" replace />} />
                   <Route path="services" element={<ManageServicesPage />} />

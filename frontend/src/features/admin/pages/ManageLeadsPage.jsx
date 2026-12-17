@@ -138,7 +138,7 @@ export default function ManageLeadsPage() {
 
       <section className="min-h-[28rem] rounded-md bg-white">
         <LeadsTable
-          leads={data?.leads ?? []}
+          leads={data?.items ?? []}
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
           onView={(lead) => setDrawer({ lead, readOnly: true })}
@@ -147,7 +147,7 @@ export default function ManageLeadsPage() {
         />
         <Pagination
           page={filters.page}
-          totalPages={data?.pagination?.totalPages ?? 1}
+          totalPages={data?.totalPages ?? 1}
           onChange={(page) => setFilters({ ...filters, page })}
         />
       </section>
