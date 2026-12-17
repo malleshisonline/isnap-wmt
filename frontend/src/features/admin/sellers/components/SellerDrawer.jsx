@@ -15,7 +15,7 @@ export default function SellerDrawer({ sellerId, readOnly, onClose, onSaved }) {
   const loading = isPending || (!readOnly && options.isPending);
 
   // Services already on the seller may be inactive now, so keep them in the list.
-  const known = new Map((options.data ?? []).map((s) => [s.id, s]));
+  const known = new Map((options.data?.services ?? []).map((s) => [s.id, s]));
   seller?.sellerProfile?.services?.forEach(
     (row) => row.service && !known.has(row.service.id) && known.set(row.service.id, row.service)
   );
