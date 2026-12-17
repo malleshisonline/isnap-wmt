@@ -1,6 +1,6 @@
 import { api } from "../../../../lib/axios";
 
-const URL = "/api/v1/leads";
+const URL = "/leads";
 // Drops empty filters so the backend doesn't receive "status=" or "search=".
 const withoutEmpty = (params = {}) =>
   Object.fromEntries(
