@@ -1,6 +1,6 @@
 import { api } from "../../../../../lib/axios";
 
-const URL = "/api/v1/master-data/services";
+const URL = "/master-data/services";
 
 export const getServices = async (params) =>
   (await api.get(URL, { params })).data;
@@ -12,4 +12,4 @@ export const updateService = async ({ id, payload }) =>
   (await api.patch(`${URL}/${id}`, payload)).data;
 
 export const getTeams = async () =>
-  (await api.get("/api/v1/teams")).data;
+  (await api.get("/teams")).data;

@@ -20,7 +20,7 @@ export default function AddSellerPage() {
         {services.isError && <p role="alert" className="mb-4 text-sm text-red-600">Couldn't load services.</p>}
         <SellerForm
           defaultValues={emptySeller}
-          serviceOptions={services.data.services ?? []}
+          serviceOptions={services?.data?.services ?? []}
           isSubmitting={isPending}
           submitLabel="Submit"
           serverError={error && errorMessage(error)}
