@@ -1,6 +1,6 @@
 import Drawer from "../../../../components/ui/Drawer";
 import { errorMessage } from "../../../../lib/errorMessage";
-import { useServiceOptions } from "../../services/hooks/useServiceOptions";
+import { useServiceOptions } from "../../master-data/services/hooks/useServices";
 import { useSellerQuery, useUpdateSeller } from "../hooks/useSellers";
 import { toFormData, toFormValues } from "../schemas/sellerSchema";
 import SellerDetails from "./SellerDetails";

@@ -7,7 +7,7 @@ import EditServiceDrawer from "../components/EditServiceDrawer";
 import ServiceTable from "../components/ServiceTable";
 import {
   serviceErrorMessage,
-  useServicesQuery,
+  useServiceOptions,
   useTeamsQuery,
 } from "../hooks/useServices";
 
@@ -20,7 +20,7 @@ export default function ManageServicesPage() {
   const [drawer, setDrawer] = useState(null);
   const [showAddService, setShowAddService] = useState(false);
   const [notice, setNotice] = useState("");
-  const { data, isPending, isError, error } = useServicesQuery({
+  const { data, isPending, isError, error } = useServiceOptions({
     ...filters,
     limit: LIMIT,
   });

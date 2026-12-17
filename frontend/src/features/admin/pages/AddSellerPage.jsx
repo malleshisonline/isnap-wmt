@@ -4,7 +4,7 @@ import { errorMessage } from "../../../lib/errorMessage";
 import SellerForm from "../sellers/components/SellerForm";
 import { useCreateSeller } from "../sellers/hooks/useSellers";
 import { emptySeller, toFormData } from "../sellers/schemas/sellerSchema";
-import { useServiceOptions } from "../services/hooks/useServiceOptions";
+import { useServiceOptions } from "../master-data/services/hooks/useServices";
 
 const LIST = "/admin/sellers";
 
@@ -20,7 +20,7 @@ export default function AddSellerPage() {
         {services.isError && <p role="alert" className="mb-4 text-sm text-red-600">Couldn't load services.</p>}
         <SellerForm
           defaultValues={emptySeller}
-          serviceOptions={services.data ?? []}
+          serviceOptions={services.data.services ?? []}
           isSubmitting={isPending}
           submitLabel="Submit"
           serverError={error && errorMessage(error)}
