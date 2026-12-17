@@ -18,7 +18,8 @@ export default function useIdleLogout() {
     const logout = async () => {
       if (loggingOut) return;
       loggingOut = true;
-      await api.post("/api/v1/auth/logout").catch(() => {});
+      // skipAuthRedirect: we redirect ourselves on the next line
+      await api.post("/api/v1/auth/logout", null, { skipAuthRedirect: true }).catch(() => {});
       window.location.assign("/login");
     };
 
@@ -31,6 +32,8 @@ export default function useIdleLogout() {
       // Keep the server session alive while the user is active.
       if (now - lastPing >= PING_EVERY) {
         lastPing = now;
+        // No skipAuthRedirect here on purpose: a 401 means the server ended the
+        // session while the user was active, so the interceptor should send them to login.
         api.get("/api/v1/auth/me").catch(() => {});
       }
     };
