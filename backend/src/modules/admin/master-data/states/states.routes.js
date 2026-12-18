@@ -8,11 +8,9 @@ import {
   listStatesQuerySchema,
   stateIdParamSchema,
 } from "./states.validation.js";
-// import your auth / RBAC middleware here
 
 const router = Router();
 
-// router.use(authenticate, authorize("ADMIN"));
 
 router.post("/", validate(createStateSchema), controller.createState);
 

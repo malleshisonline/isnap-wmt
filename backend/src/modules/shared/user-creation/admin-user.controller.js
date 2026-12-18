@@ -16,7 +16,7 @@ const buildInvitationUrl = (token) => {
 
 export const createUser = async (req, res, next) => {
   try {
-    const { name, email, role, profile, teamId } = req.body;
+    const { name, email, role, profile, departmentId } = req.body;
 
     if (
       typeof name !== "string" ||
@@ -78,41 +78,41 @@ export const createUser = async (req, res, next) => {
         message: "The selected seller does not exist.",
       });
     }
-    let selectedTeamId = null;
+    let selectedDepartmentId = null;
 
     if (role === "EMPLOYEE" || role === "MANAGER") {
-      if (typeof teamId !== "string" || !teamId.trim()) {
+      if (typeof departmentId !== "string" || !departmentId.trim()) {
         return res.status(400).json({
-          message: "Team selection is required for employees and managers.",
+          message: "Department selection is required for employees and managers.",
         });
       }
 
-      selectedTeamId = teamId.trim();
+      selectedDepartmentId = departmentId.trim();
 
-      const team = await prisma.team.findUnique({
-        where: { id: selectedTeamId },
+      const department = await prisma.department.findUnique({
+        where: { id: selectedDepartmentId },
         select: {
           id: true,
-          managerProfileId: true,
+          managerId: true,
         },
       });
 
-      if (!team) {
+      if (!department) {
         return res.status(400).json({
-          message: "The selected team does not exist.",
+          message: "The selected department does not exist.",
         });
       }
 
-      if (role === "MANAGER" && team.managerProfileId) {
+      if (role === "MANAGER" && department.managerId) {
         return res.status(409).json({
-          message: "The selected team already has a manager.",
+          message: "The selected department already has a manager.",
         });
       }
     }
 
-    if (role === "SELLER" && teamId !== undefined && teamId !== null) {
+    if (role === "SELLER" && departmentId !== undefined && departmentId !== null) {
       return res.status(400).json({
-        message: "Team selection is not supported for seller accounts.",
+        message: "Department selection is not supported for seller accounts.",
       });
     }
 
@@ -121,7 +121,7 @@ export const createUser = async (req, res, next) => {
       email,
       role,
       profile,
-      teamId: selectedTeamId,
+      departmentId: selectedDepartmentId,
     });
 
     let invitationEmailSent = false;

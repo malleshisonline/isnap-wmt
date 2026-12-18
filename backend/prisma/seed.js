@@ -10,7 +10,7 @@ async function main() {
   // Default password for all seeded accounts: "Password@123"
   const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
 
-  // 1. ADMIN (no separate profile table in schema)
+  // 1. ADMIN (no Employee row needed)
   const admin = await prisma.user.upsert({
     where: { email: 'admin@isnap.local' },
     update: {},
@@ -24,7 +24,18 @@ async function main() {
     },
   });
 
-  // 2. MANAGER + TeamManager profile
+  // 2. DEPARTMENT (created first, without a manager, because Employee
+  //    needs a departmentId and Department.managerId is set afterwards)
+  const department = await prisma.department.upsert({
+    where: { name: 'KAM' },
+    update: {},
+    create: {
+      name: 'KAM',
+      description: 'Key account management department',
+    },
+  });
+
+  // 3. MANAGER user + Employee row in the department
   const managerUser = await prisma.user.upsert({
     where: { email: 'manager@isnap.local' },
     update: {},
@@ -35,28 +46,24 @@ async function main() {
       role: Role.MANAGER,
       accountStatus: AccountStatus.ACTIVE,
       emailVerifiedAt: new Date(),
-      teamManager: {
+      employee: {
         create: {
-          managerCode: 'MGR-001',
-          department: 'KAM',
+          employeeCode: 'MGR-001',
+          designation: 'Department Manager',
+          departmentId: department.id,
         },
       },
     },
-    include: { teamManager: true },
+    include: { employee: true },
   });
 
-  // 3. TEAM (managed by the TeamManager above)
-  const team = await prisma.team.upsert({
-    where: { name: 'KAM Team' },
-    update: {},
-    create: {
-      name: 'KAM Team',
-      description: 'Key account management team',
-      teamManagerId: managerUser.teamManager?.id,
-    },
+  // 4. Make that employee the department's manager
+  await prisma.department.update({
+    where: { id: department.id },
+    data: { managerId: managerUser.employee.id },
   });
 
-  // 4. SELLER + SellerProfile (linked to TeamManager)
+  // 5. SELLER + SellerProfile (managed by the manager's Employee row)
   const sellerUser = await prisma.user.upsert({
     where: { email: 'seller@isnap.local' },
     update: {},
@@ -81,14 +88,14 @@ async function main() {
           address: 'Plot 42, HITEC City, Hyderabad',
           isContracted: true,
           contractedAt: new Date(),
-          managerId: managerUser.teamManager?.id,
+          managerId: managerUser.employee.id,
         },
       },
     },
     include: { sellerProfile: true },
   });
 
-  // 5. EMPLOYEE + TeamMembers profile (in the team, assigned to the seller)
+  // 6. EMPLOYEE user + Employee row in the same department
   const employeeUser = await prisma.user.upsert({
     where: { email: 'employee@isnap.local' },
     update: {},
@@ -99,17 +106,30 @@ async function main() {
       role: Role.EMPLOYEE,
       accountStatus: AccountStatus.ACTIVE,
       emailVerifiedAt: new Date(),
-      teamMember: {
+      employee: {
         create: {
           employeeCode: 'EMP-001',
-          department: 'Catalog & Fulfillment',
           designation: 'Account Executive',
-          teamId: team.id,
-          sellerId: sellerUser.sellerProfile?.id,
+          departmentId: department.id,
         },
       },
     },
-    include: { teamMember: true },
+    include: { employee: true },
+  });
+
+  // 7. Assign the employee to the seller (safe to re-run)
+  await prisma.sellerAssignment.upsert({
+    where: {
+      sellerId_employeeId: {
+        sellerId: sellerUser.sellerProfile.id,
+        employeeId: employeeUser.employee.id,
+      },
+    },
+    update: {},
+    create: {
+      sellerId: sellerUser.sellerProfile.id,
+      employeeId: employeeUser.employee.id,
+    },
   });
 
   console.log('Seeded users:', {
@@ -118,7 +138,7 @@ async function main() {
     seller: sellerUser.email,
     employee: employeeUser.email,
   });
-  console.log('Seeded team:', { id: team.id, name: team.name });
+  console.log('Seeded department:', { id: department.id, name: department.name });
 }
 
 main()

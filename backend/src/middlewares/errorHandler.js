@@ -22,7 +22,7 @@ export const errorHandler = (err, req, res, next) => {
     statusCode = 404;
     message = "Record not found";
   }
-  // Prisma: foreign key failed (e.g. teamId does not exist)
+  // Prisma: foreign key failed (e.g. departmentId does not exist)
   if (err.code === "P2003") {
     statusCode = 400;
     message = "Invalid reference: a related record does not exist";

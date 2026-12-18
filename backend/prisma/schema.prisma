@@ -35,8 +35,7 @@ model User {
   passwordResetTokens PasswordResetToken[]
 
   sellerProfile SellerProfile?
-  teamMember    TeamMembers?
-  teamManager   TeamManager?
+  employee      Employee? // replaces teamMember + teamManager
 
   leadsCreated Lead[] // Lead.createdBy
 }
@@ -66,11 +65,12 @@ model SellerProfile {
   isContracted Boolean   @default(false)
   contractedAt DateTime?
 
-  // Seller assignments
+  // Manager overseeing this seller (an Employee)
   managerId String?
-  manager   TeamManager? @relation("ManagerSellers", fields: [managerId], references: [id], onDelete: SetNull)
+  manager   Employee? @relation("ManagerSellers", fields: [managerId], references: [id], onDelete: SetNull)
 
-  teamMembers TeamMembers[] // was employees
+  // Employees working on this seller (many-to-many)
+  assignments SellerAssignment[]
 
   // Lead this seller was converted from
   leadId String? @unique
@@ -87,45 +87,85 @@ model SellerProfile {
   @@index([isContracted])
 }
 
-model TeamMembers {
-  id     String @id @default(cuid())
-  userId String @unique
+model Department {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
 
-  employeeCode String? @unique
-  department   String?
-  designation  String?
+  // Exactly one manager per department.
+  // @unique = one person can manage only one department.
+  managerId String?   @unique
+  manager   Employee? @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
 
-  teamId String?
-  team   Team?   @relation(fields: [teamId], references: [id], onDelete: SetNull)
-
-  sellerId String?
-  seller   SellerProfile? @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+  employees Employee[] @relation("DepartmentMembers")
+  leads     Lead[]
+  services  Service[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([teamId])
-  @@index([sellerId])
 }
 
-model TeamManager {
-  id     String @id @default(cuid())
-  userId String @unique
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
 
-  managerCode String? @unique
-  department  String?
+enum AddressProofType {
+  AADHAAR
+  PAN
+}
 
-  // A manager can oversee multiple sellers
-  sellers SellerProfile[] @relation("ManagerSellers")
+model Employee {
+  id           String  @id @default(cuid())
+  userId       String  @unique
+  employeeCode String? @unique
+  designation  String? // "Employee" | "Manager" (mirrors User.role)
 
-  team Team? @relation("ManagerTeams")
+  // Profile
+  gender       Gender?
+  mobileNumber String?
+
+  // Profile photo (public file): url for display, publicId to replace/delete the file
+  profilePhotoUrl      String?
+  profilePhotoPublicId String?
+
+  // Address proof (private file): no URL is stored. publicId + format + resourceType
+  // are what you need to create an expiring download link.
+  addressProofType         AddressProofType?
+  addressProofPublicId     String?
+  addressProofFormat       String?
+  addressProofResourceType String?
+
+  // Every employee (including the manager) belongs to exactly one department
+  departmentId String
+  department   Department @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: Restrict)
+
+  // Set if this employee is the manager of a department
+  managedDepartment Department? @relation("DepartmentManager")
+
+  managedSellers SellerProfile[]  @relation("ManagerSellers")
+  assignments    SellerAssignment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([departmentId])
+}
+
+model SellerAssignment {
+  id         String   @id @default(cuid())
+  sellerId   String
+  employeeId String
+  createdAt  DateTime @default(now())
+
+  seller   SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  employee Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([sellerId, employeeId])
+  @@index([employeeId])
 }
 
 model EmailVerificationToken {
@@ -139,22 +179,6 @@ model EmailVerificationToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-}
-
-model Team {
-  id            String  @id @default(cuid())
-  name          String  @unique
-  description   String?
-  teamManagerId String? @unique
-
-  manager TeamManager? @relation("ManagerTeams", fields: [teamManagerId], references: [id], onDelete: Restrict)
-
-  members  TeamMembers[]
-  leads    Lead[]
-  services Service[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }
 
 model PasswordResetToken {
@@ -204,8 +228,8 @@ model Lead {
   lostReason  String?
   convertedAt DateTime?
 
-  teamId String
-  team   Team   @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
 
   createdById String
   createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
@@ -218,7 +242,7 @@ model Lead {
   @@index([phone])
   @@index([status])
   @@index([followUpAt])
-  @@index([teamId])
+  @@index([departmentId])
   @@index([createdById])
 }
 
@@ -236,13 +260,13 @@ model Service {
   defaultDuration String?
   defaultDays     Int?
   status          MasterStatus    @default(ACTIVE)
-  teamId          String
-  team            Team            @relation(fields: [teamId], references: [id])
+  departmentId    String
+  department      Department      @relation(fields: [departmentId], references: [id])
   sellerServices  SellerService[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  @@index([teamId])
+  @@index([departmentId])
 }
 
 model SellerService {
@@ -260,7 +284,6 @@ model SellerService {
   @@unique([sellerProfileId, serviceId])
   @@index([serviceId])
 }
-
 
 model UserSession {
   sid    String   @id @db.VarChar

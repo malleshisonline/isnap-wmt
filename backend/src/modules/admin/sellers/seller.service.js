@@ -38,7 +38,7 @@ const sellerSelect = {
               id: true,
               name: true,
               serviceCode: true,
-              team: { select: { id: true, name: true } },
+              department: { select: { id: true, name: true } },
             },
           },
         },
