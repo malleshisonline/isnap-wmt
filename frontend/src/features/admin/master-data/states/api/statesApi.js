@@ -1,6 +1,6 @@
 import { api } from "../../../../../lib/axios";
 
-const URL = "/api/v1/master-data/states";
+const URL = "/master-data/states";
 
 export const getStates = async (params) =>
   (await api.get(URL, { params })).data;

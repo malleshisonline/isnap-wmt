@@ -1,6 +1,6 @@
 import { api } from "../../../../lib/axios";
 
-const URL = "/api/v1/sellers";
+const URL = "/sellers";
 
 // Name of the file field your upload middleware reads. Change if it differs.
 export const LOGO_FIELD = "businessLogo";
@@ -16,4 +16,4 @@ export const updateSellerStatus = async ({ id, accountStatus }) =>
   (await api.patch(`${URL}/${id}/status`, { accountStatus })).data;
 export const deleteSeller = async (id) => (await api.delete(`${URL}/${id}`)).data;
 export const resendInvitation = async (id) =>
-  (await api.post(`/api/v1/auth/users/${id}/resend-invitation`)).data;
+  (await api.post(`/auth/users/${id}/resend-invitation`)).data;

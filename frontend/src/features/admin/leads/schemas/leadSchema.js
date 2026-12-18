@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 export const LEAD_STATUSES = [
-  { value: "NEW", label: "New", className: "text-blue-600" },
-  { value: "CONTACTED", label: "Contacted", className: "text-orange-500" },
-  { value: "FOLLOW_UP", label: "Follow Up", className: "text-amber-600" },
-  { value: "WON", label: "Won", className: "text-green-600" }, // set only by conversion to a seller
-  { value: "LOST", label: "Lost", className: "text-red-500" },
+  { value: "NEW", label: "New", className: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300" },
+  { value: "CONTACTED", label: "Contacted", className: "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300" },
+  { value: "FOLLOW_UP", label: "Follow Up", className: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" },
+  { value: "WON", label: "Won", className: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" },
+  { value: "LOST", label: "Lost", className: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" },
 ];
 
 // Confirm these match your backend's lead source values.
