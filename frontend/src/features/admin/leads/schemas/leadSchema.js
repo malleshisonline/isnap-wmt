@@ -49,7 +49,7 @@ export const toPayload = (v, { includeStatus = false } = {}) => ({
   source: v.source || null,
   referredBy: v.source === "REFERRAL" ? v.referredBy || null : null,
   details: v.details,
-  teamId: v.teamId,
+  departmentId: v.teamId,
   followUpAt: v.followUpDate
     ? new Date(`${v.followUpDate}T${v.followUpTime || "00:00"}`).toISOString()
     : null,
@@ -70,7 +70,7 @@ export const toFormValues = (lead) => {
     referredBy: lead.referredBy ?? "",
     followUpDate: d ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` : "",
     followUpTime: d ? `${p(d.getHours())}:${p(d.getMinutes())}` : "",
-    teamId: lead.teamId ?? lead.team?.id ?? "",
+    teamId: lead.departmentId ?? lead.department?.id ?? lead.teamId ?? lead.team?.id ?? "",
     status: lead.status ?? "NEW",
     details: lead.details ?? "",
   };

@@ -5,6 +5,7 @@ import {
   deleteDepartment,
   createDepartment,
   getDepartmentOptions,
+  getDepartmentLookup
 } from "../api/departmentsApi";
 import {
   useQuery,
@@ -27,22 +28,33 @@ export const useDepartmentByIdQuery = (id) =>
     queryFn: () => getDepartment(id),
     enabled: !!id,
   });
+  export const useDepartmentLookup = () =>
+  useQuery({
+    queryKey: ["departments", "lookup"],
+    queryFn: getDepartmentLookup,
+    staleTime: 5 * 60 * 1000,
+  });
+
 
 const is = (person, designation) =>
   String(person.designation ?? "").toLowerCase() === designation;
 
 const toDepartmentOptions = (people) => ({
   managers: people
-    .filter((p) => is(p, "manager"))
+    .filter((p) => is(p, "manager") || String(p.role ?? "").toLowerCase() === "manager")
     .map((p) => ({
       id: p.id,
       name: p.fullName,
       email: p.email,
       teamId: p.departmentId ?? null,
     })),
-  employees: people
-    .filter((p) => is(p, "employee") && !p.departmentId)
-    .map((p) => ({ id: p.id, name: p.fullName, email: p.email })),
+  employees: people.map((p) => ({
+    id: p.id,
+    name: p.fullName,
+    email: p.email,
+    departmentId: p.departmentId ?? null,
+    departmentName: p.departmentName ?? null,
+  })),
 });
 export const useDepartmentOptions = () =>
   useQuery({

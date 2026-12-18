@@ -27,14 +27,20 @@ export const emptyDepartment = {
 export const toFormValues = (department) => ({
   name: department.name ?? "",
   description: department.description ?? "",
-  managerId: department.teamManagerId ?? "",
-  employeeIds: department.employeeIds ?? [],
+  managerId: department.managerId ?? department.manager?.id ?? department.teamManagerId ?? "",
+  employeeIds: department.employeeIds ?? department.employees?.map((employee) => employee.id) ?? [],
 });
 
 // Form values to API payload
 export const toPayload = (v) => ({
   name: v.name.trim(),
   description: v.description.trim() || null,
-  teamManagerId: v.managerId || null,
+  managerId: v.managerId || undefined,
   employeeIds: v.employeeIds ?? [],
+});
+
+export const toUpdatePayload = (v) => ({
+  name: v.name.trim(),
+  description: v.description.trim() || null,
+  managerId: v.managerId || null,
 });

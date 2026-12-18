@@ -49,10 +49,10 @@ export default function ManageStatesPage() {
   };
 
   const control =
-    "h-12 rounded-md border border-gray-200 bg-[#f5f7fb] px-4 text-sm outline-none focus:ring-2 focus:ring-[#3fa535]";
+    "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]";
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <PageHeader
         title="Manage States"
         actionLabel="Add State"
@@ -60,29 +60,29 @@ export default function ManageStatesPage() {
         actionIcon={CirclePlus}
       />
 
-      <form onSubmit={applyFilters} className="flex flex-wrap gap-3 rounded-md bg-white p-4">
+      <form onSubmit={applyFilters} className="flex flex-wrap gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm">
         <input
           type="search"
           aria-label="Search states by name"
           placeholder="Search by state name"
           value={draftSearch}
           onChange={(event) => setDraftSearch(event.target.value)}
-          className={`${control} w-full max-w-sm flex-1`}
+          className={`${control} w-full max-w-lg flex-1`}
         />
         <select
           aria-label="Filter states by status"
           value={draftStatus}
           onChange={(event) => setDraftStatus(event.target.value)}
-          className={`${control} w-44 cursor-pointer`}
+          className={`${control} w-full cursor-pointer sm:w-48`}
         >
           <option value="">All statuses</option>
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
         </select>
-        <button type="submit" aria-label="Apply filters" className="grid h-12 w-14 cursor-pointer place-items-center rounded-md bg-[#3fa535] text-white">
+        <button type="submit" aria-label="Apply filters" className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg bg-[#3fa535] text-white transition hover:bg-[#368f2d]">
           <Search size={20} />
         </button>
-        <button type="button" onClick={resetFilters} aria-label="Reset filters" className="grid h-12 w-14 cursor-pointer place-items-center rounded-md border border-gray-200 bg-gray-50 text-gray-600">
+        <button type="button" onClick={resetFilters} aria-label="Reset filters"         className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg border border-line bg-field text-muted transition hover:bg-gray-100">
           <RefreshCw size={18} />
         </button>
       </form>
@@ -104,7 +104,16 @@ export default function ManageStatesPage() {
         </p>
       )}
 
-      <section className="min-h-[28rem] rounded-md bg-white">
+      <section className="min-h-[28rem] overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">State directory</h2>
+            <p className="mt-1 text-xs text-muted">Manage the states available in the system.</p>
+          </div>
+          <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-[#268b1a]">
+            {data?.pagination?.total ?? data?.states?.length ?? 0} states
+          </span>
+        </div>
         <StateTable
           states={data?.states ?? []}
           startIndex={(filters.page - 1) * LIMIT}

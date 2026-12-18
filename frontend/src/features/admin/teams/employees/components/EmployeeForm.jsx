@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   FormField,
   Input,
   Select,
 } from "../../../../../components/ui/FormField";
+import { errorMessage } from "../../../../../lib/errorMessage";
 import { useDepartmentsQuery } from "../../departments/hooks/useDepartments";
 import {
   DESIGNATIONS,
@@ -19,7 +20,6 @@ import {
 import FilePicker from "../../../../../components/ui/FilePicker";
 import { uploadFile } from "../api/uploadApi";
 import { toEmployeePayload } from "../schemas/employeesSchema";
-import { promise } from "zod";
 
 export default function EmployeeForm({
   mode = "create",
@@ -43,32 +43,78 @@ export default function EmployeeForm({
   const departments = useDepartmentsQuery({ page: 1, limit: 100, search: "" });
   const [photo, setPhoto] = useState(null);
   const [proof, setProof] = useState(null);
-
-  //function to upload photos to cloudinary
+  const [stage, setStage] = useState("");
+  const [formError, setFormError] = useState("");
+  const submissionLock = useRef(false);
+  const busy = Boolean(stage) || isSubmitting;
+  const submitText =
+    stage === "uploading"
+      ? "Uploading files..."
+      : busy
+        ? isEdit
+          ? "Saving..."
+          : "Creating..."
+        : submitLabel;
+  const fileLabels = [
+    photo && "profile photo",
+    proof && "address proof",
+  ].filter(Boolean);
 
   const handleFormSubmit = async (values) => {
-    try {
-      const [uploadPhoto, uploadProof] = await Promise.all([
-        photo ? uploadFile(photo, "profile") : Promise.resolve(null),
+    if (submissionLock.current || isSubmitting) return;
 
-        proof ? uploadFile(proof, "address-proof") : Promise.resolve(null),
-      ]);
+    submissionLock.current = true;
+    setFormError("");
+    const uploads = [
+      ...(photo
+        ? [{ key: "photo", label: "Profile photo", run: () => uploadFile(photo, "profile-photo") }]
+        : []),
+      ...(proof
+        ? [{ key: "proof", label: "Address proof", run: () => uploadFile(proof, "address-proof") }]
+        : []),
+    ];
+
+    try {
+      const uploadedFiles = {};
+      if (uploads.length) {
+        setStage("uploading");
+        const results = await Promise.allSettled(uploads.map((upload) => upload.run()));
+        const failures = results.flatMap((result, index) =>
+          result.status === "rejected"
+            ? [`${uploads[index].label} upload failed: ${errorMessage(result.reason, result.reason?.message ?? "Please try again.")}`]
+            : [],
+        );
+        if (failures.length) throw new Error(failures.join(" "));
+
+        uploads.forEach((upload, index) => {
+          uploadedFiles[upload.key] = results[index].value;
+        });
+      }
+
+      setStage("creating");
       const payload = toEmployeePayload(values, {
-        photo: uploadPhoto
+        photo: uploadedFiles.photo
           ? {
-              url: uploadPhoto.data.url,
-              id: uploadPhoto.data.publicId,
+              url: uploadedFiles.photo.data.url,
+              publicId: uploadedFiles.photo.data.publicId,
             }
           : null,
-        proof: uploadProof
-          ? { url: uploadProof.data.url, id: uploadProof.data.publicId }
+        proof: uploadedFiles.proof
+          ? {
+              publicId: uploadedFiles.proof.data.publicId,
+              format: uploadedFiles.proof.data.format,
+              resourceType: uploadedFiles.proof.data.resourceType,
+            }
           : null,
-        employee,
         isCreate: !isEdit,
       });
       await onSubmit(payload);
     } catch (error) {
-      console.error("File upload: ", error);
+      setFormError(errorMessage(error, error?.message ?? "Employee could not be saved. Check your details and try again."));
+      console.error("Employee submission failed:", error.response?.data ?? error);
+    } finally {
+      submissionLock.current = false;
+      setStage("");
     }
   };
 
@@ -78,7 +124,7 @@ export default function EmployeeForm({
       onSubmit={handleSubmit(handleFormSubmit)}
       className="flex min-h-full flex-col"
     >
-      <div className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
+      <fieldset disabled={busy} className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
         <FormField
           id="fullName"
           label="Employee Name"
@@ -219,8 +265,32 @@ export default function EmployeeForm({
           onChange={setProof}
           currentUrl={employee?.addressProofUrl}
         />
-      </div>
+      </fieldset>
 
+      {busy && (
+        <div role="status" aria-live="polite" className="mt-6 flex items-start gap-3 rounded-lg border border-green-100 bg-green-50 p-4 text-sm text-green-800">
+          <span aria-hidden="true" className="mt-0.5 size-4 shrink-0 animate-spin rounded-full border-2 border-green-700 border-r-transparent" />
+          <span>
+            <span className="block font-medium">
+              {stage === "uploading"
+                ? `Uploading ${fileLabels.join(" and ")} to secure storage...`
+                : isEdit
+                  ? "Saving employee..."
+                  : "Creating employee..."}
+            </span>
+            {stage === "uploading" && (
+              <span className="mt-1 block text-xs text-green-700">
+                Employee creation will start once the selected files are uploaded.
+              </span>
+            )}
+          </span>
+        </div>
+      )}
+      {formError && (
+        <p role="alert" className="mt-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {formError}
+        </p>
+      )}
       {serverError && (
         <p role="alert" className="mt-4 text-sm text-red-600">
           {serverError}
@@ -231,16 +301,17 @@ export default function EmployeeForm({
         <button
           type="button"
           onClick={onCancel}
-          className="h-12 min-w-28 cursor-pointer rounded-md border border-line bg-field px-6 text-sm text-ink"
+          disabled={busy}
+          className="h-12 min-w-28 cursor-pointer rounded-md border border-line bg-field px-6 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           Cancel
         </button>
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={busy}
           className="h-12 min-w-28 cursor-pointer rounded-md bg-[#2fb81b] px-6 text-sm text-white disabled:cursor-wait disabled:opacity-60"
         >
-          {isSubmitting ? "Saving..." : submitLabel}
+          {submitText}
         </button>
       </div>
     </form>
