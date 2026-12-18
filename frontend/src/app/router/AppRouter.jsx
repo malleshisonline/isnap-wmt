@@ -18,7 +18,11 @@ import AcceptInvitationPage from "../../features/auth/pages/AcceptInvitationPage
 import ManageMasterData from "../../features/admin/pages/ManageMasterData";
 import ManageServicesPage from "../../features/admin/master-data/services/pages/ManageServicesPage";
 import ManageStatesPage from "../../features/admin/master-data/states/pages/ManageStatesPage";
-
+import ManageTeamsPage from "../../features/admin/pages/ManageTeamsPage";
+import ManageDepartmentsPage from "../../features/admin/teams/departments/pages/ManageDepartmentsPage";
+import ManageEmployeesPage from "../../features/admin/teams/employees/pages/ManageEmployeesPage";
+import AddDepartmentPage from "../../features/admin/teams/departments/pages/AddDepartmentPage";
+import AddEmployeePage from "../../features/admin/teams/employees/pages/AddEmployeePage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
@@ -72,6 +76,13 @@ export default function AppRouter() {
                   <Route index element={<Navigate to="services" replace />} />
                   <Route path="services" element={<ManageServicesPage />} />
                   <Route path="states" element={<ManageStatesPage />} />
+                </Route>
+                <Route path="teams" element={<ManageTeamsPage/>}>
+                <Route index element={<Navigate to="departments" replace/>}/>
+                <Route path="departments" element={<ManageDepartmentsPage/>}/>
+                <Route path="department/add" element={<AddDepartmentPage/>}/>
+                <Route path="employees" element={<ManageEmployeesPage/>}/>
+                <Route path="employees/add" element={<AddEmployeePage/>}/>
                 </Route>
               </>
             )}
