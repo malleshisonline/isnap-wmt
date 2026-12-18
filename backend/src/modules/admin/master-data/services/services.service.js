@@ -14,34 +14,34 @@ const serviceSelect = {
   status: true,
   createdAt: true,
   updatedAt: true,
-  team: { select: { id: true, name: true } },
+  department: { select: { id: true, name: true } },
 };
 
-const assertTeamExists = async (teamId) => {
-  if (!teamId) return;
-  const team = await prisma.team.findUnique({
-    where: { id: teamId },
+const assertDepartmentExists = async (departmentId) => {
+  if (!departmentId) return;
+  const department = await prisma.department.findUnique({
+    where: { id: departmentId },
     select: { id: true },
   });
-  if (!team) throw httpError(400, "The selected team does not exist.");
+  if (!department) throw httpError(400, "The selected department does not exist.");
 };
 
 export const createService = async (data) => {
-  await assertTeamExists(data.teamId);
+  await assertDepartmentExists(data.departmentId);
 
   return prisma.service.create({ data, select: serviceSelect });
 };
 
-export const listServices = async ({ page, limit, search, status, teamId }) => {
+export const listServices = async ({ page, limit, search, status, departmentId }) => {
   const where = {
     ...(status && { status }),
-    ...(teamId && { teamId }),
+    ...(departmentId && { departmentId }),
     ...(search && {
       OR: [
         { name: { contains: search, mode: "insensitive" } },
         { serviceCode: { contains: search, mode: "insensitive" } },
         { description: { contains: search, mode: "insensitive" } },
-        { team: { name: { contains: search, mode: "insensitive" } } },
+        { department: { name: { contains: search, mode: "insensitive" } } },
       ],
     }),
   };
@@ -75,7 +75,7 @@ export const listServiceOptions = () =>
       defaultCost: true,
       defaultDuration: true,
       defaultDays: true,
-      team: { select: { id: true, name: true } },
+      department: { select: { id: true, name: true } },
     },
   });
 
@@ -91,7 +91,7 @@ export const getServiceById = async (id) => {
 
 export const updateService = async (id, data) => {
   await getServiceById(id);
-  await assertTeamExists(data.teamId);
+  await assertDepartmentExists(data.departmentId);
 
   return prisma.service.update({
     where: { id },

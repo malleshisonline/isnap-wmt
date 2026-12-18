@@ -16,7 +16,7 @@ export async function createInvitedUser({
   email,
   role,
   profile,
-  teamId,
+  departmentId,
 }) {
   const normalizedEmail = email.trim().toLowerCase();
 
@@ -28,27 +28,27 @@ export async function createInvitedUser({
     throw error;
   }
 
-  // Employees and managers must be assigned to a team.
+  // Both access roles share one Employee record and must belong to a department.
   if (
     (role === "EMPLOYEE" || role === "MANAGER") &&
-    (typeof teamId !== "string" || !teamId.trim())
+    (typeof departmentId !== "string" || !departmentId.trim())
   ) {
     const error = new Error(
-      "Team selection is required for employees and managers."
+      "Department selection is required for employees and managers."
     );
     error.statusCode = 400;
     throw error;
   }
 
-  if (role === "SELLER" && teamId != null) {
+  if (role === "SELLER" && departmentId != null) {
     const error = new Error(
-      "Team assignment is not supported for seller accounts."
+      "Department assignment is not supported for seller accounts."
     );
     error.statusCode = 400;
     throw error;
   }
 
-  const selectedTeamId = teamId?.trim() || null;
+  const selectedDepartmentId = departmentId?.trim() || null;
 
   const rawToken = generateInvitationToken();
   const tokenHash = hashToken(rawToken);
@@ -58,25 +58,25 @@ export async function createInvitedUser({
   );
 
   const user = await prisma.$transaction(async (tx) => {
-    // Validate the team within the transaction.
-    if (selectedTeamId) {
-      const team = await tx.team.findUnique({
-        where: { id: selectedTeamId },
+    // Validate the department within the transaction.
+    if (selectedDepartmentId) {
+      const department = await tx.department.findUnique({
+        where: { id: selectedDepartmentId },
         select: {
           id: true,
-          managerProfileId: true,
+          managerId: true,
         },
       });
 
-      if (!team) {
-        const error = new Error("The selected team does not exist.");
+      if (!department) {
+        const error = new Error("The selected department does not exist.");
         error.statusCode = 400;
         throw error;
       }
 
-      if (role === "MANAGER" && team.managerProfileId) {
+      if (role === "MANAGER" && department.managerId) {
         const error = new Error(
-          "The selected team already has a manager."
+          "The selected department already has a manager."
         );
         error.statusCode = 409;
         throw error;
@@ -115,54 +115,33 @@ export async function createInvitedUser({
       });
     }
 
-    if (role === "EMPLOYEE") {
-      const employee = await tx.employeeProfile.create({
+    if (role === "EMPLOYEE" || role === "MANAGER") {
+      const employee = await tx.employee.create({
         data: {
           userId: createdUser.id,
           employeeCode: profile.employeeCode || null,
-          department: profile.department || null,
           designation: profile.designation || null,
-          sellerId: profile.sellerId || null,
+          departmentId: selectedDepartmentId,
         },
       });
 
-      // 3. Add the employee to the selected team.
-      await tx.teamMember.create({
-        data: {
-          teamId: selectedTeamId,
-          employeeProfileId: employee.id,
-        },
-      });
-    }
+      if (role === "MANAGER") {
+        const assignment = await tx.department.updateMany({
+          where: { id: selectedDepartmentId, managerId: null },
+          data: { managerId: employee.id },
+        });
 
-    if (role === "MANAGER") {
-      const manager = await tx.managerProfile.create({
-        data: {
-          userId: createdUser.id,
-          managerCode: profile.managerCode || null,
-          department: profile.department || null,
-        },
-      });
-
-      // 3. Assign the new manager to the selected team.
-      // Conditional update prevents assigning a manager to a team
-      // that has already been assigned to another manager.
-      const assignment = await tx.team.updateMany({
-        where: {
-          id: selectedTeamId,
-          managerProfileId: null,
-        },
-        data: {
-          managerProfileId: manager.id,
-        },
-      });
-
-      if (assignment.count !== 1) {
-        const error = new Error(
-          "The selected team no longer exists or already has a manager."
-        );
-        error.statusCode = 409;
-        throw error;
+        if (assignment.count !== 1) {
+          const error = new Error(
+            "The selected department no longer exists or already has a manager."
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+      } else if (profile.sellerId) {
+        await tx.sellerAssignment.create({
+          data: { sellerId: profile.sellerId, employeeId: employee.id },
+        });
       }
     }
 
@@ -184,5 +163,5 @@ export async function createInvitedUser({
   };
 }
 
-// Creates the user, profile, team assignment, and invitation token
+// Creates the user, profile, department assignment, and invitation token
 // in one Prisma transaction.

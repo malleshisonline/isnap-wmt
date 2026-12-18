@@ -3,9 +3,10 @@ import { prisma } from "../config/db.js";
 import adminRoutes from "../modules/shared/user-creation/admin.routes.js";
 import authRoutes from "../modules/shared/auth/auth.routes.js";
 import sellerRoutes from "../modules/admin/sellers/seller.routes.js"
-import teamRoutes from "../modules/admin/teams/teams.routes.js";
 import leadRoutes from "../modules/admin/leads/lead.routes.js"
 import masterDataRoutes from "../modules/admin/master-data/masterData.routes.js"
+import teamsRoutes from "../modules/admin/teams/teams.routes.js";
+import uploadsRouter from "../modules/admin/uploads/uploads.route.js";
 
 const router = Router();
 
@@ -23,9 +24,10 @@ router.get("/health", async (req, res) => {
 
 router.use("/auth", authRoutes);
 router.use("/admin", adminRoutes);
-router.use("/teams",teamRoutes)
+router.use("/teams", teamsRoutes);
 router.use("/leads",leadRoutes)
 router.use("/sellers",sellerRoutes)
 router.use("/master-data",masterDataRoutes)
+router.use('/uploads', uploadsRouter);
 
 export default router;

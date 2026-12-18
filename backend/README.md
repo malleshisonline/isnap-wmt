@@ -186,9 +186,9 @@ Replace `{{inviteEmail}}` with an inbox you control. The required seller profile
   "name": "Postman Employee",
   "email": "{{inviteEmail}}",
   "role": "EMPLOYEE",
+  "departmentId": "{{departmentId}}",
   "profile": {
     "employeeCode": "EMP-POSTMAN-01",
-    "department": "Catalog",
     "designation": "Catalog Executive"
   }
 }
@@ -205,9 +205,10 @@ Optional `profile.sellerId` must refer to an existing seller profile.
   "name": "Postman Manager",
   "email": "{{inviteEmail}}",
   "role": "MANAGER",
+  "departmentId": "{{departmentId}}",
   "profile": {
-    "managerCode": "MGR-POSTMAN-01",
-    "department": "KAM"
+    "employeeCode": "MGR-POSTMAN-01",
+    "designation": "Department Manager"
   }
 }
 ```

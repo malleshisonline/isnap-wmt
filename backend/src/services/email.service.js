@@ -12,6 +12,7 @@ const transporter = nodemailer.createTransport({
 });
 
 async function sendInvitationEmail({ email, name, invitationUrl }) {
+  console.log("Sending invitation email to:", email, "with name:", name, "and invitation URL:", invitationUrl);
   return transporter.sendMail({
     from: process.env.SMTP_FROM,
     to: email,
