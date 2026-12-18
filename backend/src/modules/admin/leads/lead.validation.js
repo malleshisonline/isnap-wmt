@@ -25,7 +25,7 @@ export const createLeadSchema = z.object({
   source: z.nativeEnum(LeadSource).optional(),
   referredBy: optionalText(100),
   details: optionalText(2000),
-  teamId: z.string().min(1),
+  departmentId: z.string().min(1),
   followUpAt: z.coerce.date().nullable().optional(),
 });
 
@@ -49,7 +49,7 @@ export const listLeadsQuerySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(20),
     status: optional(z.nativeEnum(LeadStatus)),
     source: optional(z.nativeEnum(LeadSource)),
-    teamId: optional(z.string().trim()),
+    departmentId: optional(z.string().trim()),
     search: optional(z.string().trim().max(100)),
     followUpFrom: optional(z.coerce.date()),
     followUpTo: optional(z.coerce.date()),

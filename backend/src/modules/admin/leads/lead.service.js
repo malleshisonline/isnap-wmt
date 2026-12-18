@@ -2,7 +2,7 @@ import { prisma } from "../../../config/db.js";
 import { ApiError } from "../../../utils/ApiError.js"; // or your own error class
 
 const leadInclude = {
-  team: { select: { id: true, name: true } },
+  department: { select: { id: true, name: true } },
   createdBy: { select: { id: true } },
 };
 
@@ -17,8 +17,11 @@ function assertStatusRules({ status, followUpAt, lostReason }) {
 }
 
 export async function createLead(data, adminId) {
-  const team = await prisma.team.findUnique({ where: { id: data.teamId } });
-  if (!team) throw new ApiError(404, "Team not found");
+  const department = await prisma.department.findUnique({
+    where: { id: data.departmentId },
+    select: { id: true },
+  });
+  if (!department) throw new ApiError(404, "Department not found");
 
   try {
     return await prisma.lead.create({
@@ -38,7 +41,7 @@ export async function getAllLeads(q) {
     limit,
     status,
     source,
-    teamId,
+    departmentId,
     search,
     followUpFrom,
     followUpTo,
@@ -51,7 +54,7 @@ export async function getAllLeads(q) {
   const where = {
     ...(status && { status }),
     ...(source && { source }),
-    ...(teamId && { teamId }),
+    ...(departmentId && { departmentId }),
     ...((followUpFrom || followUpTo) && {
       followUpAt: {
         ...(followUpFrom && { gte: followUpFrom }),
@@ -102,9 +105,12 @@ export async function updateLead(id, data) {
   if (existing.status === "WON")
     throw new ApiError(409, "Converted leads cannot be edited");
 
-  if (data.teamId) {
-    const team = await prisma.team.findUnique({ where: { id: data.teamId } });
-    if (!team) throw new ApiError(404, "Team not found");
+  if (data.departmentId) {
+    const department = await prisma.department.findUnique({
+      where: { id: data.departmentId },
+      select: { id: true },
+    });
+    if (!department) throw new ApiError(404, "Department not found");
   }
 
   const merged = { ...existing, ...data };

@@ -1,0 +1,51 @@
+// src/modules/admin/uploads/uploads.config.js
+//
+// The server decides every rule for every upload type. The client only sends
+// the type name in the URL (POST /uploads/:type) and never any Cloudinary option.
+//
+// To add a new file type later, add one entry here. Nothing else changes.
+
+export const UPLOAD_TYPES = {
+    'profile-photo': {
+        maxMb: 2,
+        mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        allowedLabel: 'JPG, PNG or WEBP',
+        isPrivate: false, // public CDN URL
+        cloudinary: {
+            folder: 'isnap/employees/photos',
+            resource_type: 'image',
+            allowed_formats: ['jpg', 'png', 'webp'],
+            transformation: [{ width: 512, height: 512, crop: 'limit' }],
+        },
+    },
+
+    'address-proof': {
+        maxMb: 5,
+        mimeTypes: ['image/jpeg', 'image/png', 'application/pdf'],
+        allowedLabel: 'JPG, PNG or PDF',
+        isPrivate: true, // authenticated: only reachable through time-limited signed links
+        cloudinary: {
+            folder: 'isnap/employees/proofs',
+            resource_type: 'auto',
+            type: 'authenticated',
+            allowed_formats: ['jpg', 'png', 'pdf'],
+        },
+    },
+    'business-logo': {
+        maxMb: 2,
+        mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        allowedLabel: 'JPG, PNG or WEBP',
+        isPrivate: false, // public CDN URL
+        cloudinary: {
+            folder: 'isnap/employees/photos',
+            resource_type: 'image',
+            allowed_formats: ['jpg', 'png', 'webp'],
+            transformation: [{ width: 512, height: 512, crop: 'limit' }],
+        },
+    },
+
+};
+
+// Safe lookup: "constructor", "__proto__" etc. must not match
+export const getUploadType = (type) =>
+    Object.hasOwn(UPLOAD_TYPES, type) ? UPLOAD_TYPES[type] : null;

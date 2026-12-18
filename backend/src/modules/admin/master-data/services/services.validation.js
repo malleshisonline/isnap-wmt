@@ -13,7 +13,7 @@ const serviceFields = {
       /^[A-Z0-9_-]{2,20}$/,
       "Service code must be 2-20 characters: letters, numbers, - or _",
     ),
-  teamId: text("Team"),
+  departmentId: text("Department"),
   description: z.string().trim().nullable().optional(),
   defaultCost: z.coerce
     .number()
@@ -54,7 +54,7 @@ export const listServicesQuerySchema = z.object({
       typeof v === "string" && v.trim() ? v.trim().toUpperCase() : undefined,
     z.enum(["ACTIVE", "INACTIVE"]).optional(),
   ),
-  teamId: z.string().trim().optional(),
+  departmentId: z.string().trim().optional(),
 });
 
 export const serviceIdParamSchema = z.object({
