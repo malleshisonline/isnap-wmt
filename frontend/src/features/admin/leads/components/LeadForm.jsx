@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { FormField, Input, Select, Textarea } from "../../../../components/ui/FormField";
-import { useTeam } from "../../teams/hooks/useTeam";
+import { useDepartmentLookup } from "../../teams/departments/hooks/useDepartments";
 import { LEAD_SOURCES, LEAD_STATUSES, leadSchema } from "../schemas/leadSchema";
 
 const GRID = { 2: "md:grid-cols-2", 3: "md:grid-cols-2 xl:grid-cols-3" };
@@ -21,7 +21,7 @@ export default function LeadForm({
     resolver: zodResolver(leadSchema),
     defaultValues,
   });
-  const teams = useTeam();
+  const teams = useDepartmentLookup();
   const source = watch("source");
 
   // WON is set by converting the lead to a seller, so it can't be picked or changed here.

@@ -34,8 +34,11 @@ export default function ManageDepartmentsPage() {
       },
     });
 
+  const control =
+    "h-12 w-full max-w-lg flex-1 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]";
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <PageHeader title="Manage Departments" actionLabel="Add Department" actionTo="/admin/teams/department/add" actionIcon={CirclePlus} />
 
       <form
@@ -43,17 +46,17 @@ export default function ManageDepartmentsPage() {
           e.preventDefault();
           setFilters({ search, page: 1 });
         }}
-        className="flex flex-wrap gap-3 rounded-md bg-surface p-4"
+        className="flex flex-wrap gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm"
       >
         <input
           type="search"
           aria-label="Search departments"
-          placeholder="Search"
+          placeholder="Search by department name"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-12 w-full max-w-sm flex-1 rounded-md border border-line bg-field px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-[#3fa535]"
+          className={control}
         />
-        <button type="submit" aria-label="Search" className="grid h-12 w-14 cursor-pointer place-items-center rounded-md bg-[#3fa535] text-white">
+        <button type="submit" aria-label="Search" className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg bg-[#3fa535] text-white transition hover:bg-[#368f2d]">
           <Search size={20} />
         </button>
         <button
@@ -63,7 +66,7 @@ export default function ManageDepartmentsPage() {
             setSearch("");
             setFilters({ search: "", page: 1 });
           }}
-          className="grid h-12 w-14 cursor-pointer place-items-center rounded-md border border-line bg-field text-muted"
+          className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg border border-line bg-field text-muted transition hover:bg-gray-100"
         >
           <RefreshCw size={18} />
         </button>
@@ -77,7 +80,16 @@ export default function ManageDepartmentsPage() {
       )}
       {isError && <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40">{errorMessage(error, "Couldn't load departments.")}</p>}
 
-      <section className="min-h-[28rem] rounded-md bg-surface">
+      <section className="min-h-[28rem] overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">Department directory</h2>
+            <p className="mt-1 text-xs text-muted">Review department managers and team members.</p>
+          </div>
+          <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-[#268b1a]">
+            {data?.count ?? data?.departments?.length ?? 0} departments
+          </span>
+        </div>
         <DepartmentsTable
           departments={data?.departments ?? []}
           startIndex={(filters.page - 1) * LIMIT}

@@ -40,21 +40,21 @@ export default function ManageSellersPage() {
     return [{ label: "Resend invitation", onClick: () => resend.mutate(id, { onSuccess: (d) => setNotice(d?.message ?? "Invitation sent.") }) }];
   };
 
-  const control = "h-12 rounded-md border border-line bg-field px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-[#3fa535]";
-  const banner = "rounded-md bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40";
+  const control = "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]";
+  const banner = "rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/40";
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <PageHeader title="Manage Sellers" actionLabel="Add Seller" actionTo="/admin/sellers/add-seller" actionIcon={CirclePlus} />
 
-      <form onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft, page: 1 }); }} className="flex flex-wrap gap-3 rounded-md bg-surface p-4">
-        <input type="search" aria-label="Search sellers" placeholder="Search" value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} className={`${control} w-full max-w-sm flex-1`} />
-        <select aria-label="Filter by status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })} className={`${control} w-44`}>
+      <form onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft, page: 1 }); }} className="flex flex-wrap gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <input type="search" aria-label="Search sellers" placeholder="Search by business, contact or email" value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} className={`${control} w-full max-w-lg flex-1`} />
+        <select aria-label="Filter by status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })} className={`${control} w-full sm:w-48`}>
           <option value="">Select Status</option>
           {SELLER_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>
-        <button type="submit" aria-label="Search" className="grid h-12 w-14 cursor-pointer place-items-center rounded-md bg-[#3fa535] text-white"><Search size={20} /></button>
-        <button type="button" aria-label="Reset filters" onClick={() => { setDraft(EMPTY); setFilters({ ...EMPTY, page: 1 }); }} className="grid h-12 w-14 cursor-pointer place-items-center rounded-md border border-line bg-field text-muted"><RefreshCw size={18} /></button>
+        <button type="submit" aria-label="Search" className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg bg-[#3fa535] text-white transition hover:bg-[#368f2d]"><Search size={20} /></button>
+        <button type="button" aria-label="Reset filters" onClick={() => { setDraft(EMPTY); setFilters({ ...EMPTY, page: 1 }); }} className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg border border-line bg-field text-muted transition hover:bg-gray-100"><RefreshCw size={18} /></button>
       </form>
 
       {notice && (
@@ -65,7 +65,16 @@ export default function ManageSellersPage() {
       {actionError && <p role="alert" className={banner}>{errorMessage(actionError)}</p>}
       {isError && <p role="alert" className={banner}>{errorMessage(error, "Couldn't load sellers.")}</p>}
 
-      <section className="min-h-[28rem] rounded-md bg-surface">
+      <section className="min-h-[28rem] overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">Seller directory</h2>
+            <p className="mt-1 text-xs text-muted">Manage seller accounts, invitations and status.</p>
+          </div>
+          <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-[#268b1a]">
+            {data?.pagination?.total ?? data?.sellers?.length ?? 0} sellers
+          </span>
+        </div>
         <SellersTable
           sellers={data?.sellers ?? []}
           startIndex={(filters.page - 1) * LIMIT}

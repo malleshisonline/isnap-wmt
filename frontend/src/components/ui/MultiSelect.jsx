@@ -1,7 +1,7 @@
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-// options: [{ value, label, hint? }]   selected: array of values
+// options: [{ value, label, hint?, disabled? }]   selected: array of values
 export default function MultiSelect({
   id,
   options,
@@ -30,8 +30,14 @@ export default function MultiSelect({
   const byValue = new Map(options.map((o) => [o.value, o]));
   const q = query.trim().toLowerCase();
   const visible = options.filter((o) => `${o.label} ${o.hint ?? ""}`.toLowerCase().includes(q));
-  const toggle = (value) =>
-    onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
+  const toggle = (value, disabled = false) => {
+    if (disabled && !selected.includes(value)) return;
+    onChange(
+      selected.includes(value)
+        ? selected.filter((selectedValue) => selectedValue !== value)
+        : [...selected, value],
+    );
+  };
 
   return (
     <div ref={ref} className="relative">
@@ -64,11 +70,12 @@ export default function MultiSelect({
             {visible.length === 0 && <li className="p-4 text-sm text-muted">{options.length ? "No matches." : emptyText}</li>}
             {visible.map((o) => (
               <li key={o.value}>
-                <label className="flex cursor-pointer items-center gap-3 px-4 py-2 text-sm text-ink hover:bg-hover">
+                <label className={`flex items-center gap-3 px-4 py-2 text-sm ${o.disabled ? "cursor-not-allowed text-muted opacity-60" : "cursor-pointer text-ink hover:bg-hover"}`}>
                   <input
                     type="checkbox"
                     checked={selected.includes(o.value)}
-                    onChange={() => toggle(o.value)}
+                    disabled={o.disabled && !selected.includes(o.value)}
+                    onChange={() => toggle(o.value, o.disabled)}
                     className="size-4 accent-[#3fa535]"
                   />
                   <span>{o.label}</span>
