@@ -15,7 +15,7 @@ export const serviceSchema = z.object({
   serviceCode: z.string().trim().min(2, "Service code must be at least 2 characters.")
     .max(20, "Service code must be at most 20 characters.")
     .regex(/^[a-zA-Z0-9_-]+$/, "Use only letters, numbers, hyphens, or underscores."),
-  teamId: z.string().min(1, "Select a team."),
+  departmentId: z.string().min(1, "Select a department."),
   description: z.string().trim(),
   defaultCost: optionalNonNegativeNumber,
   defaultDuration: z.string().trim(),
@@ -25,7 +25,7 @@ export const serviceSchema = z.object({
 export const emptyService = {
   name: "",
   serviceCode: "",
-  teamId: "",
+  departmentId: "",
   description: "",
   defaultCost: "",
   defaultDuration: "",
@@ -35,7 +35,7 @@ export const emptyService = {
 export const serviceToPayload = (values) => ({
   name: values.name.trim(),
   serviceCode: values.serviceCode.trim().toUpperCase(),
-  teamId: values.teamId,
+  departmentId: values.departmentId,
   description: values.description.trim() || null,
   defaultCost: values.defaultCost.trim() === "" ? null : Number(values.defaultCost),
   defaultDuration: values.defaultDuration.trim() || null,
@@ -45,7 +45,7 @@ export const serviceToPayload = (values) => ({
 export const serviceToFormValues = (service) => ({
   name: service.name ?? "",
   serviceCode: service.serviceCode ?? "",
-  teamId: service.teamId ?? service.team?.id ?? "",
+  departmentId: service.departmentId ?? service.department?.id ?? "",
   description: service.description ?? "",
   defaultCost: service.defaultCost == null ? "" : String(service.defaultCost),
   defaultDuration: service.defaultDuration ?? "",

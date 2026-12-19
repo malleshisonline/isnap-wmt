@@ -13,5 +13,5 @@ export const createService = async (payload) =>
 export const updateService = async ({ id, payload }) =>
   (await api.patch(`${URL}/${id}`, payload)).data;
 
-export const getTeams = async () =>
-  (await api.get("/teams")).data;
+export const getDepartments = async () =>
+  (await api.get("/teams/departments")).data;

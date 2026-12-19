@@ -14,7 +14,6 @@ export const LEAD_SOURCES = [
   { value: "REFERRAL", label: "Referral" },
   { value: "SOCIAL_MEDIA", label: "Social Media" },
   { value: "COLD_CALL", label: "Cold Call" },
-  { value: "WALK_IN", label: "Walk-in" },
   { value: "OTHER", label: "Other" },
 ];
 
@@ -28,14 +27,14 @@ export const leadSchema = z.object({
   referredBy: z.string().trim(),
   followUpDate: z.string(),
   followUpTime: z.string(),
-  teamId: z.string().min(1, "Select a team."),
+  departmentId: z.string().min(1, "Select a team."),
   status: z.enum(LEAD_STATUSES.map((s) => s.value)).optional(),
   details: z.string().trim().min(1, "Enter the lead details."),
 });
 
 export const emptyLead = {
   customerName: "", phone: "", email: "", businessName: "", businessType: "",
-  source: "", referredBy: "", followUpDate: "", followUpTime: "", teamId: "",
+  source: "", referredBy: "", followUpDate: "", followUpTime: "", departmentId: "",
   status: "NEW", details: "",
 };
 
@@ -49,7 +48,7 @@ export const toPayload = (v, { includeStatus = false } = {}) => ({
   source: v.source || null,
   referredBy: v.source === "REFERRAL" ? v.referredBy || null : null,
   details: v.details,
-  teamId: v.teamId,
+  departmentId: v.departmentId,
   followUpAt: v.followUpDate
     ? new Date(`${v.followUpDate}T${v.followUpTime || "00:00"}`).toISOString()
     : null,
@@ -70,7 +69,7 @@ export const toFormValues = (lead) => {
     referredBy: lead.referredBy ?? "",
     followUpDate: d ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` : "",
     followUpTime: d ? `${p(d.getHours())}:${p(d.getMinutes())}` : "",
-    teamId: lead.teamId ?? lead.team?.id ?? "",
+    departmentId: lead.departmentId ?? lead.department?.id ?? "",
     status: lead.status ?? "NEW",
     details: lead.details ?? "",
   };

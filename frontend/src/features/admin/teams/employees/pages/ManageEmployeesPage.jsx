@@ -22,6 +22,7 @@ export default function ManageEmployeesPage() {
   const [notice, setNotice] = useState(location.state?.notice ?? "");
 
   const { data, isPending, isError, error } = useEmployeesQuery({ ...filters, limit: LIMIT });
+  console.log("ManageEmployeesPage rendered",data,filters);
   const remove = useDeleteEmployee();
 
   const askDelete = (employee) => {

@@ -1,8 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { FormField, Input, Select, Textarea } from "../../../../components/ui/FormField";
-import { useTeam } from "../../teams/hooks/useTeam";
 import { LEAD_SOURCES, LEAD_STATUSES, leadSchema } from "../schemas/leadSchema";
+import { useDepartmentsQuery } from "../../teams/departments/hooks/useDepartments"
 
 const GRID = { 2: "md:grid-cols-2", 3: "md:grid-cols-2 xl:grid-cols-3" };
 
@@ -21,7 +21,8 @@ export default function LeadForm({
     resolver: zodResolver(leadSchema),
     defaultValues,
   });
-  const teams = useTeam();
+  const teams = useDepartmentsQuery();
+  const departments = teams.data?.departments ?? [];
   const source = watch("source");
 
   // WON is set by converting the lead to a seller, so it can't be picked or changed here.
@@ -29,7 +30,7 @@ export default function LeadForm({
   const statusOptions = LEAD_STATUSES.filter((s) => s.value !== "WON" || isWon);
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col">
+    <form noValidate onSubmit={handleSubmit(onSubmit, (errs) => console.log("Form errors:", errs))} className="flex min-h-full flex-col">
       <fieldset disabled={readOnly} className={`grid min-w-0 gap-x-8 gap-y-5 ${GRID[columns]}`}>
         <FormField id="phone" label="Customer Mobile Number" required error={errors.phone}>
           <Input id="phone" inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" {...register("phone")} />
@@ -65,12 +66,14 @@ export default function LeadForm({
             <Input type="time" aria-label="Follow up time" {...register("followUpTime")} />
           </div>
         </FormField>
-        <FormField id="teamId" label="Team" required error={errors.teamId}>
-          <Select id="teamId" disabled={teams.isPending} {...register("teamId")}>
+        <FormField id="departmentId" label="Team" required error={errors.departmentId}>
+          <Select id="departmentId" disabled={teams.isPending} {...register("departmentId")}>
             <option value="">
-              {teams.isPending ? "Loading teams..." : teams.data?.length === 0 ? "No teams available" : "Select team"}
+              {teams.isPending ? "Loading teams..." : departments.length === 0 ? "No teams available" : "Select team"}
             </option>
-            {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>{d.name}</option>
+            ))}
           </Select>
         </FormField>
 

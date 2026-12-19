@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   FormField,
@@ -15,11 +15,10 @@ import {
   PROFILE_MAX,
   PROOF_MAX,
   PROOF_TYPES,
+  toEmployeePayload,
 } from "../schemas/employeesSchema";
 import FilePicker from "../../../../../components/ui/FilePicker";
 import { uploadFile } from "../api/uploadApi";
-import { toEmployeePayload } from "../schemas/employeesSchema";
-import { promise } from "zod";
 
 export default function EmployeeForm({
   mode = "create",
@@ -32,45 +31,113 @@ export default function EmployeeForm({
   onCancel,
 }) {
   const isEdit = mode === "edit";
+
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(isEdit ? employeeEditSchema : employeeSchema),
     defaultValues,
   });
+
   const departments = useDepartmentsQuery({ page: 1, limit: 100, search: "" });
+
+  // Newly chosen files (not uploaded yet)
   const [photo, setPhoto] = useState(null);
   const [proof, setProof] = useState(null);
 
-  //function to upload photos to cloudinary
+  // Edit mode: "remove the file that is already saved"
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const [removeProof, setRemoveProof] = useState(false);
+
+  const [uploading, setUploading] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  // Remembers finished uploads, so retrying a failed save does not upload the same file twice
+  const uploaded = useRef({ photo: null, proof: null });
+
+  const uploadOnce = async (slot, file, type) => {
+    if (!file) return null;
+    const cached = uploaded.current[slot];
+    if (cached && cached.file === file) return cached.data;
+
+    const res = await uploadFile(file, type);
+    uploaded.current[slot] = { file, data: res.data };
+    return res.data;
+  };
+
+  /* ---------- file picker handlers ---------- */
+
+  // Choosing a new file cancels a pending "remove"
+  const handlePhotoChange = (file) => {
+    setPhoto(file ?? null);
+    if (file) setRemovePhoto(false);
+  };
+
+  const handleProofChange = (file) => {
+    setProof(file ?? null);
+    if (file) setRemoveProof(false);
+  };
+
+  /* ---------- submit ---------- */
 
   const handleFormSubmit = async (values) => {
-    try {
-      const [uploadPhoto, uploadProof] = await Promise.all([
-        photo ? uploadFile(photo, "profile") : Promise.resolve(null),
+    setSubmitError("");
 
-        proof ? uploadFile(proof, "address-proof") : Promise.resolve(null),
+    // A new proof file needs its type (Aadhaar or PAN)
+    if (proof && !values.addressProofType) {
+      setError("addressProofType", { message: "Select the proof type." });
+      return;
+    }
+
+    // 1. Upload the files first
+    let photoData = null;
+    let proofData = null;
+
+    setUploading(true);
+    try {
+      [photoData, proofData] = await Promise.all([
+        uploadOnce("photo", photo, "profile-photo"),
+        uploadOnce("proof", proof, "address-proof"),
       ]);
+    } catch (error) {
+      setSubmitError(error.response?.data?.message ?? "File upload failed.");
+      return;
+    } finally {
+      setUploading(false);
+    }
+
+    // 2. Save the employee
+    try {
       const payload = toEmployeePayload(values, {
-        photo: uploadPhoto
-          ? {
-              url: uploadPhoto.data.url,
-              id: uploadPhoto.data.publicId,
-            }
-          : null,
-        proof: uploadProof
-          ? { url: uploadProof.data.url, id: uploadProof.data.publicId }
-          : null,
-        employee,
+        photo: photoData,
+        proof: proofData,
+        removePhoto,
+        removeProof,
         isCreate: !isEdit,
       });
       await onSubmit(payload);
     } catch (error) {
-      console.error("File upload: ", error);
+      const details = error.response?.data?.errors
+        ?.map((e) => e.message)
+        .join(", ");
+      setSubmitError(
+        details ||
+        error.response?.data?.message ||
+        "Could not save the employee.",
+      );
     }
   };
+
+  /* ---------- what to show for files that are already saved ---------- */
+
+  const hasSavedPhoto = isEdit && Boolean(employee?.profilePhotoUrl);
+  const hasSavedProof = isEdit && Boolean(employee?.hasAddressProof);
+
+  const message = submitError || serverError;
+  const busy = isSubmitting || uploading;
 
   return (
     <form
@@ -191,7 +258,11 @@ export default function EmployeeForm({
             </p>
           )}
         </FormField>
-        <FormField id="addressProofType" label="Address Proof Type">
+        <FormField
+          id="addressProofType"
+          label="Address Proof Type"
+          error={errors.addressProofType}
+        >
           <Select id="addressProofType" {...register("addressProofType")}>
             <option value="">Select proof type</option>
             {PROOF_TYPES.map((t) => (
@@ -201,29 +272,84 @@ export default function EmployeeForm({
         </FormField>
         <div className="hidden xl:block" />
 
-        <FilePicker
-          id="profilePhoto"
-          label="Profile Photo"
-          accept="image/*"
-          maxMb={PROFILE_MAX}
-          file={photo}
-          onChange={setPhoto}
-          currentUrl={employee?.profilePhotoUrl}
-        />
-        <FilePicker
-          id="addressProof"
-          label="Address Proof"
-          accept="image/*,application/pdf"
-          maxMb={PROOF_MAX}
-          file={proof}
-          onChange={setProof}
-          currentUrl={employee?.addressProofUrl}
-        />
+        {/* Profile photo */}
+        <div>
+          <FilePicker
+            id="profilePhoto"
+            label="Profile Photo"
+            accept="image/*"
+            maxMb={PROFILE_MAX}
+            file={photo}
+            onChange={handlePhotoChange}
+            currentUrl={removePhoto ? null : employee?.profilePhotoUrl}
+          />
+          {removePhoto ? (
+            <p className="mt-1 text-xs text-muted">
+              The current photo will be removed when you save.{" "}
+              <button
+                type="button"
+                onClick={() => setRemovePhoto(false)}
+                className="cursor-pointer underline"
+              >
+                Undo
+              </button>
+            </p>
+          ) : (
+            hasSavedPhoto &&
+            !photo && (
+              <button
+                type="button"
+                onClick={() => setRemovePhoto(true)}
+                className="mt-1 cursor-pointer text-xs text-red-600 underline"
+              >
+                Remove current photo
+              </button>
+            )
+          )}
+        </div>
+
+        {/* Address proof */}
+        <div>
+          <FilePicker
+            id="addressProof"
+            label="Address Proof"
+            accept="image/*,application/pdf"
+            maxMb={PROOF_MAX}
+            file={proof}
+            onChange={handleProofChange}
+            currentUrl={
+              hasSavedProof && !removeProof ? employee.addressProofUrl : null
+            }
+          />
+          {removeProof ? (
+            <p className="mt-1 text-xs text-muted">
+              The current document will be removed when you save.{" "}
+              <button
+                type="button"
+                onClick={() => setRemoveProof(false)}
+                className="cursor-pointer underline"
+              >
+                Undo
+              </button>
+            </p>
+          ) : (
+            hasSavedProof &&
+            !proof && (
+              <button
+                type="button"
+                onClick={() => setRemoveProof(true)}
+                className="mt-1 cursor-pointer text-xs text-red-600 underline"
+              >
+                Remove current document
+              </button>
+            )
+          )}
+        </div>
       </div>
 
-      {serverError && (
+      {message && (
         <p role="alert" className="mt-4 text-sm text-red-600">
-          {serverError}
+          {message}
         </p>
       )}
 
@@ -237,10 +363,14 @@ export default function EmployeeForm({
         </button>
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={busy}
           className="h-12 min-w-28 cursor-pointer rounded-md bg-[#2fb81b] px-6 text-sm text-white disabled:cursor-wait disabled:opacity-60"
         >
-          {isSubmitting ? "Saving..." : submitLabel}
+          {uploading
+            ? "Uploading files..."
+            : isSubmitting
+              ? "Saving..."
+              : submitLabel}
         </button>
       </div>
     </form>

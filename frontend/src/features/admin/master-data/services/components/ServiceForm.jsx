@@ -5,9 +5,9 @@ import { serviceSchema } from "../schemas/serviceSchema";
 
 export default function ServiceForm({
   defaultValues,
-  teams,
-  teamsLoading,
-  teamsError,
+  departments,
+  departmentsLoading,
+  departmentsError,
   onSubmit,
   onCancel,
   isSubmitting,
@@ -19,9 +19,9 @@ export default function ServiceForm({
     resolver: zodResolver(serviceSchema),
     defaultValues,
   });
-
+  console.log("departments", departments);
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col">
+    <form noValidate onSubmit={handleSubmit(onSubmit, (errs) => console.log("Form errors:", errs))} className="flex min-h-full flex-col">
       <fieldset disabled={readOnly} className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2">
         <FormField id="name" label="Service Name" required error={errors.name}>
           <Input id="name" placeholder="Service name" {...register("name")} />
@@ -29,10 +29,10 @@ export default function ServiceForm({
         <FormField id="serviceCode" label="Service Code" required error={errors.serviceCode}>
           <Input id="serviceCode" placeholder="e.g. MARKETPLACE-SETUP" {...register("serviceCode")} />
         </FormField>
-        <FormField id="teamId" label="Team" required error={errors.teamId}>
-          <Select id="teamId" {...register("teamId")} disabled={readOnly || teamsLoading || Boolean(teamsError)}>
-            <option value="">{teamsLoading ? "Loading teams..." : "Select team"}</option>
-            {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+        <FormField id="departmentId" label="Department" required error={errors.departmentId}>
+          <Select id="departmentId" {...register("departmentId")} disabled={readOnly || departmentsLoading || Boolean(departmentsError)}>
+            <option value="">{departmentsLoading ? "Loading departments..." : "Select department"}</option>
+            {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
           </Select>
         </FormField>
         <FormField id="defaultCost" label="Default Cost (₹)" error={errors.defaultCost}>
@@ -49,14 +49,14 @@ export default function ServiceForm({
         </FormField>
       </fieldset>
 
-      {teamsError && <p role="alert" className="mt-4 text-sm text-red-600">{teamsError}</p>}
+      {departmentsError && <p role="alert" className="mt-4 text-sm text-red-600">{departmentsError}</p>}
       {serverError && <p role="alert" className="mt-4 text-sm text-red-600">{serverError}</p>}
       <div className="mt-auto flex justify-end gap-3 pt-10">
         <button type="button" onClick={onCancel} className="h-12 min-w-28 cursor-pointer rounded-md border border-gray-200 bg-gray-100 px-6 text-sm text-gray-700">
           {readOnly ? "Close" : "Cancel"}
         </button>
         {!readOnly && (
-          <button type="submit" disabled={isSubmitting || teamsLoading || Boolean(teamsError)} className="h-12 min-w-28 cursor-pointer rounded-md bg-[#2fb81b] px-6 text-sm text-white disabled:cursor-wait disabled:opacity-60">
+          <button type="submit" disabled={isSubmitting || departmentsLoading || Boolean(departmentsError)} className="h-12 min-w-28 cursor-pointer rounded-md bg-[#2fb81b] px-6 text-sm text-white disabled:cursor-wait disabled:opacity-60">
             {isSubmitting ? "Saving..." : submitLabel}
           </button>
         )}

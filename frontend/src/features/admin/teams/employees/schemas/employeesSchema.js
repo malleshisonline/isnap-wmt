@@ -61,36 +61,38 @@ export const toFormValues = (e) => ({
 //   return fd;
 // };
 
-export const toEmployeePayload = (v, { photo, proof, employee, isCreate }) => {
+export const toEmployeePayload = (
+  values,
+  { photo, proof, removePhoto = false, removeProof = false, isCreate }
+) => {
   const payload = {
-    fullName: v.fullName,
-    employeeId: v.employeeId,
-    gender: v.gender,
-    mobileNumber: v.mobileNumber,
-    departmentId: v.departmentId,
-    addressProofType: v.addressProofType,
+    fullName: values.fullName?.trim(),
+    employeeId: values.employeeId?.trim(),
+    email: values.email?.trim(),
+    mobileNumber: values.mobileNumber,
+    designation: values.designation,
+    departmentId: values.departmentId,
+    gender: values.gender || undefined,
   };
 
-  if (isCreate) {
-    payload.email = v.email;
-    payload.designation = v.designation;
-  }
-
-  // Preserve existing uploads during edit if no replacement is selected.
   if (photo) {
     payload.profilePhotoUrl = photo.url;
-    payload.profilePhotoId = photo.id;
-  } else if (!isCreate) {
-    payload.profilePhotoUrl = employee?.profilePhotoUrl;
-    payload.profilePhotoId = employee?.profilePhotoId;
+    payload.profilePhotoPublicId = photo.publicId;
+  } else if (!isCreate && removePhoto) {
+    payload.profilePhotoUrl = null;
+    payload.profilePhotoPublicId = null;
   }
 
   if (proof) {
-    payload.addressProofUrl = proof.url;
-    payload.addressProofId = proof.id;
-  } else if (!isCreate) {
-    payload.addressProofUrl = employee?.addressProofUrl;
-    payload.addressProofId = employee?.addressProofId;
+    payload.addressProofType = values.addressProofType; // "AADHAAR" or "PAN"
+    payload.addressProofPublicId = proof.publicId;
+    payload.addressProofFormat = proof.format;
+    payload.addressProofResourceType = proof.resourceType;
+  } else if (!isCreate && removeProof) {
+    payload.addressProofType = null;
+    payload.addressProofPublicId = null;
+    payload.addressProofFormat = null;
+    payload.addressProofResourceType = null;
   }
 
   return payload;

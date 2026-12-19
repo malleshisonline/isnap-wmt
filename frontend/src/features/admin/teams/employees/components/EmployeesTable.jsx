@@ -6,6 +6,7 @@ const td = "px-3 py-4 text-center text-sm text-muted";
 const action = "grid size-9 cursor-pointer place-items-center rounded-md";
 
 export default function EmployeesTable({ employees, startIndex, loading, onView, onEdit, onDelete }) {
+  console.log("EmployeesTable rendered",employees);
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[900px]">

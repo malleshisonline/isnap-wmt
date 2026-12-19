@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createService, getServices, getTeams, updateService } from "../api/servicesApi";
+import { createService, getServices, getDepartments, updateService } from "../api/servicesApi";
 
 export const useServiceOptions = (params) =>
   useQuery({
@@ -8,10 +8,10 @@ export const useServiceOptions = (params) =>
     placeholderData: keepPreviousData,
   });
 
-export const useTeamsQuery = () =>
+export const useDepartmentsQuery = () =>
   useQuery({
-    queryKey: ["teams"],
-    queryFn: getTeams,
+    queryKey: ["departments"],
+    queryFn: getDepartments,
   });
 
 function useServiceMutation(mutationFn) {

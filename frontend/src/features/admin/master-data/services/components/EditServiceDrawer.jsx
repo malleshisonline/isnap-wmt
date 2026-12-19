@@ -6,9 +6,9 @@ import ServiceForm from "./ServiceForm";
 export default function EditServiceDrawer({
   service,
   readOnly,
-  teams,
-  teamsLoading,
-  teamsError,
+  departments,
+  departmentsLoading,
+  departmentsError,
   onClose,
   onSaved,
 }) {
@@ -18,9 +18,9 @@ export default function EditServiceDrawer({
     <Drawer title={readOnly ? "Service Details" : "Edit Service"} onClose={onClose}>
       <ServiceForm
         defaultValues={serviceToFormValues(service)}
-        teams={teams}
-        teamsLoading={teamsLoading}
-        teamsError={teamsError}
+        departments={departments}
+        departmentsLoading={departmentsLoading}
+        departmentsError={departmentsError}
         readOnly={readOnly}
         isSubmitting={isPending}
         submitLabel="Save Changes"

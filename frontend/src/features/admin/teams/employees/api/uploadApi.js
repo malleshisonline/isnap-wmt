@@ -6,7 +6,7 @@ export const uploadFile = async (file, type) => {
   formData.append("file", file);
   formData.append("type", type);
 
-  const { data } = await api.post("/upload", formData);
+  const { data } = await api.post(`/uploads/${type}`, formData);
 
   return data;
 };

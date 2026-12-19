@@ -8,7 +8,7 @@ import ServiceTable from "../components/ServiceTable";
 import {
   serviceErrorMessage,
   useServiceOptions,
-  useTeamsQuery,
+  useDepartmentsQuery,
 } from "../hooks/useServices";
 
 const LIMIT = 10;
@@ -24,8 +24,8 @@ export default function ManageServicesPage() {
     ...filters,
     limit: LIMIT,
   });
-  const teamsQuery = useTeamsQuery();
-  const teams = teamsQuery.data?.teams ?? [];
+  const departmentsQuery = useDepartmentsQuery();
+  const departments = departmentsQuery.data?.departments ?? [];
 
   const applySearch = (event) => {
     event.preventDefault();
@@ -137,11 +137,11 @@ export default function ManageServicesPage() {
           key={drawer.service.id}
           service={drawer.service}
           readOnly={drawer.readOnly}
-          teams={teams}
-          teamsLoading={teamsQuery.isPending}
-          teamsError={
-            teamsQuery.isError
-              ? serviceErrorMessage(teamsQuery.error, "Couldn't load teams.")
+          departments={departments}
+          departmentsLoading={departmentsQuery.isPending}
+          departmentsError={
+            departmentsQuery.isError
+              ? serviceErrorMessage(departmentsQuery.error, "Couldn't load departments.")
               : ""
           }
           onClose={() => setDrawer(null)}
@@ -153,11 +153,11 @@ export default function ManageServicesPage() {
       )}
       {showAddService && (
         <AddServicePage
-          teams={teams}
-          teamsLoading={teamsQuery.isPending}
-          teamsError={
-            teamsQuery.isError
-              ? serviceErrorMessage(teamsQuery.error, "Couldn't load teams.")
+          departments={departments}
+          departmentsLoading={departmentsQuery.isPending}
+          departmentsError={
+            departmentsQuery.isError
+              ? serviceErrorMessage(departmentsQuery.error, "Couldn't load departments.")
               : ""
           }
           onClose={() => setShowAddService(false)}

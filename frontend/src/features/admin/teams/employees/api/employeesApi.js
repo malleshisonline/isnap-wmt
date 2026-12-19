@@ -18,7 +18,8 @@ const toEmployee = (e) => ({
 
 export const getEmployees = async (params) => {
   const data = (await api.get(URL, { params: withoutEmpty(params) })).data;
-  return { employees: listOf(data).map(toEmployee), pagination: data.pagination ?? null };
+  console.log(data.data)
+  return { employees: listOf(data.data).map(toEmployee), pagination: data.pagination ?? null };
 };
 
 export const getEmployee = async (id) => {
@@ -26,7 +27,10 @@ export const getEmployee = async (id) => {
   return toEmployee(data.employee ?? data);
 };
 
-export const createEmployee = async (payload) => (await api.post(URL, payload)).data;
+export const createEmployee = async (payload) => {
+  console.log("createEmployee payload", payload);
+  (await api.post(URL, payload)).data;
+}
 export const editEmployee = async ({ id, payload }) => (await api.patch(`${URL}/${id}`, payload)).data;
 export const deleteEmployee = async (id) => (await api.delete(`${URL}/${id}`)).data;
 
