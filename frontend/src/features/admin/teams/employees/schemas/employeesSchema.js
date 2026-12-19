@@ -35,15 +35,20 @@ export const emptyEmployee = {
   designation: "", departmentId: "", addressProofType: "",
 };
 
+const matchOption = (options, value) => {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return options.find((option) => option.toLowerCase() === normalized) ?? "";
+};
+
 export const toFormValues = (e) => ({
   fullName: e.fullName ?? "",
   employeeId: e.employeeId ?? "",
-  gender: e.gender ?? "",
+  gender: matchOption(GENDERS, e.gender ?? ""),
   email: e.email ?? "",
   mobileNumber: e.mobileNumber ?? "",
   designation: e.designation ?? "",
   departmentId: e.departmentId ?? "",
-  addressProofType: e.addressProofType ?? "",
+  addressProofType: matchOption(PROOF_TYPES, e.addressProofType ?? ""),
 });
 
 // The API takes multipart form data (the files go in as real files).

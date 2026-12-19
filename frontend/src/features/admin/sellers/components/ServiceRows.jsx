@@ -49,7 +49,7 @@ export default function ServiceRows({ form, services, readOnly }) {
             <p className="mt-1 text-xs text-red-600">{rowError(i, "noOfDays")}</p>
           </div>
           <div className="flex h-12 items-center rounded-md border border-line bg-field px-4 text-sm text-muted">
-            {byId.get(rows[i]?.serviceId)?.team?.name ?? "Team"}
+            {byId.get(rows[i]?.serviceId)?.department?.name ?? "Team"}
           </div>
           {!readOnly && (
             <button type="button" onClick={() => remove(i)} aria-label="Remove service" className="grid size-12 cursor-pointer place-items-center rounded-md bg-red-50 text-red-500 dark:bg-red-950/40">
