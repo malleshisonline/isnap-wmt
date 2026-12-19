@@ -1,7 +1,7 @@
 import { api } from "../../../../../lib/axios";
 import { uploadFile } from "../../../teams/employees/api/uploadApi";
 import { withCsv } from "../schemas/categorySchema";
-const URl="/master-data/categories"
+const URL="/master-data/categories"
 
 const CSV_UPLOAD_TYPE="category-csv";
 
@@ -10,21 +10,21 @@ const withoutEmpty = (params ={}) =>
 
 
 export const getCategories =async (params)=> {
-    const data = (await api.get(URL,{params :withoutEmpty(params)})).data;
-    return {categories:data.categories ?? [],pagination: data.pagination ?? null};
+    const response = (await api.get(URL,{params :withoutEmpty(params)})).data;
+    return {categories:response.data?? [],pagination: response.pagination ?? null};
 
 };
 
 
 export const createCategory = async ({payload,file}) =>{
     const upload = await uploadFile(file, CSV_UPLOAD_TYPE);
-    return (await api.post(URl,withCsv(payload,upload))).data
+    return (await api.post(URL,withCsv(payload,upload))).data
 
 }
 
 export const editCategory = async ({id,payload,file}) => {
     const upload  =file ? await uploadFile(file, CSV_UPLOAD_TYPE) : null;
-    return (await api.patch(`${URl}/${id}`,withCsv(payload,upload))).data;
+    return (await api.patch(`${URL}/${id}`,withCsv(payload,upload))).data;
 }
-export const deleteCategory = async (id) => (await api.delete(`${URl}/${id}`)).data
+export const deleteCategory = async (id) => (await api.delete(`${URL}/${id}`)).data
 
