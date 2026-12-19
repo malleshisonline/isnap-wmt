@@ -116,7 +116,6 @@ export default function EmployeeForm({
       await onSubmit(payload);
     } catch (error) {
       setFormError(errorMessage(error, error?.message ?? "Employee could not be saved. Check your details and try again."));
-      console.error("Employee submission failed:", error.response?.data ?? error);
     } finally {
       submissionLock.current = false;
       setStage("");
