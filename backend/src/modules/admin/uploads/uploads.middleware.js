@@ -1,4 +1,5 @@
 // src/modules/admin/uploads/uploads.middleware.js
+import path from 'node:path';
 import multer from 'multer';
 import { UPLOAD_TYPES, getUploadType } from './uploads.config.js';
 
@@ -17,7 +18,10 @@ const uploaders = new Map(
             storage: multer.memoryStorage(),
             limits: { fileSize: config.maxMb * 1024 * 1024, files: 1 },
             fileFilter: (req, file, cb) => {
-                if (!config.mimeTypes.includes(file.mimetype)) {
+                const extensionOk =
+                    !config.extensions ||
+                    config.extensions.includes(path.extname(file.originalname).toLowerCase());
+                if (!config.mimeTypes.includes(file.mimetype) || !extensionOk) {
                     return cb(httpError(400, `Unsupported file type. Allowed: ${config.allowedLabel}`));
                 }
                 return cb(null, true);
