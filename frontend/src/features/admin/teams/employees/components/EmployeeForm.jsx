@@ -63,6 +63,11 @@ export default function EmployeeForm({
   const handleFormSubmit = async (values) => {
     if (submissionLock.current || isSubmitting) return;
 
+    if (proof && !values.addressProofType) {
+      setFormError("Select the address proof type.");
+      return;
+    }
+
     submissionLock.current = true;
     setFormError("");
     const uploads = [
@@ -95,16 +100,16 @@ export default function EmployeeForm({
       const payload = toEmployeePayload(values, {
         photo: uploadedFiles.photo
           ? {
-              url: uploadedFiles.photo.data.url,
-              publicId: uploadedFiles.photo.data.publicId,
-            }
+            url: uploadedFiles.photo.data.url,
+            publicId: uploadedFiles.photo.data.publicId,
+          }
           : null,
         proof: uploadedFiles.proof
           ? {
-              publicId: uploadedFiles.proof.data.publicId,
-              format: uploadedFiles.proof.data.format,
-              resourceType: uploadedFiles.proof.data.resourceType,
-            }
+            publicId: uploadedFiles.proof.data.publicId,
+            format: uploadedFiles.proof.data.format,
+            resourceType: uploadedFiles.proof.data.resourceType,
+          }
           : null,
         isCreate: !isEdit,
       });
@@ -152,7 +157,7 @@ export default function EmployeeForm({
           <Select id="gender" {...register("gender")}>
             <option value="">Select gender</option>
             {GENDERS.map((g) => (
-              <option key={g}>{g}</option>
+              <option key={g.value} value={g.value}>{g.label}</option>
             ))}
           </Select>
         </FormField>
@@ -240,7 +245,7 @@ export default function EmployeeForm({
           <Select id="addressProofType" {...register("addressProofType")}>
             <option value="">Select proof type</option>
             {PROOF_TYPES.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t.value} value={t.value}>{t.label}</option>
             ))}
           </Select>
         </FormField>
@@ -262,7 +267,7 @@ export default function EmployeeForm({
           maxMb={PROOF_MAX}
           file={proof}
           onChange={setProof}
-          currentUrl={employee?.addressProofUrl}
+          currentUrl={employee?.hasAddressProof ? employee.addressProofUrl : null}
         />
       </fieldset>
 
