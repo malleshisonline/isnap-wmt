@@ -9,6 +9,19 @@ const transporter = nodemailer.createTransport({
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
+  // Reuse an open, logged-in connection instead of a new TLS + login handshake per email.
+  pool: true,
+  maxConnections: 2, // small, well under provider limits
+  maxMessages: 100, // recycle a connection after 100 emails
+  // Bounded waits so one hung connection can't block the emails queued behind it
+  connectionTimeout: 15000,
+  greetingTimeout: 15000,
+  socketTimeout: 30000,
+});
+
+// A pooled connection can fail while idle; log it instead of crashing the process.
+transporter.on("error", (err) => {
+  console.error("SMTP pool error:", err.message);
 });
 
 async function sendInvitationEmail({ email, name, invitationUrl }) {
