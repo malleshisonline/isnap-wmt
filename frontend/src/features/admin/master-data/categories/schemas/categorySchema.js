@@ -1,0 +1,24 @@
+import { z } from "zod";
+
+export const CATEGORY_STATUSES = [
+  { value: "ACTIVE", label: "Active", className: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" },
+  { value: "INACTIVE", label: "InActive", className: "bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-300" },
+];
+
+export const CSV_MAX_MB = 5;
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(1, "Enter the category name.").max(100, "Use 100 characters or fewer."),
+  status: z.enum(["ACTIVE", "INACTIVE"]),
+});
+
+export const emptyCategory = { name: "", status: "ACTIVE" };
+
+export const toFormValues = (c) => ({ name: c.name ?? "", status: c.status ?? "ACTIVE" });
+
+export const toPayload = (v) => ({ name: v.name.trim(), status: v.status });
+
+// Adds the uploaded file's details: csvUrl (to show it) and csvPublicId (so the backend
+// can replace or delete it in Cloudinary). Nothing is added when no new file was chosen.
+export const withCsv = (payload, upload) =>
+  upload ? { ...payload, csvUrl: upload.url, csvPublicId: upload.publicId } : payload;

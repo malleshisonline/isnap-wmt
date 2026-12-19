@@ -23,6 +23,8 @@ import ManageDepartmentsPage from "../../features/admin/teams/departments/pages/
 import ManageEmployeesPage from "../../features/admin/teams/employees/pages/ManageEmployeesPage";
 import AddDepartmentPage from "../../features/admin/teams/departments/pages/AddDepartmentPage";
 import AddEmployeePage from "../../features/admin/teams/employees/pages/AddEmployeePage";
+import ManageCategoriesPage from "../../features/admin/master-data/categories/pages/ManageCategoriesPage";
+import AddCategoryPage from "../../features/admin/master-data/categories/pages/AddCategoryPage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
@@ -76,6 +78,10 @@ export default function AppRouter() {
                   <Route index element={<Navigate to="services" replace />} />
                   <Route path="services" element={<ManageServicesPage />} />
                   <Route path="states" element={<ManageStatesPage />} />
+                  <Route path="categories" element={<ManageCategoriesPage/>}/>
+                  <Route path="categories/add" element={<AddCategoryPage/>}/>
+
+
                 </Route>
                 <Route path="teams" element={<ManageTeamsPage/>}>
                 <Route index element={<Navigate to="departments" replace/>}/>
