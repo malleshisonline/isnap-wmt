@@ -49,7 +49,7 @@ async function main() {
       employee: {
         create: {
           employeeCode: 'MGR-001',
-          designation: 'Department Manager',
+          designation: 'Manager',
           departmentId: department.id,
         },
       },
@@ -109,7 +109,7 @@ async function main() {
       employee: {
         create: {
           employeeCode: 'EMP-001',
-          designation: 'Account Executive',
+          designation: 'Employee',
           departmentId: department.id,
         },
       },

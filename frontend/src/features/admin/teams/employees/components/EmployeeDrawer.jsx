@@ -1,7 +1,7 @@
 import Drawer from "../../../../../components/ui/Drawer";
 import { errorMessage } from "../../../../../lib/errorMessage";
 import { useEditEmployee, useEmployeeByIdQuery } from "../hooks/useemployees";
-import { toFormValues,toEmployeePayload } from '../schemas/employeesSchema'
+import { toFormValues } from '../schemas/employeesSchema'
 import EmployeeDetails from "./EmployeeDetails";
 import EmployeeForm from "./EmployeeForm";
 
@@ -23,9 +23,9 @@ export default function EmployeeDrawer({ employeeId, readOnly, onClose, onSaved 
           submitLabel="Save Changes"
           serverError={edit.error && errorMessage(edit.error)}
           onCancel={onClose}
-          onSubmit={(values, files) =>
+          onSubmit={(payload) =>
             edit.mutate(
-              { id: employee.id, formData: toEmployeePayload(values, { ...files, isCreate: false }) },
+              { id: employee.id, payload },
               { onSuccess: () => onSaved("Employee updated.") }
             )
           }
