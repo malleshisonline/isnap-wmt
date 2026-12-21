@@ -43,6 +43,25 @@ export const UPLOAD_TYPES = {
             transformation: [{ width: 512, height: 512, crop: 'limit' }],
         },
     },
+    'category-csv': {
+        maxMb: 10,
+        mimeTypes: [
+            'text/csv',
+            'application/csv',
+            'application/vnd.ms-excel',
+            'text/plain',
+            'application/octet-stream',
+        ],
+        extensions: ['.csv'],
+        allowedLabel: 'CSV',
+        isPrivate: false,
+        cloudinary: {
+            folder: 'isnap/categories/csv',
+            resource_type: 'raw',
+            use_filename: true,
+            unique_filename: true,
+        },
+    },
 
 };
 

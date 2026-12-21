@@ -2,9 +2,9 @@ import { EllipsisVertical, Eye, SquarePen, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SELLER_STATUSES } from "../schemas/sellerSchema";
 
-const th = "px-3 py-4 text-center text-sm font-semibold text-ink";
+const th = "whitespace-nowrap px-3 py-4 text-center text-xs font-semibold uppercase tracking-wide text-ink";
 const td = "px-3 py-4 text-center text-sm text-muted";
-const action = "grid size-9 cursor-pointer place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40";
+const action = "grid size-9 cursor-pointer place-items-center rounded-lg transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40";
 
 function RowMenu({ items }) {
   const [open, setOpen] = useState(false);
@@ -23,7 +23,7 @@ function RowMenu({ items }) {
         <EllipsisVertical size={16} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-10 mt-1 w-44 rounded-md border border-line bg-surface py-1 text-left shadow-lg">
+        <div role="menu" className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-line bg-surface py-1 text-left shadow-lg">
           {items.map((item) => (
             <button key={item.label} role="menuitem" onClick={() => { setOpen(false); item.onClick(); }} className="block w-full cursor-pointer px-4 py-2 text-left text-sm text-ink hover:bg-hover">
               {item.label}
@@ -48,17 +48,17 @@ export default function SellersTable({ sellers, startIndex, loading, menuItems, 
         </thead>
         <tbody>
           {loading && Array.from({ length: 5 }, (_, i) => (
-            <tr key={i}><td colSpan={8} className="p-3"><div className="h-8 animate-pulse rounded bg-field" /></td></tr>
+            <tr key={i}><td colSpan={8} className="p-3"><div className="h-12 animate-pulse rounded-lg bg-field" /></td></tr>
           ))}
           {!loading && sellers.length === 0 && (
-            <tr><td colSpan={8} className="p-10 text-center text-muted">No sellers found.</td></tr>
+            <tr><td colSpan={8} className="p-12 text-center text-muted">No sellers found.</td></tr>
           )}
           {!loading && sellers.map((seller, i) => {
             const p = seller.sellerProfile ?? {};
             const status = SELLER_STATUSES.find((s) => s.value === seller.accountStatus);
             const canDelete = seller.accountStatus === "INVITED";
             return (
-              <tr key={seller.id} className="even:bg-thead/70">
+              <tr key={seller.id} className="border-t border-line transition-colors hover:bg-field/50">
                 <td className={td}>{startIndex + i + 1}</td>
                 <td className={td}>{p.businessName ?? "-"}</td>
                 <td className={td}>{p.spocName ?? "-"}</td>
@@ -66,7 +66,7 @@ export default function SellersTable({ sellers, startIndex, loading, menuItems, 
                 <td className={td}>{p.spocMobileNumber ?? "-"}</td>
                 <td className={td}>{[p.city, p.state].filter(Boolean).join(", ") || "-"}</td>
                 <td className={td}>
-                  <span className={`inline-block rounded px-3 py-1 text-xs ${status?.className ?? ""}`}>{status?.label ?? seller.accountStatus}</span>
+                  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${status?.className ?? ""}`}>{status?.label ?? seller.accountStatus}</span>
                 </td>
                 <td className="px-3 py-3">
                   <div className="flex items-center justify-center gap-2">

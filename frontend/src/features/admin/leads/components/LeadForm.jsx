@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { FormField, Input, Select, Textarea } from "../../../../components/ui/FormField";
+import { useDepartmentLookup } from "../../teams/departments/hooks/useDepartments";
 import { LEAD_SOURCES, LEAD_STATUSES, leadSchema } from "../schemas/leadSchema";
 import { useDepartmentsQuery } from "../../teams/departments/hooks/useDepartments"
 
@@ -21,9 +22,9 @@ export default function LeadForm({
     resolver: zodResolver(leadSchema),
     defaultValues,
   });
-  const teams = useDepartmentsQuery();
-  const departments = teams.data?.departments ?? [];
+  const teams = useDepartmentLookup();
   const source = watch("source");
+  const status = watch("status");
 
   // WON is set by converting the lead to a seller, so it can't be picked or changed here.
   const isWon = defaultValues.status === "WON";
@@ -83,6 +84,11 @@ export default function LeadForm({
               {statusOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </Select>
             {isWon && <p className="mt-1 text-xs text-muted">Won leads are set by converting to a seller.</p>}
+          </FormField>
+        )}
+        {showStatus && status === "LOST" && (
+          <FormField id="lostReason" label="Reason for Lost" required error={errors.lostReason} className="md:col-span-full">
+            <Textarea id="lostReason" placeholder="Explain why this lead was lost" maxLength={500} {...register("lostReason")} />
           </FormField>
         )}
 

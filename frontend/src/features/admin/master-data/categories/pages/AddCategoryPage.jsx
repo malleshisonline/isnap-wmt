@@ -1,0 +1,33 @@
+import { useNavigate } from "react-router-dom";
+import PageHeader from "../../../../../components/ui/PageHeader";
+import { errorMessage } from "../../../../../lib/errorMessage";
+import CategoryForm from "../components/CategoryForm";
+import { useCreateCategory } from "../hooks/useCategories";
+import { emptyCategory,toPayload } from "../schemas/categorySchema";
+
+const LIST = "/admin/master-data/categories";
+
+export default function AddCategoryPage() {
+  const navigate = useNavigate();
+  const { mutate, isPending, error } = useCreateCategory();
+
+  return (
+    <div className="space-y-3">
+      <PageHeader title="Categories" actionLabel="Manage Categories" actionTo={LIST} />
+      <section className="rounded-md bg-surface p-6">
+        <CategoryForm
+          defaultValues={emptyCategory}
+          isSubmitting={isPending}
+          submitLabel="Submit"
+          serverError={error && errorMessage(error)}
+          onCancel={() => navigate(LIST)}
+          onSubmit={(values, file) =>
+            mutate({ payload: toPayload(values), file }, {
+              onSuccess: () => navigate(LIST, { state: { notice: "Category created." } }),
+            })
+          }
+        />
+      </section>
+    </div>
+  );
+}

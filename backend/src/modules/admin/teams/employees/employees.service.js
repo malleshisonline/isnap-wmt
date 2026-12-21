@@ -82,7 +82,7 @@ const toEmployeeDto = (e, { withProofLink = false } = {}) => ({
 const sendInviteEmail = async ({ to, name, token }) => {
     console.log("Preparing to send invite email to:", to, "with name:", name, "and token:", token);
     const baseUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173';
-    const link = `${baseUrl}/verify-invitation?token=${token}`;
+    const link = `${baseUrl}/accept-invitation?token=${token}`;
 
     if (process.env.NODE_ENV !== 'production') {
         try {

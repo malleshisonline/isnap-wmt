@@ -6,7 +6,11 @@ const withoutEmpty = (params = {}) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== "" && v != null));
 
 // The list mixes managers and employees; each has a designation.
-const listOf = (data) => (Array.isArray(data) ? data : data.employees ?? []);
+const listOf = (data) => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data.data)) return data.data;
+  return data.employees ?? [];
+};
 
 const toEmployee = (e) => ({
   ...e,
@@ -14,6 +18,7 @@ const toEmployee = (e) => ({
   email: e.email ?? e.user?.email ?? "",
   departmentId: e.departmentId ?? e.department?.id ?? null,
   departmentName: e.department?.name ?? e.departmentName ?? null,
+  accountStatus: e.accountStatus ?? e.status,
 });
 
 export const getEmployees = async (params) => {
@@ -24,7 +29,7 @@ export const getEmployees = async (params) => {
 
 export const getEmployee = async (id) => {
   const data = (await api.get(`${URL}/${id}`)).data;
-  return toEmployee(data.employee ?? data);
+  return toEmployee(data.employee ?? data.data ?? data);
 };
 
 export const createEmployee = async (payload) => {

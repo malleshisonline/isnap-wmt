@@ -10,3 +10,5 @@ export const uploadFile = async (file, type) => {
 
   return data;
 };
+
+export const fileUrl = (url) => (url && url.startsWith("/") ? new URL(url, api.defaults.baseURL).href : url);

@@ -303,3 +303,17 @@ model State {
 
   @@index([status])
 }
+
+model Category {
+  id     String       @id @default(cuid())
+  name   String       @unique
+  status MasterStatus @default(ACTIVE)
+
+  csvUrl      String?
+  csvPublicId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}

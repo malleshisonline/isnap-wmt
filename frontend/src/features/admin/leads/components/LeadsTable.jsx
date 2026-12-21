@@ -1,9 +1,9 @@
 import { Eye, SquarePen, Trash2 } from "lucide-react";
 import { LEAD_STATUSES } from "../schemas/leadSchema";
 
-const th = "px-4 py-4 text-center text-sm font-semibold text-ink";
+const th = "whitespace-nowrap px-4 py-4 text-center text-xs font-semibold uppercase tracking-wide text-ink";
 const td = "px-4 py-4 text-center text-sm text-muted";
-const action = "grid size-9 cursor-pointer place-items-center rounded-md";
+const action = "grid size-9 cursor-pointer place-items-center rounded-lg transition hover:brightness-95";
 
 export default function LeadsTable({
   leads,
@@ -38,14 +38,14 @@ export default function LeadsTable({
             Array.from({ length: 5 }, (_, i) => (
               <tr key={i}>
                 <td colSpan={7} className="p-3">
-                  <div className="h-8 animate-pulse rounded bg-field" />
+                  <div className="h-12 animate-pulse rounded-lg bg-field" />
                 </td>
               </tr>
             ))}
 
           {!loading && leads.length === 0 && (
             <tr>
-              <td colSpan={7} className="p-10 text-center text-muted">
+              <td colSpan={7} className="p-12 text-center text-muted">
                 No leads found.
               </td>
             </tr>
@@ -55,12 +55,12 @@ export default function LeadsTable({
             leads.map((lead, i) => {
               const status = LEAD_STATUSES.find((s) => s.value === lead.status);
               return (
-                <tr key={lead.id} className="even:bg-thead/70">
+                <tr key={lead.id} className="border-t border-line transition-colors hover:bg-field/50">
                   <td className={td}>{startIndex + i + 1}</td>
                   <td className={td}>{lead.customerName}</td>
                   <td className={td}>{lead.phone}</td>
                   <td className={`${td} max-w-60 truncate`}>{lead.details}</td>
-                  <td className={td}>{lead.team?.name ?? "-"}</td>
+                  <td className={td}>{lead.department?.name ?? lead.team?.name ?? "-"}</td>
                   <td className={td}>
                     <span
                       className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${status?.className ?? "text-gray-500"}`}
@@ -80,14 +80,14 @@ export default function LeadsTable({
                       <button
                         aria-label={`Edit ${lead.customerName}`}
                         onClick={() => onEdit(lead)}
-                        className={`${action} bg-orange-50 dark:bg-orange-950/40 text-orange-500`}
+                        className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}
                       >
                         <SquarePen size={16} />
                       </button>
                       <button
                         aria-label={`Delete ${lead.customerName}`}
                         onClick={() => onDelete(lead)}
-                        className={`${action} bg-red-50 dark:bg-red-950/40 text-red-500`}
+                        className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}
                       >
                         <Trash2 size={16} />
                       </button>

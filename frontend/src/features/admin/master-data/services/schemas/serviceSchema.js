@@ -35,7 +35,7 @@ export const emptyService = {
 export const serviceToPayload = (values) => ({
   name: values.name.trim(),
   serviceCode: values.serviceCode.trim().toUpperCase(),
-  departmentId: values.departmentId,
+  departmentId: values.teamId,
   description: values.description.trim() || null,
   defaultCost: values.defaultCost.trim() === "" ? null : Number(values.defaultCost),
   defaultDuration: values.defaultDuration.trim() || null,
@@ -45,7 +45,7 @@ export const serviceToPayload = (values) => ({
 export const serviceToFormValues = (service) => ({
   name: service.name ?? "",
   serviceCode: service.serviceCode ?? "",
-  departmentId: service.departmentId ?? service.department?.id ?? "",
+  teamId: service.departmentId ?? service.department?.id ?? service.teamId ?? service.team?.id ?? "",
   description: service.description ?? "",
   defaultCost: service.defaultCost == null ? "" : String(service.defaultCost),
   defaultDuration: service.defaultDuration ?? "",

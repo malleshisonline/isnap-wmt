@@ -15,11 +15,13 @@ export const useEmployeeByIdQuery = (id) =>
     enabled: !!id,
   });
 
-function useEmployeeMutation(mutationFn) {
+// meta.pendingMessage is shown by <PendingToast /> while a slow save is running
+function useEmployeeMutation(mutationFn, { meta } = {}) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn,
+    meta,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["employee"] });
@@ -28,6 +30,9 @@ function useEmployeeMutation(mutationFn) {
   });
 }
 
-export const useCreateEmployee = () => useEmployeeMutation(createEmployee);
+export const useCreateEmployee = () =>
+  useEmployeeMutation(createEmployee, {
+    meta: { pendingMessage: "Creating employee and sending invitation email…" },
+  });
 export const useEditEmployee = () => useEmployeeMutation(editEmployee);
 export const useDeleteEmployee = () => useEmployeeMutation(deleteEmployee);

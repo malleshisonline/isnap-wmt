@@ -20,10 +20,12 @@ export const useConvertibleLeads = ({ enabled = true } = {}) =>
     enabled,
   });
 
-function useSellerMutation(mutationFn, { alsoLeads = false } = {}) {
+// meta.pendingMessage is shown by <PendingToast /> while a slow save is running
+function useSellerMutation(mutationFn, { alsoLeads = false, meta } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
+    meta,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sellers"] });
       if (alsoLeads) queryClient.invalidateQueries({ queryKey: ["leads"] }); // lead status changes
@@ -31,8 +33,15 @@ function useSellerMutation(mutationFn, { alsoLeads = false } = {}) {
   });
 }
 
-export const useCreateSeller = () => useSellerMutation(api.createSeller, { alsoLeads: true });
+export const useCreateSeller = () =>
+  useSellerMutation(api.createSeller, {
+    alsoLeads: true,
+    meta: { pendingMessage: "Creating seller and sending invitation email…" },
+  });
 export const useUpdateSeller = () => useSellerMutation(api.updateSeller);
 export const useSellerStatus = () => useSellerMutation(api.updateSellerStatus);
 export const useDeleteSeller = () => useSellerMutation(api.deleteSeller, { alsoLeads: true });
-export const useResendInvitation = () => useSellerMutation(api.resendInvitation);
+export const useResendInvitation = () =>
+  useSellerMutation(api.resendInvitation, {
+    meta: { pendingMessage: "Sending invitation email…" },
+  });

@@ -2,6 +2,13 @@ import { Bell, CircleUserRound, Menu, Moon, Search, Settings,Sun } from "lucide-
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { useTheme } from "../../app/providers/ThemeProvider";
 
+// Access role -> label shown in the top bar
+const ROLE_LABELS = {
+  ADMIN: "Admin",
+  MANAGER: "Manager",
+  EMPLOYEE: "Employee",
+  SELLER: "Seller",
+};
 
 export default function Topbar({ onMenu }) {
   const { user } = useAuth();
@@ -31,7 +38,15 @@ export default function Topbar({ onMenu }) {
         </button>
         <Bell size={20} />
         <Settings size={20} />
-        <CircleUserRound size={32} aria-label={user.name} />
+        <div className="flex items-center gap-2">
+          <CircleUserRound size={32} aria-hidden="true" />
+          <span
+            aria-label={`Logged in as ${ROLE_LABELS[user.role] ?? user.role}`}
+            className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-[#268b1a]"
+          >
+            {ROLE_LABELS[user.role] ?? user.role}
+          </span>
+        </div>
       </div>
     </header>
   );
