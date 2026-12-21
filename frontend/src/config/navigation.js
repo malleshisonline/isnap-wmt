@@ -1,14 +1,16 @@
 import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound, ShieldCheck } from "lucide-react";
 
+// `permission`: the user needs it to see the item and open its pages.
+// Items without one (dashboard, notifications, password) are always available.
 const dashboard = { label: "Dashboard", icon: LayoutGrid, path: "dashboard" };
-const master = { label: "Master Data", icon: Users, children: ["Services", "States", "Categories"] };
-const leads = { label: "Leads", icon: FileText, path: "leads" };
-const sellers = { label: "Sellers", icon: Users, path: "sellers" };
-const teams = { label: "Teams", icon: FileText, children: ["Departments", "Employees"] };
-const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", "Add Task"] };
-const invoices = { label: "Invoices", icon: FileText, children: ["All Invoices"] };
+const master = { label: "Master Data", icon: Users, children: ["Services", "States", "Categories"], permission: "master-data.view" };
+const leads = { label: "Leads", icon: FileText, path: "leads", permission: "leads.view" };
+const sellers = { label: "Sellers", icon: Users, path: "sellers", permission: "sellers.view" };
+const teams = { label: "Teams", icon: FileText, children: ["Departments", "Employees"], permission: "teams.view" };
+const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", "Add Task"], permission: "tasks.view" };
+const invoices = { label: "Invoices", icon: FileText, children: ["All Invoices"], permission: "billing.view" };
 const reports = { label: "Reports", icon: LayoutGrid, children: ["Task Report", "Lead Report"] };
-const products = { label: "Products", icon: FileText, children: ["All Products"] };
+const products = { label: "Products", icon: FileText, children: ["All Products"], permission: "catalog.view" };
 const notifications = { label: "Notifications", icon: Bell, path: "notifications" };
 const password = { label: "Change Password", icon: KeyRound, path: "change-password" };
 const accessControl = {
@@ -25,3 +27,12 @@ export const NAVIGATION = {
 };
 
 export const slug = (text) => text.toLowerCase().replaceAll(" ", "-");
+
+export const sectionOf = (item) => item.path ?? slug(item.label);
+
+const SECTION_PERMISSIONS = Object.fromEntries(
+  [master, leads, sellers, teams, tasks, invoices, products].map((item) => [sectionOf(item), item.permission]),
+);
+
+// Permission needed for the first URL segment after the role, e.g. "leads" in /employee/leads/...
+export const permissionForSection = (section) => SECTION_PERMISSIONS[section];

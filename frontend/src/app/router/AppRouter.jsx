@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import ProtectedRoute from "./ProtectedRoute";
+import PermissionGate from "./PermissionGate";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import LoginPage from "../../features/auth/pages/LoginPage";
 import {
@@ -56,6 +57,7 @@ export default function AppRouter() {
       {Object.keys(ROLE_ROUTES).map((role) => (
         <Route key={role} element={<ProtectedRoute allowedRole={role} />}>
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
+            <Route element={<PermissionGate />}>
             <Route path="dashboard" element={<DashboardPage />} />
             {role === "ADMIN" && (
               <>
@@ -108,6 +110,7 @@ export default function AppRouter() {
               path="*"
               element={<p className="p-4">Page coming soon.</p>}
             />
+            </Route>
           </Route>
         </Route>
       ))}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { NAVIGATION, slug } from "../../config/navigation";
 import { useAuth } from "../../features/auth/context/AuthContext";
+import { usePermissions } from "../../features/auth/hooks/usePermissions";
 
 const row = "flex w-full cursor-pointer items-center gap-4 rounded-md px-4 py-3 text-sm";
 const linkClass = ({ isActive }) =>
@@ -11,6 +12,10 @@ const linkClass = ({ isActive }) =>
 
 export default function Sidebar({ onNavigate }) {
   const { user, logout } = useAuth();
+  const { can, loading } = usePermissions();
+  const items = (NAVIGATION[user.role] ?? []).filter(
+    (item) => !item.permission || (!loading && can(item.permission)),
+  );
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -33,7 +38,7 @@ export default function Sidebar({ onNavigate }) {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto p-4">
-        {NAVIGATION[user.role]?.map(({ label, icon: Icon, path, children }) => {
+        {items.map(({ label, icon: Icon, path, children }) => {
           const key = slug(label);
           if (!children) {
             return (

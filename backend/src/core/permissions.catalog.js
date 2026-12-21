@@ -67,6 +67,7 @@ export const DEFAULT_GRANTS = {
     'tasks.assign': 'DEPARTMENT',
     'tasks.approve': 'DEPARTMENT',
     'catalog.view': 'DEPARTMENT',
+    'billing.view': 'DEPARTMENT',
   },
   EMPLOYEE: {
     'dashboard.view': 'OWN',
