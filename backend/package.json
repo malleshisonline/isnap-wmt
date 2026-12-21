@@ -8,6 +8,8 @@
     "start": "node src/server.js",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
+    "db:seed:access": "node prisma/seed-access.run.js",
+    "test": "vitest run",
     "db:studio": "prisma studio"
   },
   "prisma": {
@@ -37,6 +39,8 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "nodemon": "^3.1.14",
-    "prisma": "^7.10.1"
+    "prisma": "^7.10.1",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }
