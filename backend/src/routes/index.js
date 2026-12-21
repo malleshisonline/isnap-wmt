@@ -7,6 +7,11 @@ import leadRoutes from "../modules/admin/leads/lead.routes.js"
 import masterDataRoutes from "../modules/admin/master-data/masterData.routes.js"
 import teamsRoutes from "../modules/admin/teams/teams.routes.js";
 import uploadsRouter from "../modules/admin/uploads/uploads.route.js";
+import {
+  accessRouter,
+  permissionsRouter,
+  rolesRouter,
+} from "../modules/admin/access-control/access.routes.js";
 
 const router = Router();
 
@@ -29,5 +34,8 @@ router.use("/leads",leadRoutes)
 router.use("/sellers",sellerRoutes)
 router.use("/master-data",masterDataRoutes)
 router.use('/uploads', uploadsRouter);
+router.use("/roles", rolesRouter);
+router.use("/permissions", permissionsRouter);
+router.use("/access", accessRouter);
 
 export default router;
