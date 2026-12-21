@@ -25,6 +25,10 @@ import AddDepartmentPage from "../../features/admin/teams/departments/pages/AddD
 import AddEmployeePage from "../../features/admin/teams/employees/pages/AddEmployeePage";
 import ManageCategoriesPage from "../../features/admin/master-data/categories/pages/ManageCategoriesPage";
 import AddCategoryPage from "../../features/admin/master-data/categories/pages/AddCategoryPage";
+import RolesPage from "../../features/admin/access-control/pages/RolesPage";
+import PermissionsPage from "../../features/admin/access-control/pages/PermissionsPage";
+import UserRolesPage from "../../features/admin/access-control/pages/UserRolesPage";
+import DepartmentModulesPage from "../../features/admin/access-control/pages/DepartmentModulesPage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
@@ -89,6 +93,13 @@ export default function AppRouter() {
                 <Route path="department/add" element={<AddDepartmentPage/>}/>
                 <Route path="employees" element={<ManageEmployeesPage/>}/>
                 <Route path="employees/add" element={<AddEmployeePage/>}/>
+                </Route>
+                <Route path="access-control">
+                  <Route index element={<Navigate to="roles" replace />} />
+                  <Route path="roles" element={<RolesPage />} />
+                  <Route path="permissions" element={<PermissionsPage />} />
+                  <Route path="user-roles" element={<UserRolesPage />} />
+                  <Route path="department-modules" element={<DepartmentModulesPage />} />
                 </Route>
               </>
             )}
