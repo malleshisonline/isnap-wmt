@@ -3,6 +3,11 @@ import {
   resetPassword as resetPasswordService,
 } from "../../../services/password-reset.service.js";
 import { getCurrentUserService, loginService } from "./auth.service.js";
+import {
+  getEffectivePermissions,
+  toModuleList,
+  toPermissionList,
+} from "../../../core/permissions.js";
 
 export const login = async (req, res, next) => {
   try {
@@ -58,7 +63,17 @@ export const me = async (req, res, next) => {
       });
     }
 
-    res.json({ user });
+    const access = await getEffectivePermissions(req.user);
+
+    res.json({
+      user,
+      access: {
+        role: access.role,
+        isAdmin: access.isAdmin,
+        permissions: toPermissionList(access.permissions),
+        modules: toModuleList(access.permissions),
+      },
+    });
   } catch (error) {
     next(error);
   }

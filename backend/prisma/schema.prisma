@@ -38,6 +38,12 @@ model User {
   employee      Employee? // replaces teamMember + teamManager
 
   leadsCreated Lead[] // Lead.createdBy
+
+  // Custom role for permissions. Null = the system role of this user's account type (User.role).
+  appRoleId String?
+  appRole   AppRole? @relation(fields: [appRoleId], references: [id], onDelete: Restrict)
+
+  @@index([appRoleId])
 }
 
 model SellerProfile {
@@ -101,6 +107,8 @@ model Department {
   leads     Lead[]
   services  Service[]
 
+  modules DepartmentModule[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -144,7 +152,7 @@ model Employee {
   // Set if this employee is the manager of a department
   managedDepartment Department? @relation("DepartmentManager")
 
-  managedSellers SellerProfile[]  @relation("ManagerSellers")
+  managedSellers SellerProfile[]    @relation("ManagerSellers")
   assignments    SellerAssignment[]
 
   createdAt DateTime @default(now())
@@ -316,4 +324,97 @@ model Category {
   updatedAt DateTime @updatedAt
 
   @@index([status])
+}
+
+// ─── Access control ─────────────────────────────────────────────
+
+enum PermissionScope {
+  OWN
+  DEPARTMENT
+  ALL
+}
+
+model AppRole {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  description String?
+  accountType Role
+  isSystem    Boolean      @default(false)
+  status      MasterStatus @default(ACTIVE)
+
+  permissions RolePermission[]
+  users       User[]
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([accountType])
+  @@index([status])
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  key         String  @unique
+  module      String
+  action      String
+  label       String
+  description String?
+  isSystem    Boolean @default(false)
+
+  roles RolePermission[]
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([module, action])
+  @@index([module])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  scope        PermissionScope @default(OWN)
+
+  role       AppRole    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+// A module with no row here is enabled for the department.
+model DepartmentModule {
+  departmentId String
+  module       String
+  enabled      Boolean @default(true)
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([departmentId, module])
+}
+
+// Append-only. Never update or delete rows.
+model AuditLog {
+  id       String  @id @default(cuid())
+  actorId  String?
+  action   String
+  entity   String
+  entityId String?
+  before   Json?
+  after    Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
 }
