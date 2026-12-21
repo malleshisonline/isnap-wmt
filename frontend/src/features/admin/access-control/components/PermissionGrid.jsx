@@ -40,7 +40,7 @@ export default function PermissionGrid({ groups, grants, onChange, readOnly = fa
               {permissions.map((p) => {
                 const scope = grants[p.key];
                 return (
-                  <div key={p.key} className="flex items-center justify-between gap-2 rounded-md bg-field px-3 py-2">
+                  <div key={p.key} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-field px-3 py-2">
                     <label className="flex min-w-0 items-center gap-2 text-sm text-ink" title={p.description ?? p.key}>
                       <input
                         type="checkbox"
@@ -57,7 +57,7 @@ export default function PermissionGrid({ groups, grants, onChange, readOnly = fa
                         value={scope}
                         disabled={readOnly}
                         onChange={(e) => onChange({ ...grants, [p.key]: e.target.value })}
-                        className="h-8 rounded border border-line bg-surface px-2 text-xs text-ink"
+                        className="h-8 cursor-pointer rounded border border-line bg-surface px-2 text-xs text-ink"
                       >
                         {SCOPES.map((s) => (
                           <option key={s.value} value={s.value}>{s.label}</option>

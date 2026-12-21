@@ -67,7 +67,7 @@ export default function UserRolesPage() {
           aria-label="Filter by account type"
           value={filters.accountType}
           onChange={(e) => setFilters({ ...filters, accountType: e.target.value, page: 1 })}
-          className={control}
+          className={`${control} w-full cursor-pointer sm:w-48`}
         >
           <option value="">All account types</option>
           {ACCOUNT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -122,7 +122,7 @@ export default function UserRolesPage() {
                         value={user.appRole?.id ?? ""}
                         disabled={assign.isPending || roles.isPending}
                         onChange={(e) => onAssign(user, e.target.value)}
-                        className="h-10 min-w-44 rounded-md border border-line bg-field px-3 text-sm text-ink"
+                        className="h-10 w-full min-w-44 cursor-pointer rounded-md border border-line bg-field px-3 text-sm text-ink"
                       >
                         <option value="">Default ({accountTypeLabel(user.accountType)})</option>
                         {(customRolesByType[user.accountType] ?? []).map((r) => (

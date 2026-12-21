@@ -67,7 +67,7 @@ export default function RolesPage() {
                           {role.isSystem && <Lock size={14} aria-label="System role" />}
                           {role.name}
                         </span>
-                        {role.description && <span className="block truncate text-xs text-muted">{role.description}</span>}
+                        {role.description && <span className="mx-auto block max-w-56 truncate text-xs text-muted" title={role.description}>{role.description}</span>}
                       </td>
                       <td className={td}>{accountTypeLabel(role.accountType)}</td>
                       <td className={td}>{role.userCount}</td>

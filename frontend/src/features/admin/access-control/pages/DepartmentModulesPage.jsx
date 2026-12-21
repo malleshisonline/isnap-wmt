@@ -46,12 +46,12 @@ export default function DepartmentModulesPage() {
         subtitle="People in a department only get permissions for modules switched on here, whatever their role allows."
       >
         <div className="space-y-5 p-5">
-          <label className="block max-w-sm text-sm text-ink">
+          <label className="block w-full text-sm text-ink sm:max-w-sm">
             <span className="mb-2 block">Department</span>
             <select
               value={departmentId}
               onChange={(e) => { setNotice(""); setEdits({}); save.reset(); setPicked(e.target.value); }}
-              className="h-12 w-full rounded-lg border border-line bg-field px-4 text-sm text-ink"
+              className="h-12 w-full cursor-pointer rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]"
             >
               {(departments.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
@@ -75,12 +75,12 @@ export default function DepartmentModulesPage() {
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-stretch sm:justify-end">
             <button
               type="button"
               disabled={!changed.length || save.isPending}
               onClick={onSave}
-              className="h-12 min-w-28 cursor-pointer rounded-md bg-[#2fb81b] px-6 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-12 w-full min-w-28 cursor-pointer rounded-md bg-[#2fb81b] px-6 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {save.isPending ? "Saving..." : "Save Modules"}
             </button>

@@ -53,14 +53,14 @@ export default function PermissionsPage() {
                     const blocked = deleteBlockedReason(p);
                     return (
                       <tr key={p.id} className="border-t border-line transition-colors hover:bg-field/50">
-                        <td className={`${td} font-mono text-xs`}>
+                        <td className={`${td} whitespace-nowrap font-mono text-xs`}>
                           <span className="inline-flex items-center gap-2">
                             {p.isSystem && <Lock size={12} aria-label="System permission" />}
                             {p.key}
                           </span>
                         </td>
                         <td className={`${td} text-ink`}>{p.label}</td>
-                        <td className={`${td} max-w-64 truncate`}>{p.description ?? "-"}</td>
+                        <td className={`${td} max-w-64 truncate`} title={p.description ?? ""}>{p.description ?? "-"}</td>
                         <td className={td}>{p.roleCount}</td>
                         <td className="px-4 py-3">
                           <div className="flex justify-center gap-2">
