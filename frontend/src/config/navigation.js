@@ -13,10 +13,12 @@ const reports = { label: "Reports", icon: LayoutGrid, children: ["Task Report", 
 const products = { label: "Products", icon: FileText, children: ["All Products"], permission: "catalog.view" };
 const notifications = { label: "Notifications", icon: Bell, path: "notifications" };
 const password = { label: "Change Password", icon: KeyRound, path: "change-password" };
+// Short labels so they fit the sidebar on one line; `path` keeps the URLs as /access-control/...
 const accessControl = {
-  label: "Access Control",
+  label: "Access",
+  path: "access-control",
   icon: ShieldCheck,
-  children: ["Roles", "Permissions", "User Roles", "Department Modules"],
+  children: ["Roles", "Permissions", "User Roles", { label: "Dept Modules", path: "department-modules" }],
 };
 
 export const NAVIGATION = {
@@ -29,6 +31,10 @@ export const NAVIGATION = {
 export const slug = (text) => text.toLowerCase().replaceAll(" ", "-");
 
 export const sectionOf = (item) => item.path ?? slug(item.label);
+
+// A child is a label ("All Tasks") or { label, path } when the URL differs from the label.
+export const childLink = (child) =>
+  typeof child === "string" ? { label: child, path: slug(child) } : child;
 
 const SECTION_PERMISSIONS = Object.fromEntries(
   [master, leads, sellers, teams, tasks, invoices, products].map((item) => [sectionOf(item), item.permission]),

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LogOut } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { NAVIGATION, slug } from "../../config/navigation";
+import { childLink, NAVIGATION, sectionOf } from "../../config/navigation";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { usePermissions } from "../../features/auth/hooks/usePermissions";
 
@@ -38,8 +38,9 @@ export default function Sidebar({ onNavigate }) {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto p-4">
-        {items.map(({ label, icon: Icon, path, children }) => {
-          const key = slug(label);
+        {items.map((item) => {
+          const { label, icon: Icon, path, children } = item;
+          const key = sectionOf(item);
           if (!children) {
             return (
               <NavLink key={key} to={`${base}/${path}`} className={linkClass} onClick={onNavigate}>
@@ -60,9 +61,9 @@ export default function Sidebar({ onNavigate }) {
               </button>
               {expanded && (
                 <div className="ml-8">
-                  {children.map((child) => (
-                    <NavLink key={child} to={`${base}/${key}/${slug(child)}`} className={linkClass} onClick={onNavigate}>
-                      {child}
+                  {children.map(childLink).map((child) => (
+                    <NavLink key={child.path} to={`${base}/${key}/${child.path}`} className={linkClass} onClick={onNavigate}>
+                      {child.label}
                     </NavLink>
                   ))}
                 </div>
