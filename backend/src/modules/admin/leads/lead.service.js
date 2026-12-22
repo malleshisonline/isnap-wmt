@@ -1,5 +1,6 @@
 import { prisma } from "../../../config/db.js";
 import { ApiError } from "../../../utils/ApiError.js"; // or your own error class
+import { createLeadSchema } from "./lead.validation.js";
 
 const leadInclude = {
   department: { select: { id: true, name: true } },
@@ -17,11 +18,6 @@ function assertStatusRules({ status, followUpAt, lostReason }) {
 }
 
 export async function createLead(data, adminId) {
-  const department = await prisma.department.findUnique({
-    where: { id: data.departmentId },
-    select: { id: true },
-  });
-  if (!department) throw new ApiError(404, "Department not found");
 
   try {
     return await prisma.lead.create({
@@ -33,6 +29,125 @@ export async function createLead(data, adminId) {
       throw new ApiError(409, "A lead with this email already exists");
     throw e;
   }
+}
+export async function bulkCreateLeads(rows, adminId) {
+  if (!rows.length) throw new ApiError(400, 'The file has no lead rows.');
+
+  const result = {
+    totalRows: rows.length,
+    createdCount: 0,
+    failedCount: 0,
+    existingEmails: [], // emails that are already in the system
+    failures: [], // [{ rowNumber, errors: [{ field, message }] }]
+  };
+
+  const optionalFields = [
+    'businessName',
+    'businessType',
+    'source',
+    'referredBy',
+    'details',
+    'followUpAt',
+  ];
+
+  // rowNumber -> list of problems (a row can have more than one)
+  const problems = new Map();
+  const addProblem = (rowNumber, field, message) => {
+    if (!problems.has(rowNumber)) problems.set(rowNumber, []);
+    problems.get(rowNumber).push({ field, message });
+  };
+
+  /* ---------- 1. Validate the fields of every row ---------- */
+
+  const valid = []; // { rowNumber, data }
+
+  for (const { rowNumber, data } of rows) {
+    const normalized = { ...data };
+    for (const field of optionalFields) {
+      if (typeof normalized[field] === 'string' && !normalized[field].trim()) {
+        delete normalized[field];
+      }
+    }
+
+    const parsed = createLeadSchema.safeParse(normalized);
+    if (!parsed.success) {
+      for (const { path, message } of parsed.error.issues) {
+        addProblem(rowNumber, path.join('.'), message);
+      }
+      continue;
+    }
+    valid.push({ rowNumber, data: parsed.data });
+  }
+
+  /* ---------- 2. The same email twice inside the file ---------- */
+
+  const emailKey = (email) => email.trim().toLowerCase();
+  const firstRowByEmail = new Map();
+
+  for (const { rowNumber, data } of valid) {
+    const key = emailKey(data.email);
+    if (firstRowByEmail.has(key)) {
+      addProblem(
+        rowNumber,
+        'email',
+        `Duplicate email in the file (first used in row ${firstRowByEmail.get(key)})`
+      );
+    } else {
+      firstRowByEmail.set(key, rowNumber);
+    }
+  }
+
+  /* ---------- 4. Emails that already exist in the system (one query) ---------- */
+
+  const emails = [...firstRowByEmail.keys()]; // already lower-case
+  if (emails.length) {
+    // lower() makes the check case-insensitive: "A@x.com" and "a@x.com" are the same person
+    const existing = await prisma.$queryRaw`
+            SELECT lower(email) AS email FROM "Lead" WHERE lower(email) = ANY(${emails}::text[])
+        `;
+    const existingKeys = new Set(existing.map((r) => r.email));
+
+    const shown = new Set();
+    for (const { rowNumber, data } of valid) {
+      const key = emailKey(data.email);
+      if (existingKeys.has(key)) {
+        addProblem(rowNumber, 'email', 'A lead with this email already exists');
+        if (!shown.has(key)) {
+          shown.add(key);
+          result.existingEmails.push(data.email.trim());
+        }
+      }
+    }
+  }
+
+  /* ---------- 5. Any problem at all: create nothing ---------- */
+
+  result.failures = [...problems.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rowNumber, errors]) => ({ rowNumber, errors }));
+  result.failedCount = result.failures.length;
+
+  if (result.failedCount > 0) return result;
+
+  /* ---------- 6. Everything is fine: create all leads in ONE insert ---------- */
+
+  try {
+    const created = await prisma.lead.createMany({
+      data: valid.map(({ data }) => ({ ...data, createdById: adminId })),
+    });
+    result.createdCount = created.count;
+  } catch (error) {
+    // Someone created one of these emails after the check above: nothing is saved
+    if (error.code === 'P2002') {
+      throw new ApiError(
+        409,
+        'A lead with one of these emails was created while the file was being imported. Nothing was saved. Please upload the file again.'
+      );
+    }
+    throw error;
+  }
+
+  return result;
 }
 
 export async function getAllLeads(q) {
