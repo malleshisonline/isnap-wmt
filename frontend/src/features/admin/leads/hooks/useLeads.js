@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createLead, deleteLead, getLeads, updateLead } from "../api/leadsApi";
+import { createLead, deleteLead, getLeads, updateLead,importLead } from "../api/leadsApi";
 
 export const useLeadsQuery = (params) =>
   useQuery({
@@ -20,5 +20,7 @@ export const useCreateLead = () => useLeadMutation(createLead);
 export const useUpdateLead = () => useLeadMutation(updateLead);
 export const useDeleteLead = () => useLeadMutation(deleteLead);
 
-export const errorMessage = (error, fallback = "Something went wrong. Try again.") =>
+export const useImportLeads = () => useLeadMutation(importLead)
+
+export const errorMessage = (error, fallback = "Something went wrong. Try agaiin.") =>
   error?.response?.data?.message ?? fallback;

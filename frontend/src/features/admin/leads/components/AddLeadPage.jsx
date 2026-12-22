@@ -1,25 +1,39 @@
-import Drawer from "../../../../components/ui/Drawer";
-import LeadForm from "../../../admin/leads/components/LeadForm";
-import { errorMessage, useCreateLead } from "../../../admin/leads/hooks/useLeads";
-import { emptyLead, toPayload } from "../../../admin/leads/schemas/leadSchema";
+import { Upload } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import PageHeader from "../../../../components/ui/PageHeader";
+import LeadForm from "./LeadForm";
+import { errorMessage, useCreateLead } from "../hooks/useLeads";
+import { emptyLead, toPayload } from "../schemas/leadSchema";
 
-export default function AddLeadPage({ onClose, onCreated }) {
+const LIST = "/admin/leads";
+
+export default function AddLeadPage() {
+  const navigate = useNavigate();
   const { mutate, isPending, error } = useCreateLead();
 
   return (
-    <Drawer title="Add Lead" onClose={onClose}>
-      <LeadForm
-        defaultValues={emptyLead}
-        isSubmitting={isPending}
-        submitLabel="Submit"
-        serverError={error && errorMessage(error)}
-        onCancel={onClose}
-        onSubmit={(values) =>
-          mutate(toPayload(values), {
-            onSuccess: () => onCreated("Lead created."),
-          })
-        }
+    <div className="space-y-5">
+      <PageHeader
+        title="Add Lead"
+        actionLabel="Bulk Import"
+        actionTo={`${LIST}/import`}
+        actionIcon={Upload}
       />
-    </Drawer>
+      <section className="rounded-xl border border-line bg-surface p-6 shadow-sm">
+        <LeadForm
+          defaultValues={emptyLead}
+          isSubmitting={isPending}
+          submitLabel="Create Lead"
+          serverError={error && errorMessage(error)}
+          onCancel={() => navigate(LIST)}
+          onSubmit={(values) =>
+            mutate(toPayload(values), {
+              onSuccess: () =>
+                navigate(LIST, { state: { notice: "Lead created." } }),
+            })
+          }
+        />
+      </section>
+    </div>
   );
 }
