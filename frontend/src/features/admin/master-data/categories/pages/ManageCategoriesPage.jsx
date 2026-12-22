@@ -10,11 +10,15 @@ import CategoryDrawer from "../components/CategoryDrawer";
 import CsvPreviewDialog from "../components/CsvPreviewDialog";
 import { useCategoriesQuery,useDeleteCategory,useEditCategory } from "../hooks/useCategories";
 import { CATEGORY_STATUSES } from "../schemas/categorySchema";
+import { usePermissions } from "../../../../auth/hooks/usePermissions";
+import { useBasePath } from "../../../../auth/hooks/useBasePath";
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "" };
 
 export default function ManageCategoriesPage() {
+  const { can } = usePermissions();
+  const base = useBasePath();
   const location = useLocation();
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
   const [draft, setDraft] = useState(EMPTY);
@@ -55,7 +59,7 @@ export default function ManageCategoriesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Manage Categories" actionLabel="Add Category" actionTo="/admin/master-data/categories/add" actionIcon={CirclePlus} />
+      <PageHeader title="Manage Categories" actionLabel="Add Category" actionTo={can("master-data.create") ? `${base}/master-data/categories/add` : undefined} actionIcon={CirclePlus} />
 
       <form
         onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft, page: 1 }); }}
@@ -92,11 +96,11 @@ export default function ManageCategoriesPage() {
           categories={data?.categories ?? []}
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
-          menuItems={menuItems}
+          menuItems={can("master-data.edit") ? menuItems : undefined}
           onView={(c) => setDrawer({ category: c, readOnly: true })}
           onPreview={setCsvPreview}
-          onEdit={(c) => setDrawer({ category: c, readOnly: false })}
-          onDelete={askDelete}
+          onEdit={can("master-data.edit") ? (c) => setDrawer({ category: c, readOnly: false }) : undefined}
+          onDelete={can("master-data.delete") ? askDelete : undefined}
         />
         <Pagination page={filters.page} totalPages={data?.pagination?.totalPages ?? 1} onChange={(page) => setFilters({ ...filters, page })} />
       </section>

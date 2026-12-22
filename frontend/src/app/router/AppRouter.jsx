@@ -61,23 +61,25 @@ export default function AppRouter() {
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
             <Route element={<PermissionGate />}>
             <Route path="dashboard" element={<DashboardPage />} />
-            {role === "ADMIN" && (
+            {/* Staff pages exist for every staff role; PermissionGate blocks the ones the
+                user's permissions don't allow, and the API checks again on every request. */}
+            {role !== "SELLER" && (
               <>
                 <Route path="leads" element={<ManageLeadsPage />} />
                 <Route
                   path="leads/all-leads"
-                  element={<Navigate to="/admin/leads" replace />}
+                  element={<Navigate to={`/${role.toLowerCase()}/leads`} replace />}
                 />
                 <Route path="leads/add-lead" element={<AddLeadPage />} />
                 <Route path="leads/import" element={<ImportLeadsPage />} />
                 <Route path="sellers" element={<ManageSellersPage />} />
                 <Route
                   path="sellers/sellers"
-                  element={<Navigate to="/admin/sellers" replace />}
+                  element={<Navigate to={`/${role.toLowerCase()}/sellers`} replace />}
                 />
                 <Route
                   path="sellers/all-sellers"
-                  element={<Navigate to="/admin/sellers" replace />}
+                  element={<Navigate to={`/${role.toLowerCase()}/sellers`} replace />}
                 />
                 <Route path="sellers/add-seller" element={<AddSellerPage />} />
                 <Route path="master-data" element={<ManageMasterData />}>
@@ -96,6 +98,11 @@ export default function AppRouter() {
                 <Route path="employees" element={<ManageEmployeesPage/>}/>
                 <Route path="employees/add" element={<AddEmployeePage/>}/>
                 </Route>
+              </>
+            )}
+            {/* Access control manages access itself, so it stays Admin-only. */}
+            {role === "ADMIN" && (
+              <>
                 <Route path="access-control">
                   <Route index element={<Navigate to="roles" replace />} />
                   <Route path="roles" element={<RolesPage />} />

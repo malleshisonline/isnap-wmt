@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LogOut } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { childLink, NAVIGATION, sectionOf } from "../../config/navigation";
+import { childLink, isVisible, navigationFor, sectionOf } from "../../config/navigation";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { usePermissions } from "../../features/auth/hooks/usePermissions";
 
@@ -12,9 +12,10 @@ const linkClass = ({ isActive }) =>
 
 export default function Sidebar({ onNavigate }) {
   const { user, logout } = useAuth();
-  const { can, loading } = usePermissions();
-  const items = (NAVIGATION[user.role] ?? []).filter(
-    (item) => !item.permission || (!loading && can(item.permission)),
+  const { can, isAdmin, loading } = usePermissions();
+  // While permissions load, show only the items everyone has (dashboard, password…).
+  const items = navigationFor(user.role).filter((item) =>
+    loading ? !item.permission && !item.adminOnly : isVisible(item, { can, isAdmin }),
   );
   const { pathname } = useLocation();
   const navigate = useNavigate();

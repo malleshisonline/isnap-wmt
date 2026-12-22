@@ -51,9 +51,11 @@ export default function ServiceTable({ services, startIndex, loading, onView, on
                   <button aria-label={`View ${service.name}`} onClick={() => onView(service)} className={`${action} bg-field text-ink`}>
                     <Eye size={16} />
                   </button>
-                  <button aria-label={`Edit ${service.name}`} onClick={() => onEdit(service)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}>
+                  {onEdit && (
+                    <button aria-label={`Edit ${service.name}`} onClick={() => onEdit(service)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}>
                     <SquarePen size={16} />
                   </button>
+                  )}
                 </div>
               </td>
             </tr>

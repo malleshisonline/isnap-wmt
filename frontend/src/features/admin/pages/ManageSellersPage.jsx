@@ -8,12 +8,16 @@ import SellerDrawer from "../sellers/components/SellerDrawer";
 import SellersTable from "../sellers/components/SellersTable";
 import { useDeleteSeller, useResendInvitation, useSellersQuery, useSellerStatus } from "../sellers/hooks/useSellers";
 import { SELLER_STATUSES } from "../sellers/schemas/sellerSchema";
+import { usePermissions } from "../../auth/hooks/usePermissions";
+import { useBasePath } from "../../auth/hooks/useBasePath";
 
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "" };
 
 export default function ManageSellersPage() {
+  const { can } = usePermissions();
+  const base = useBasePath();
   const location = useLocation();
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
   const [draft, setDraft] = useState(EMPTY);
@@ -45,7 +49,7 @@ export default function ManageSellersPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Manage Sellers" actionLabel="Add Seller" actionTo="/admin/sellers/add-seller" actionIcon={CirclePlus} />
+      <PageHeader title="Manage Sellers" actionLabel="Add Seller" actionTo={can("sellers.create") ? `${base}/sellers/add-seller` : undefined} actionIcon={CirclePlus} />
 
       <form onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft, page: 1 }); }} className="flex flex-wrap gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm">
         <input type="search" aria-label="Search sellers" placeholder="Search by business, contact or email" value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} className={`${control} w-full max-w-lg flex-1`} />
@@ -79,10 +83,10 @@ export default function ManageSellersPage() {
           sellers={data?.sellers ?? []}
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
-          menuItems={menuItems}
+          menuItems={can("sellers.edit") ? menuItems : undefined}
           onView={(s) => setDrawer({ sellerId: s.id, readOnly: true })}
-          onEdit={(s) => setDrawer({ sellerId: s.id, readOnly: false })}
-          onDelete={handleDelete}
+          onEdit={can("sellers.edit") ? (s) => setDrawer({ sellerId: s.id, readOnly: false }) : undefined}
+          onDelete={can("sellers.delete") ? handleDelete : undefined}
         />
         <Pagination page={filters.page} totalPages={data?.pagination?.totalPages ?? 1} onChange={(page) => setFilters({ ...filters, page })} />
       </section>

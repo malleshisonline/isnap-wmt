@@ -4,10 +4,11 @@ import { errorMessage } from "../../../../../lib/errorMessage";
 import DepartmentForm from "../components/DepartmentForm";
 import { useCreateDepartment } from "../hooks/useDepartments";
 import { emptyDepartment,toPayload } from "../schemas/departmentsSchema";
+import { useBasePath } from "../../../../auth/hooks/useBasePath";
 
-const LIST ="/admin/teams/departments"
 
 export default function AddDepartmentPage() {
+  const LIST = `${useBasePath()}/teams/departments`;
   const navigate = useNavigate();
   const { mutate, isPending, error } = useCreateDepartment();
 

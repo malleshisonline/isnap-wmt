@@ -3,10 +3,11 @@ import PageHeader from "../../../../../components/ui/PageHeader";
 import EmployeeForm from "../components/EmployeeForm";
 import { useCreateEmployee } from "../hooks/useemployees";
 import { emptyEmployee } from "../schemas/employeesSchema";
+import { useBasePath } from "../../../../auth/hooks/useBasePath";
 
-const LIST = "/admin/teams/employees";
 
 export default function AddEmployeePage() {
+  const LIST = `${useBasePath()}/teams/employees`;
   const navigate = useNavigate();
   const { mutateAsync, isPending } = useCreateEmployee();
 

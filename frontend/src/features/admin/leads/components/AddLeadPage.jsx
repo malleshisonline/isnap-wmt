@@ -4,10 +4,11 @@ import PageHeader from "../../../../components/ui/PageHeader";
 import LeadForm from "./LeadForm";
 import { errorMessage, useCreateLead } from "../hooks/useLeads";
 import { emptyLead, toPayload } from "../schemas/leadSchema";
+import { useBasePath } from "../../../auth/hooks/useBasePath";
 
-const LIST = "/admin/leads";
 
 export default function AddLeadPage() {
+  const LIST = `${useBasePath()}/leads`;
   const navigate = useNavigate();
   const { mutate, isPending, error } = useCreateLead();
 

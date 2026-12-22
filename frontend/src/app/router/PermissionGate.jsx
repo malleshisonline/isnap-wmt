@@ -1,6 +1,6 @@
 import { ShieldAlert } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { permissionForSection } from "../../config/navigation";
+import { permissionForPath } from "../../config/navigation";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { usePermissions } from "../../features/auth/hooks/usePermissions";
 import { getDashboardRoute } from "../../features/auth/utils/roleRoutes";
@@ -11,7 +11,8 @@ export default function PermissionGate() {
   const { user } = useAuth();
   const { can, loading } = usePermissions();
 
-  const permission = permissionForSection(pathname.split("/")[2]);
+  // pathname is /<role>/<path>; check the part after the role.
+  const permission = permissionForPath(pathname.split("/").slice(2).join("/"));
   if (!permission) return <Outlet />;
 
   if (loading) {

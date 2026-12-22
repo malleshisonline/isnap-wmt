@@ -77,20 +77,24 @@ export default function LeadsTable({
                       >
                         <Eye size={16} />
                       </button>
-                      <button
+                      {onEdit && (
+                        <button
                         aria-label={`Edit ${lead.customerName}`}
                         onClick={() => onEdit(lead)}
                         className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}
                       >
                         <SquarePen size={16} />
                       </button>
-                      <button
+                      )}
+                      {onDelete && (
+                        <button
                         aria-label={`Delete ${lead.customerName}`}
                         onClick={() => onDelete(lead)}
                         className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}
                       >
                         <Trash2 size={16} />
                       </button>
+                      )}
                     </div>
                   </td>
                 </tr>
