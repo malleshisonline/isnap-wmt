@@ -1,22 +1,26 @@
 import { prisma } from "../../../config/db.js";
 import { ApiError } from "../../../utils/ApiError.js"; // or your own error class
 import { scopeFor } from "../../../core/scope.js";
+import { createLeadSchema } from "./lead.validation.js";
 
-// OWN = leads the user created (leads have no assignee yet), DEPARTMENT = the user's department.
+// A lead has no department of its own: it belongs to whoever it is assigned to.
+// OWN = leads assigned to the user (assignedToId is an Employee id),
+// DEPARTMENT = leads assigned to anyone in the user's department.
+// Unassigned leads (e.g. fresh imports) are seen only with ALL scope, so Admin can assign them.
 const leadScope = ({ user, scope }) =>
   scopeFor(user, scope, {
-    ownerField: "createdById",
-    ownerIsUser: true,
-    departmentField: "departmentId",
+    ownerField: "assignedToId",
+    departmentField: "assignedTo.departmentId",
   });
 
-// Users without ALL scope may only put leads in their own department.
-function assertDepartmentAllowed(departmentId, { user, scope }) {
-  if (user.role === "ADMIN" || scope === "ALL") return;
-  if (departmentId !== user.departmentId) {
-    throw new ApiError(403, "You can only add leads to your own department");
-  }
-}
+const hasFullScope = ({ user, scope }) => user.role === "ADMIN" || scope === "ALL";
+
+// A lead a non-admin adds is assigned to them; otherwise it would be unassigned
+// and drop out of their own list the moment they saved it.
+const withCreatorAssignment = (data, access) =>
+  hasFullScope(access) || !access.user.employeeId
+    ? data
+    : { ...data, assignedToId: access.user.employeeId };
 
 // Out-of-scope leads return 404 so their existence doesn't leak.
 async function findLeadInScope(id, access, include) {
@@ -31,6 +35,13 @@ async function findLeadInScope(id, access, include) {
 const leadInclude = {
   department: { select: { id: true, name: true } },
   createdBy: { select: { id: true } },
+  assignedTo: {
+    select: {
+      id: true,
+      user: { select: { name: true } },
+      department: { select: { id: true, name: true } },
+    },
+  },
 };
 
 // Cross-field rules need the merged (existing + incoming) state
@@ -44,16 +55,9 @@ function assertStatusRules({ status, followUpAt, lostReason }) {
 }
 
 export async function createLead(data, access) {
-  assertDepartmentAllowed(data.departmentId, access);
-  const department = await prisma.department.findUnique({
-    where: { id: data.departmentId },
-    select: { id: true },
-  });
-  if (!department) throw new ApiError(404, "Department not found");
-
   try {
     return await prisma.lead.create({
-      data: { ...data, createdById: access.user.id },
+      data: { ...withCreatorAssignment(data, access), createdById: access.user.id },
       include: leadInclude,
     });
   } catch (e) {
@@ -61,6 +65,127 @@ export async function createLead(data, access) {
       throw new ApiError(409, "A lead with this email already exists");
     throw e;
   }
+}
+export async function bulkCreateLeads(rows, access) {
+  if (!rows.length) throw new ApiError(400, 'The file has no lead rows.');
+
+  const result = {
+    totalRows: rows.length,
+    createdCount: 0,
+    failedCount: 0,
+    existingEmails: [], // emails that are already in the system
+    failures: [], // [{ rowNumber, errors: [{ field, message }] }]
+  };
+
+  const optionalFields = [
+    'businessName',
+    'businessType',
+    'source',
+    'referredBy',
+    'details',
+    'followUpAt',
+  ];
+
+  // rowNumber -> list of problems (a row can have more than one)
+  const problems = new Map();
+  const addProblem = (rowNumber, field, message) => {
+    if (!problems.has(rowNumber)) problems.set(rowNumber, []);
+    problems.get(rowNumber).push({ field, message });
+  };
+
+  /* ---------- 1. Validate the fields of every row ---------- */
+
+  const valid = []; // { rowNumber, data }
+
+  for (const { rowNumber, data } of rows) {
+    const normalized = { ...data };
+    for (const field of optionalFields) {
+      if (typeof normalized[field] === 'string' && !normalized[field].trim()) {
+        delete normalized[field];
+      }
+    }
+
+    const parsed = createLeadSchema.safeParse(normalized);
+    if (!parsed.success) {
+      for (const { path, message } of parsed.error.issues) {
+        addProblem(rowNumber, path.join('.'), message);
+      }
+      continue;
+    }
+    valid.push({ rowNumber, data: parsed.data });
+  }
+
+  /* ---------- 2. The same email twice inside the file ---------- */
+
+  const emailKey = (email) => email.trim().toLowerCase();
+  const firstRowByEmail = new Map();
+
+  for (const { rowNumber, data } of valid) {
+    const key = emailKey(data.email);
+    if (firstRowByEmail.has(key)) {
+      addProblem(
+        rowNumber,
+        'email',
+        `Duplicate email in the file (first used in row ${firstRowByEmail.get(key)})`
+      );
+    } else {
+      firstRowByEmail.set(key, rowNumber);
+    }
+  }
+
+  /* ---------- 4. Emails that already exist in the system (one query) ---------- */
+
+  const emails = [...firstRowByEmail.keys()]; // already lower-case
+  if (emails.length) {
+    // lower() makes the check case-insensitive: "A@x.com" and "a@x.com" are the same person
+    const existing = await prisma.$queryRaw`
+            SELECT lower(email) AS email FROM "Lead" WHERE lower(email) = ANY(${emails}::text[])
+        `;
+    const existingKeys = new Set(existing.map((r) => r.email));
+
+    const shown = new Set();
+    for (const { rowNumber, data } of valid) {
+      const key = emailKey(data.email);
+      if (existingKeys.has(key)) {
+        addProblem(rowNumber, 'email', 'A lead with this email already exists');
+        if (!shown.has(key)) {
+          shown.add(key);
+          result.existingEmails.push(data.email.trim());
+        }
+      }
+    }
+  }
+
+  /* ---------- 5. Any problem at all: create nothing ---------- */
+
+  result.failures = [...problems.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rowNumber, errors]) => ({ rowNumber, errors }));
+  result.failedCount = result.failures.length;
+
+  if (result.failedCount > 0) return result;
+
+  /* ---------- 6. Everything is fine: create all leads in ONE insert ---------- */
+  try {
+    const created = await prisma.lead.createMany({
+      data: valid.map(({ data }) => ({
+        ...withCreatorAssignment(data, access),
+        createdById: access.user.id,
+      })),
+    });
+    result.createdCount = created.count;
+  } catch (error) {
+    // Someone created one of these emails after the check above: nothing is saved
+    if (error.code === 'P2002') {
+      throw new ApiError(
+        409,
+        'A lead with one of these emails was created while the file was being imported. Nothing was saved. Please upload the file again.'
+      );
+    }
+    throw error;
+  }
+
+  return result;
 }
 
 export async function getAllLeads(q, access) {
@@ -80,10 +205,14 @@ export async function getAllLeads(q, access) {
   const digits = search?.replace(/\D/g, "") ?? "";
 
   const where = {
-    ...leadScope(access),
+    // AND keeps the scope and the department filter from overwriting each other:
+    // both are conditions on assignedTo.
+    AND: [
+      leadScope(access),
+      ...(departmentId ? [{ assignedTo: { departmentId } }] : []),
+    ],
     ...(status && { status }),
     ...(source && { source }),
-    ...(departmentId && { departmentId }),
     ...((followUpFrom || followUpTo) && {
       followUpAt: {
         ...(followUpFrom && { gte: followUpFrom }),
@@ -127,15 +256,6 @@ export async function updateLead(id, data, access) {
   const existing = await findLeadInScope(id, access);
   if (existing.status === "WON")
     throw new ApiError(409, "Converted leads cannot be edited");
-
-  if (data.departmentId) {
-    assertDepartmentAllowed(data.departmentId, access);
-    const department = await prisma.department.findUnique({
-      where: { id: data.departmentId },
-      select: { id: true },
-    });
-    if (!department) throw new ApiError(404, "Department not found");
-  }
 
   const merged = { ...existing, ...data };
   assertStatusRules(merged);

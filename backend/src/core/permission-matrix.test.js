@@ -32,7 +32,7 @@ const createRole = async (accountType) => {
   return role;
 };
 
-const makeLead = async (name, departmentId, createdById) => {
+const makeLead = async (name, departmentId, createdById, assignedToId = null) => {
   const lead = await prisma.lead.create({
     data: {
       customerName: `${name} ${tag}`,
@@ -40,6 +40,7 @@ const makeLead = async (name, departmentId, createdById) => {
       email: `${name.toLowerCase()}.${tag}@lead.local`,
       departmentId,
       createdById,
+      assignedToId,
     },
   });
   created.leads.push(lead.id);
@@ -104,12 +105,15 @@ beforeAll(async () => {
 
   for (const who of Object.keys(u)) agents[who] = await loginAs(u[who]);
 
-  // Leads: one per owner, so OWN and DEPARTMENT scopes give different answers.
-  fx.empLead = await makeLead('EmpLead', sales.id, u.employee.id);
-  fx.mgrLead = await makeLead('MgrLead', sales.id, u.manager.id);
-  fx.techLead = await makeLead('TechLead', tech.id, u.admin.id);
-  fx.salesSourceLead = await makeLead('SalesSrc', sales.id, u.admin.id);
-  fx.techSourceLead = await makeLead('TechSrc', tech.id, u.admin.id);
+  // Leads belong to whoever they are assigned to: OWN = assigned to me,
+  // DEPARTMENT = assigned to someone in my department. The lead's own departmentId is ignored.
+  fx.empLead = await makeLead('EmpLead', sales.id, u.admin.id, u.employee.employee.id);
+  fx.empCreatedLead = await makeLead('EmpCreated', sales.id, u.employee.id); // created by them, not assigned
+  fx.mgrLead = await makeLead('MgrLead', sales.id, u.admin.id, u.manager.employee.id);
+  fx.techLead = await makeLead('TechLead', tech.id, u.admin.id, u.techEmployee.employee.id);
+  fx.unassignedLead = await makeLead('Unassigned', null, u.admin.id); // e.g. a fresh import
+  fx.salesSourceLead = await makeLead('SalesSrc', sales.id, u.admin.id, u.manager.employee.id);
+  fx.techSourceLead = await makeLead('TechSrc', tech.id, u.admin.id, u.techEmployee.employee.id);
 
   // Sellers: one from a Sales lead, one from a Tech lead managed by the Sales employee.
   fx.salesSeller = await makeSeller('SalesSeller', fx.salesSourceLead.id);
@@ -142,6 +146,8 @@ const MATRIX = [
   ['DELETE', '/leads/nope', 'manager', 403],
   ['DELETE', '/leads/nope', 'employee', 403],
   ['DELETE', '/leads/nope', 'admin', 404],
+   ['POST', '/leads/bulk', 'anon', 401],
+  ['POST', '/leads/bulk', 'seller', 403],
 
   // Sellers (had no auth at all before)
   ['GET', '/sellers', 'anon', 401],
@@ -245,14 +251,21 @@ describe('lead scope', () => {
     expect(ids).not.toContain(fx.techLead.id);
   });
 
-  it('employee sees only leads they created', async () => {
+  it('employee sees only leads assigned to them, not ones they created', async () => {
     const res = await list('employee');
     expect(idsOf(res, 'items')).toEqual([fx.empLead.id]);
     expect(res.body.total).toBe(1);
   });
 
+  it('only Admin (ALL scope) sees unassigned leads', async () => {
+    expect(idsOf(await list('admin'), 'items')).toContain(fx.unassignedLead.id);
+    expect(idsOf(await list('manager'), 'items')).not.toContain(fx.unassignedLead.id);
+    expect((await send('manager', 'GET', `/leads/${fx.unassignedLead.id}`)).status).toBe(404);
+  });
+
   it('returns 404 for a lead outside the scope', async () => {
     expect((await send('employee', 'GET', `/leads/${fx.mgrLead.id}`)).status).toBe(404);
+    expect((await send('employee', 'GET', `/leads/${fx.empCreatedLead.id}`)).status).toBe(404);
     expect((await send('employee', 'PATCH', `/leads/${fx.mgrLead.id}`, { details: 'x' })).status).toBe(404);
     expect((await send('manager', 'GET', `/leads/${fx.techLead.id}`)).status).toBe(404);
     expect((await send('techEmployee', 'GET', `/leads/${fx.empLead.id}`)).status).toBe(404);
@@ -265,20 +278,22 @@ describe('lead scope', () => {
     expect(res.body.data.details).toBe('called back');
   });
 
-  it('only lets non-admins create leads in their own department', async () => {
-    const body = (n, departmentId) => ({
+  it('assigns a lead a non-admin adds to them, and leaves Admin-added leads unassigned', async () => {
+    const body = (n) => ({
       customerName: `New${n} ${tag}`,
       phone: `98${String(Date.now()).slice(-8)}`,
       email: `new${n}.${tag}@lead.local`,
-      departmentId,
     });
-    const own = await send('employee', 'POST', '/leads', body(1, sales.id));
+    const own = await send('employee', 'POST', '/leads', body(1));
     expect(own.status).toBe(201);
     expect(own.body.data.createdById).toBe(u.employee.id);
+    expect(own.body.data.assignedToId).toBe(u.employee.employee.id);
+    // ...so it stays in their own list.
+    expect((await send('employee', 'GET', `/leads/${own.body.data.id}`)).status).toBe(200);
 
-    expect((await send('employee', 'POST', '/leads', body(2, tech.id))).status).toBe(403);
-    expect((await send('manager', 'POST', '/leads', body(3, tech.id))).status).toBe(403);
-    expect((await send('admin', 'POST', '/leads', body(4, tech.id))).status).toBe(201);
+    const byAdmin = await send('admin', 'POST', '/leads', body(2));
+    expect(byAdmin.status).toBe(201);
+    expect(byAdmin.body.data.assignedToId).toBeNull();
   });
 });
 

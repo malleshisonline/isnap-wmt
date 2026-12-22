@@ -154,6 +154,7 @@ model Employee {
 
   managedSellers SellerProfile[]    @relation("ManagerSellers")
   assignments    SellerAssignment[]
+  assignedLeads  Lead[]             @relation("LeadAssignee")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -236,8 +237,8 @@ model Lead {
   lostReason  String?
   convertedAt DateTime?
 
-  departmentId String
-  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  assignedToId String?
+  assignedTo   Employee? @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
 
   createdById String
   createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
@@ -245,12 +246,13 @@ model Lead {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  seller SellerProfile?
+  seller       SellerProfile?
+  department   Department?    @relation(fields: [departmentId], references: [id])
+  departmentId String?
 
   @@index([phone])
   @@index([status])
   @@index([followUpAt])
-  @@index([departmentId])
   @@index([createdById])
 }
 
@@ -418,3 +420,4 @@ model AuditLog {
   @@index([actorId])
   @@index([createdAt])
 }
+

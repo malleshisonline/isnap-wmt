@@ -45,15 +45,15 @@ const leads = await prisma.lead.findMany({ where });
 - `ownerField` is matched against the user's **employee id**. Pass `ownerIsUser: true` to match the user id instead.
 - Filter inside the query, never after fetching.
 - Return 404 for a single record that is out of scope.
-- `ownerField` and `departmentField` may be dotted paths through relations, e.g. `'sellerProfile.lead.departmentId'`.
+- `ownerField` and `departmentField` may be dotted paths through relations, e.g. `'assignedTo.departmentId'`.
 - Put the scope **after** `id` in a `where` (or use `AND: [...]`): when nothing may match it is `{ id: { in: [] } }`, and a later `id` would overwrite it.
 
 ## Which routes check which permission
 
 | Routes | Permission | Scope (`OWN` / `DEPARTMENT`) |
 |---|---|---|
-| `/leads` GET, POST, PATCH, DELETE | `leads.view` / `create` / `edit` / `delete` | OWN = leads the user created (`createdById`); DEPARTMENT = `departmentId`. Without ALL a user can only create or move leads into their own department. |
-| `/sellers` GET, POST, PATCH (incl. `/:id/status`), DELETE | `sellers.view` / `create` / `edit` / `delete` | OWN = sellers they manage (`sellerProfile.managerId`); DEPARTMENT = sellers converted from a lead of their department. Without ALL a new seller must come from a lead of their department. |
+| `/leads` GET, POST, PATCH, DELETE, `/leads/bulk` POST | `leads.view` / `create` / `edit` / `delete` (bulk = `create`) | A lead has no department of its own; it belongs to whoever it is assigned to. OWN = assigned to the user (`assignedToId`); DEPARTMENT = assigned to anyone in their department (`assignedTo.departmentId`). Unassigned leads (e.g. fresh imports) are visible only with ALL. A lead a non-admin adds or imports is assigned to them. |
+| `/sellers` GET, POST, PATCH (incl. `/:id/status`), DELETE | `sellers.view` / `create` / `edit` / `delete` | OWN = sellers they manage (`sellerProfile.managerId`); DEPARTMENT = sellers converted from a lead assigned within their department (`sellerProfile.lead.assignedTo.departmentId`). Without ALL a new seller must come from such a lead. |
 | `/teams/employees` GET, POST, PATCH; `PATCH /:id/status` | `teams.view` / `create` / `edit`; status = `teams.delete` | OWN = their own record; DEPARTMENT = their department. ID proofs are never returned to non-admins. Only Admin can set designation (Manager) or ID proofs. |
 | `/teams/departments` GET, POST, PATCH, DELETE | `teams.view` / `create` / `edit` / `delete` | OWN and DEPARTMENT both = their own department. Create and delete need ALL. Only Admin can change the manager. |
 | `/teams/department-options` | any staff account | id + name only, for dropdowns |

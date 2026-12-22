@@ -12,11 +12,12 @@ export const httpError = (status, message) =>
   Object.assign(new Error(message), { status });
 
 // OWN = sellers the user manages (account manager), DEPARTMENT = sellers converted
-// from a lead of the user's department. `access` is { user, scope } from requirePermission.
+// from a lead assigned to someone in the user's department (leads have no department
+// of their own). `access` is { user, scope } from requirePermission.
 const sellerScope = ({ user, scope }) =>
   scopeFor(user, scope, {
     ownerField: "sellerProfile.managerId",
-    departmentField: "sellerProfile.lead.departmentId",
+    departmentField: "sellerProfile.lead.assignedTo.departmentId",
   });
 
 const hasFullScope = ({ user, scope }) => user.role === "ADMIN" || scope === "ALL";
@@ -75,7 +76,7 @@ const sellerListSelect = {
 };
 
 const assertLeadAvailable = async (leadId, access) => {
-  // Without ALL scope a seller must come from a lead of the user's own department,
+  // Without ALL scope a seller must come from a lead assigned within the user's own department,
   // otherwise they could create sellers they can never see again.
   if (!leadId) {
     if (hasFullScope(access)) return;
@@ -84,10 +85,10 @@ const assertLeadAvailable = async (leadId, access) => {
 
   const lead = await prisma.lead.findUnique({
     where: { id: leadId },
-    select: { id: true, status: true, departmentId: true },
+    select: { id: true, status: true, assignedTo: { select: { departmentId: true } } },
   });
   if (!lead) throw httpError(400, "The selected client (lead) does not exist.");
-  if (!hasFullScope(access) && lead.departmentId !== access.user.departmentId) {
+  if (!hasFullScope(access) && lead.assignedTo?.departmentId !== access.user.departmentId) {
     throw httpError(400, "The selected client (lead) does not exist.");
   }
   if (lead.status === "LOST")

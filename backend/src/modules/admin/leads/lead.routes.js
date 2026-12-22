@@ -1,7 +1,15 @@
 import { Router } from "express";
 import requireAuth from "../../../middlewares/requireAuth.js";
 import { requirePermission } from "../../../core/permissions.js";
-import { createLead, deleteLead, getAllLeads, getLeadById, updateLead } from "./lead.controller.js";
+import {
+  bulkCreateLeads,
+  createLead,
+  deleteLead,
+  getAllLeads,
+  getLeadById,
+  updateLead,
+} from "./lead.controller.js";
+import { uploadLeadImport } from "./lead-import.middleware.js";
 
 const router = Router();
 
@@ -9,6 +17,8 @@ const router = Router();
 // on req.scope limits which leads they see (own, department or all).
 router.use(requireAuth);
 
+// Bulk import creates leads, so it needs the same permission as a single create.
+router.post("/bulk", requirePermission("leads.create"), uploadLeadImport, bulkCreateLeads);
 router.post("/", requirePermission("leads.create"), createLead);
 router.get("/", requirePermission("leads.view"), getAllLeads);
 router.get("/:id", requirePermission("leads.view"), getLeadById);
