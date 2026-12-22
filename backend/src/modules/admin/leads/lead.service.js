@@ -8,9 +8,19 @@ const leadInclude = {
 };
 
 // Cross-field rules need the merged (existing + incoming) state
-function assertStatusRules({ status, followUpAt, lostReason }) {
-  if (status === "FOLLOW_UP" && !followUpAt) {
-    throw new ApiError(400, "followUpAt is required when status is FOLLOW_UP");
+function assertStatusRules({ status, contactOutcome, followUpAt, lostReason }) {
+  if (status === "CONTACTED" && !contactOutcome) {
+    throw new ApiError(400, "A contact outcome is required for contacted leads.");
+  }
+  if (
+    status === "CONTACTED" &&
+    contactOutcome === "FOLLOW_UP_REQUIRED" &&
+    !followUpAt
+  ) {
+    throw new ApiError(400, "A follow-up date and time are required.");
+  }
+  if (status === "WON" && contactOutcome !== "INTERESTED") {
+    throw new ApiError(400, "Only interested leads can be marked as won.");
   }
   if (status === "LOST" && !lostReason) {
     throw new ApiError(400, "lostReason is required when status is LOST");
@@ -155,6 +165,7 @@ export async function getAllLeads(q) {
     page,
     limit,
     status,
+    contactOutcome,
     source,
     departmentId,
     search,
@@ -167,7 +178,9 @@ export async function getAllLeads(q) {
   const digits = search?.replace(/\D/g, "") ?? "";
 
   const where = {
+    seller: { is: null },
     ...(status && { status }),
+    ...(contactOutcome && { contactOutcome }),
     ...(source && { source }),
     ...(departmentId && { departmentId }),
     ...((followUpFrom || followUpTo) && {
@@ -217,7 +230,7 @@ export async function getLeadById(id) {
 export async function updateLead(id, data) {
   const existing = await prisma.lead.findUnique({ where: { id } });
   if (!existing) throw new ApiError(404, "Lead not found");
-  if (existing.status === "WON")
+  if (existing.status === "WON" && existing.convertedAt)
     throw new ApiError(409, "Converted leads cannot be edited");
 
   if (data.departmentId) {
@@ -230,6 +243,32 @@ export async function updateLead(id, data) {
 
   const merged = { ...existing, ...data };
   assertStatusRules(merged);
+
+  if (data.status === "NEW" && existing.status !== "NEW") {
+    throw new ApiError(400, "A lead cannot return to the new status.");
+  }
+  const outcomeMatchesStatus =
+    merged.status === "CONTACTED" ||
+    (merged.status === "WON" && merged.contactOutcome === "INTERESTED") ||
+    (merged.status === "LOST" && merged.contactOutcome === "NOT_INTERESTED");
+  if (data.contactOutcome != null && !outcomeMatchesStatus) {
+    throw new ApiError(400, "Contact outcomes must match the lead's Contacted outcome and final status.");
+  }
+  if (
+    data.status === "WON" &&
+    (!["NEW", "CONTACTED", "WON"].includes(existing.status) ||
+      merged.contactOutcome !== "INTERESTED")
+  ) {
+    throw new ApiError(400, "An Interested outcome is required to mark a lead as Won.");
+  }
+  if (
+    data.status === "LOST" &&
+    existing.status !== "LOST" &&
+    (!["NEW", "CONTACTED"].includes(existing.status) ||
+      merged.contactOutcome !== "NOT_INTERESTED")
+  ) {
+    throw new ApiError(400, "A Not interested outcome is required to mark a lead as Lost.");
+  }
 
   // Clear stale fields when status moves away from them
   if (data.status && data.status !== "LOST") data.lostReason = null;

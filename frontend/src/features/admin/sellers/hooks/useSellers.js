@@ -8,15 +8,19 @@ export const useSellersQuery = (params) =>
 export const useSellerQuery = (id) =>
   useQuery({ queryKey: ["sellers", "detail", id], queryFn: () => api.getSeller(id) });
 
-// Leads that can still be turned into a seller (not WON or LOST).
+// Only Won leads are ready to be converted to a seller.
 export const useConvertibleLeads = ({ enabled = true } = {}) =>
   useQuery({
     queryKey: ["leads", "convertible"],
     queryFn: async () => {
-      const { items } = await getLeads({ page: 1, limit: 100 });
+      const { items } = await getLeads({
+        page: 1,
+        limit: 100,
+        status: "WON",
+        contactOutcome: "INTERESTED",
+      });
       return items;
     },
-    select: (leads) => leads.filter((l) => !["WON", "LOST"].includes(l.status)),
     enabled,
   });
 

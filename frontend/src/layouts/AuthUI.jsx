@@ -25,7 +25,7 @@ export function AuthCard({ title, children }) {
               alt="isnap"
               className="mx-auto h-14 object-contain"
             />
-            <h1 className="mt-6 mb-8 text-center text-2xl font-semibold text-[#3fa535]">
+            <h1 className="mt-6 mb-8 text-center text-2xl font-semibold text-[#3fa535] dark:text-green-400">
               {title}
             </h1>
             {children}
