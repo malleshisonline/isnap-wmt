@@ -1,4 +1,6 @@
 import * as leadService from "./lead.service.js";
+import { parseLeadImportFile } from "./lead-import.js";
+import { ApiError } from "../../../utils/ApiError.js";
 import {
   createLeadSchema,
   updateLeadSchema,
@@ -14,6 +16,25 @@ export const createLead = asyncHandler(async (req, res) => {
   const data = createLeadSchema.parse(req.body);
   const lead = await leadService.createLead(data, req.user.id); // see note below
   res.status(201).json({ success: true, data: lead });
+});
+
+export const bulkCreateLeads = asyncHandler(async (req, res) => {
+  if (!req.file) throw new ApiError(400, 'A CSV or XLSX file is required in the "file" field');
+
+  const rows = await parseLeadImportFile(req.file);
+  const result = await leadService.bulkCreateLeads(rows,req.user.id);
+  if(result.failedCount > 0) {
+    return res.status(409).json({
+      success: false,
+      message: "Lead import failed.",
+      data: result
+    });
+  }
+  res.status(result.failedCount === 0 && 201).json({
+    success: true,
+    message: "Lead import completed",
+    data: result,
+  });
 });
 
 export const getAllLeads = asyncHandler(async (req, res) => {

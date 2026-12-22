@@ -45,7 +45,22 @@ export const loginService = async ({ email, password }) => {
   }
 
   const { id, name, role, accountStatus } = user;
-  return { id, name, email: user.email, role, accountStatus };
+
+  let departmentDetails = null;
+
+  const employee = await prisma.employee.findUnique({
+    where: { userId: user.id },
+    select: { departmentId: true },
+  });
+
+  if (employee) {
+    departmentDetails = await prisma.department.findUnique({
+      where: { id: employee.departmentId },
+      select: { id: true, name: true },
+    });
+  }
+
+  return { id, name, email: user.email, role, accountStatus, department: departmentDetails };
 };
 
 // Returns null if the user may no longer stay logged in.
