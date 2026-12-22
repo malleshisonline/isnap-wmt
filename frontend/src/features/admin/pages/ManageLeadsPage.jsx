@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import Pagination from "../../../components/ui/Pagination";
-import AddLeadPage from "../leads/components/AddLeadPage";
 import EditLeadDrawer from "../leads/components/EditLeadDrawer";
 import LeadsTable from "../leads/components/LeadsTable";
 import {
@@ -21,7 +20,6 @@ export default function ManageLeadsPage() {
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
   const [draft, setDraft] = useState(EMPTY);
   const [drawer, setDrawer] = useState(null); // { lead, readOnly }
-  const [showAddLead, setShowAddLead] = useState(false);
   const [notice, setNotice] = useState(location.state?.notice ?? "");
 
   useEffect(() => {
@@ -58,7 +56,7 @@ export default function ManageLeadsPage() {
       <PageHeader
         title="Manage Leads"
         actionLabel="Add Lead"
-        actionOnClick={() => setShowAddLead(true)}
+        actionTo="/admin/leads/add-lead"
         actionIcon={CirclePlus}
       />
 
@@ -169,15 +167,6 @@ export default function ManageLeadsPage() {
           onClose={() => setDrawer(null)}
           onSaved={(message) => {
             setDrawer(null);
-            setNotice(message);
-          }}
-        />
-      )}
-      {showAddLead && (
-        <AddLeadPage
-          onClose={() => setShowAddLead(false)}
-          onCreated={(message) => {
-            setShowAddLead(false);
             setNotice(message);
           }}
         />
