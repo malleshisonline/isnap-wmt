@@ -1,0 +1,358 @@
+// Role × endpoint permission matrix (CLAUDE.md §6, §12).
+// Each staff role gets a test role with exactly the default grants from permissions.catalog.js,
+// so the expectations below don't depend on edits Admin made to the system roles in this DB.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import app from '../app.js';
+import { prisma } from '../config/db.js';
+import { DEFAULT_GRANTS } from './permissions.catalog.js';
+import { invalidateAccessCache } from './permissions.js';
+import { api, loginAs, makeUser, TEST_PASSWORD } from '../test/helpers.js';
+
+const tag = `m${Date.now()}`;
+const created = { users: [], departments: [], roles: [], leads: [] };
+const agents = {};
+const u = {};
+const fx = {};
+let sales, tech, roles;
+
+const createRole = async (accountType) => {
+  const keys = Object.keys(DEFAULT_GRANTS[accountType]);
+  const permissions = await prisma.permission.findMany({ where: { key: { in: keys } } });
+  const role = await prisma.appRole.create({
+    data: {
+      name: `Matrix ${accountType} ${tag}`,
+      accountType,
+      permissions: {
+        create: permissions.map((p) => ({ permissionId: p.id, scope: DEFAULT_GRANTS[accountType][p.key] })),
+      },
+    },
+  });
+  created.roles.push(role.id);
+  return role;
+};
+
+const makeLead = async (name, departmentId, createdById) => {
+  const lead = await prisma.lead.create({
+    data: {
+      customerName: `${name} ${tag}`,
+      phone: `9${String(Date.now()).slice(-9)}`,
+      email: `${name.toLowerCase()}.${tag}@lead.local`,
+      departmentId,
+      createdById,
+    },
+  });
+  created.leads.push(lead.id);
+  return lead;
+};
+
+const sellerProfileData = (name, extra = {}) => ({
+  businessName: `${name} ${tag}`,
+  sellerName: name,
+  mobileNumber: '9876543210',
+  contactEmail: `${name.toLowerCase()}.${tag}@seller.local`,
+  spocName: name,
+  spocMobileNumber: '9876543210',
+  state: 'Telangana',
+  city: 'Hyderabad',
+  gstNumber: `${name}${tag}`.toUpperCase().slice(0, 30),
+  ...extra,
+});
+
+const makeSeller = async (name, leadId, managerId = null) => {
+  const user = await prisma.user.create({
+    data: {
+      name: `${name} ${tag}`,
+      email: `${name.toLowerCase()}.${tag}@seller.local`,
+      role: 'SELLER',
+      accountStatus: 'INVITED',
+      sellerProfile: { create: sellerProfileData(name, { leadId, managerId }) },
+    },
+  });
+  created.users.push(user.id);
+  return user;
+};
+
+const send = (who, method, path, body) => {
+  const agent = who === 'anon' ? request(app) : agents[who];
+  const req = agent[method.toLowerCase()](`${api}${path}`);
+  return body ? req.send(body) : req;
+};
+
+const idsOf = (res, key) => (res.body[key] ?? []).map((row) => row.id);
+
+beforeAll(async () => {
+  sales = await prisma.department.create({ data: { name: `Sales ${tag}` } });
+  tech = await prisma.department.create({ data: { name: `Tech ${tag}` } });
+  created.departments.push(sales.id, tech.id);
+
+  roles = {
+    MANAGER: await createRole('MANAGER'),
+    EMPLOYEE: await createRole('EMPLOYEE'),
+    SELLER: await createRole('SELLER'),
+  };
+  invalidateAccessCache();
+
+  const track = created.users;
+  u.admin = await makeUser({ name: 'Admin', role: 'ADMIN', tag, track });
+  u.manager = await makeUser({ name: 'Manager', role: 'MANAGER', tag, departmentId: sales.id, appRoleId: roles.MANAGER.id, track });
+  u.employee = await makeUser({ name: 'Employee', role: 'EMPLOYEE', tag, departmentId: sales.id, appRoleId: roles.EMPLOYEE.id, track });
+  u.techEmployee = await makeUser({ name: 'TechEmp', role: 'EMPLOYEE', tag, departmentId: tech.id, appRoleId: roles.EMPLOYEE.id, track });
+  u.seller = await makeUser({ name: 'SellerUser', role: 'SELLER', tag, appRoleId: roles.SELLER.id, track });
+  // A seller can only log in once their seller profile exists.
+  await prisma.sellerProfile.create({ data: { userId: u.seller.id, ...sellerProfileData('SellerUser') } });
+
+  for (const who of Object.keys(u)) agents[who] = await loginAs(u[who]);
+
+  // Leads: one per owner, so OWN and DEPARTMENT scopes give different answers.
+  fx.empLead = await makeLead('EmpLead', sales.id, u.employee.id);
+  fx.mgrLead = await makeLead('MgrLead', sales.id, u.manager.id);
+  fx.techLead = await makeLead('TechLead', tech.id, u.admin.id);
+  fx.salesSourceLead = await makeLead('SalesSrc', sales.id, u.admin.id);
+  fx.techSourceLead = await makeLead('TechSrc', tech.id, u.admin.id);
+
+  // Sellers: one from a Sales lead, one from a Tech lead managed by the Sales employee.
+  fx.salesSeller = await makeSeller('SalesSeller', fx.salesSourceLead.id);
+  fx.techSeller = await makeSeller('TechSeller', fx.techSourceLead.id, u.employee.employee.id);
+});
+
+afterAll(async () => {
+  await prisma.departmentModule.deleteMany({ where: { departmentId: { in: created.departments } } });
+  await prisma.user.updateMany({ where: { id: { in: created.users } }, data: { appRoleId: null } });
+  // Test-only rows written by the test admin (role grid changes).
+  await prisma.auditLog.deleteMany({ where: { actorId: u.admin?.id } });
+  await prisma.user.deleteMany({ where: { id: { in: created.users }, role: 'SELLER' } });
+  await prisma.lead.deleteMany({ where: { id: { in: created.leads } } });
+  await prisma.lead.deleteMany({ where: { customerName: { contains: tag } } });
+  await prisma.appRole.deleteMany({ where: { id: { in: created.roles } } });
+  await prisma.user.deleteMany({ where: { id: { in: created.users } } });
+  await prisma.department.deleteMany({ where: { id: { in: created.departments } } });
+  invalidateAccessCache();
+  await prisma.$disconnect();
+});
+
+// [method, path, who, expected status]. 404 on a fake id means the permission check passed.
+const MATRIX = [
+  // Leads
+  ['GET', '/leads', 'anon', 401],
+  ['GET', '/leads', 'admin', 200],
+  ['GET', '/leads', 'manager', 200],
+  ['GET', '/leads', 'employee', 200],
+  ['GET', '/leads', 'seller', 403],
+  ['DELETE', '/leads/nope', 'manager', 403],
+  ['DELETE', '/leads/nope', 'employee', 403],
+  ['DELETE', '/leads/nope', 'admin', 404],
+
+  // Sellers (had no auth at all before)
+  ['GET', '/sellers', 'anon', 401],
+  ['POST', '/sellers', 'anon', 401],
+  ['DELETE', '/sellers/nope', 'anon', 401],
+  ['GET', '/sellers', 'admin', 200],
+  ['GET', '/sellers', 'manager', 200],
+  ['GET', '/sellers', 'employee', 200],
+  ['GET', '/sellers', 'seller', 403],
+  ['POST', '/sellers', 'manager', 403],
+  ['POST', '/sellers', 'employee', 403],
+  ['PATCH', '/sellers/nope/status', 'manager', 403],
+  ['DELETE', '/sellers/nope', 'manager', 403],
+
+  // Teams
+  ['GET', '/teams/employees', 'anon', 401],
+  ['GET', '/teams/employees', 'admin', 200],
+  ['GET', '/teams/employees', 'manager', 200],
+  ['GET', '/teams/employees', 'employee', 403],
+  ['GET', '/teams/employees', 'seller', 403],
+  ['POST', '/teams/employees', 'manager', 403],
+  ['PATCH', '/teams/employees/nope', 'manager', 403],
+  ['GET', '/teams/departments', 'manager', 200],
+  ['GET', '/teams/departments', 'employee', 403],
+  ['POST', '/teams/departments', 'manager', 403],
+  ['DELETE', '/teams/departments/nope', 'manager', 403],
+  ['GET', '/teams/department-options', 'anon', 401],
+  ['GET', '/teams/department-options', 'employee', 200],
+  ['GET', '/teams/department-options', 'manager', 200],
+  ['GET', '/teams/department-options', 'seller', 403],
+
+  // Master data: everyone on staff reads, only Admin writes by default
+  ['GET', '/master-data/services', 'anon', 401],
+  ['GET', '/master-data/services', 'admin', 200],
+  ['GET', '/master-data/services', 'manager', 200],
+  ['GET', '/master-data/states', 'employee', 200],
+  ['GET', '/master-data/categories', 'employee', 200],
+  ['GET', '/master-data/services', 'seller', 403],
+  ['POST', '/master-data/services', 'manager', 403],
+  ['POST', '/master-data/states', 'employee', 403],
+  ['PATCH', '/master-data/categories/nope', 'employee', 403],
+  ['DELETE', '/master-data/states/nope', 'manager', 403],
+
+  // Uploads (had no auth at all before)
+  ['POST', '/uploads/profile-photo', 'anon', 401],
+  ['POST', '/uploads/profile-photo', 'employee', 403],
+  ['POST', '/uploads/profile-photo', 'seller', 403],
+  ['POST', '/uploads/address-proof', 'manager', 403],
+  ['POST', '/uploads/category-csv', 'manager', 403],
+
+  // Access control stays Admin-only
+  ['GET', '/roles', 'manager', 403],
+  ['GET', '/roles', 'employee', 403],
+  ['GET', '/roles', 'seller', 403],
+  ['GET', '/permissions', 'manager', 403],
+  ['GET', '/access/users', 'employee', 403],
+  ['GET', '/admin/users', 'manager', 403],
+];
+
+describe('role × endpoint matrix', () => {
+  it.each(MATRIX)('%s %s as %s → %i', async (method, path, who, status) => {
+    const res = await send(who, method, path, method === 'GET' ? undefined : {});
+    expect(res.status).toBe(status);
+  });
+});
+
+describe('login returns access for the sidebar', () => {
+  it.each(['admin', 'manager', 'employee', 'seller'])('%s gets the same access from login and /auth/me', async (who) => {
+    const login = await request(app)
+      .post(`${api}/auth/login`)
+      .send({ email: u[who].email, password: TEST_PASSWORD });
+    expect(login.status).toBe(200);
+    const me = await send(who, 'GET', '/auth/me');
+    expect(login.body.access).toEqual(me.body.access);
+  });
+
+  it('carries the role grants and scopes', async () => {
+    const login = await request(app)
+      .post(`${api}/auth/login`)
+      .send({ email: u.manager.email, password: TEST_PASSWORD });
+    const keys = Object.fromEntries(login.body.access.permissions.map((p) => [p.key, p.scope]));
+    expect(keys['leads.view']).toBe('DEPARTMENT');
+    expect(keys['leads.delete']).toBeUndefined();
+    expect(login.body.access.isAdmin).toBe(false);
+    expect(login.body.user).not.toHaveProperty('appRoleId');
+  });
+});
+
+describe('lead scope', () => {
+  const list = (who) => send(who, 'GET', `/leads?search=${tag}&limit=50`);
+  const mine = [() => fx.empLead.id, () => fx.mgrLead.id, () => fx.techLead.id];
+
+  it('admin sees every lead', async () => {
+    const ids = idsOf(await list('admin'), 'items');
+    for (const id of mine) expect(ids).toContain(id());
+  });
+
+  it('manager sees only their department', async () => {
+    const ids = idsOf(await list('manager'), 'items');
+    expect(ids).toEqual(expect.arrayContaining([fx.empLead.id, fx.mgrLead.id]));
+    expect(ids).not.toContain(fx.techLead.id);
+  });
+
+  it('employee sees only leads they created', async () => {
+    const res = await list('employee');
+    expect(idsOf(res, 'items')).toEqual([fx.empLead.id]);
+    expect(res.body.total).toBe(1);
+  });
+
+  it('returns 404 for a lead outside the scope', async () => {
+    expect((await send('employee', 'GET', `/leads/${fx.mgrLead.id}`)).status).toBe(404);
+    expect((await send('employee', 'PATCH', `/leads/${fx.mgrLead.id}`, { details: 'x' })).status).toBe(404);
+    expect((await send('manager', 'GET', `/leads/${fx.techLead.id}`)).status).toBe(404);
+    expect((await send('techEmployee', 'GET', `/leads/${fx.empLead.id}`)).status).toBe(404);
+  });
+
+  it('lets the owner read and edit their own lead', async () => {
+    expect((await send('employee', 'GET', `/leads/${fx.empLead.id}`)).status).toBe(200);
+    const res = await send('employee', 'PATCH', `/leads/${fx.empLead.id}`, { details: 'called back' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.details).toBe('called back');
+  });
+
+  it('only lets non-admins create leads in their own department', async () => {
+    const body = (n, departmentId) => ({
+      customerName: `New${n} ${tag}`,
+      phone: `98${String(Date.now()).slice(-8)}`,
+      email: `new${n}.${tag}@lead.local`,
+      departmentId,
+    });
+    const own = await send('employee', 'POST', '/leads', body(1, sales.id));
+    expect(own.status).toBe(201);
+    expect(own.body.data.createdById).toBe(u.employee.id);
+
+    expect((await send('employee', 'POST', '/leads', body(2, tech.id))).status).toBe(403);
+    expect((await send('manager', 'POST', '/leads', body(3, tech.id))).status).toBe(403);
+    expect((await send('admin', 'POST', '/leads', body(4, tech.id))).status).toBe(201);
+  });
+});
+
+describe('seller scope', () => {
+  const list = (who) => send(who, 'GET', `/sellers?search=${tag}&limit=50`);
+
+  it('admin sees every seller', async () => {
+    const ids = idsOf(await list('admin'), 'sellers');
+    expect(ids).toEqual(expect.arrayContaining([fx.salesSeller.id, fx.techSeller.id]));
+  });
+
+  it('manager sees sellers converted from their department', async () => {
+    expect(idsOf(await list('manager'), 'sellers')).toEqual([fx.salesSeller.id]);
+    expect((await send('manager', 'GET', `/sellers/${fx.techSeller.id}`)).status).toBe(404);
+  });
+
+  it('employee sees only sellers they manage', async () => {
+    expect(idsOf(await list('employee'), 'sellers')).toEqual([fx.techSeller.id]);
+    expect((await send('employee', 'GET', `/sellers/${fx.salesSeller.id}`)).status).toBe(404);
+  });
+});
+
+describe('team scope and ID proofs', () => {
+  it('manager sees only their department employees', async () => {
+    const res = await send('manager', 'GET', `/teams/employees?search=${tag}&limit=50`);
+    const ids = (res.body.data ?? []).map((e) => e.id);
+    expect(ids).toEqual(expect.arrayContaining([u.manager.employee.id, u.employee.employee.id]));
+    expect(ids).not.toContain(u.techEmployee.employee.id);
+    expect((await send('manager', 'GET', `/teams/employees/${u.techEmployee.employee.id}`)).status).toBe(404);
+  });
+
+  it('never returns ID proof fields to non-admins', async () => {
+    const asManager = await send('manager', 'GET', `/teams/employees/${u.employee.employee.id}`);
+    expect(asManager.status).toBe(200);
+    expect(asManager.body.data).not.toHaveProperty('addressProofType');
+    expect(asManager.body.data).not.toHaveProperty('addressProofUrl');
+    expect(asManager.body.data).not.toHaveProperty('hasAddressProof');
+
+    const asAdmin = await send('admin', 'GET', `/teams/employees/${u.employee.employee.id}`);
+    expect(asAdmin.body.data).toHaveProperty('hasAddressProof');
+  });
+
+  it('manager sees only their own department', async () => {
+    const res = await send('manager', 'GET', `/teams/departments?search=${tag}`);
+    expect(idsOf(res, 'departments')).toEqual([sales.id]);
+    expect((await send('manager', 'GET', `/teams/departments/${tech.id}`)).status).toBe(404);
+  });
+});
+
+describe('admin changes take effect on the API', () => {
+  it('removing a permission from a role blocks the endpoint', async () => {
+    expect((await send('employee', 'GET', '/leads')).status).toBe(200);
+
+    const withoutLeads = Object.entries(DEFAULT_GRANTS.EMPLOYEE)
+      .filter(([key]) => key !== 'leads.view')
+      .map(([key, scope]) => ({ key, scope }));
+    const res = await send('admin', 'PUT', `/roles/${roles.EMPLOYEE.id}/permissions`, { permissions: withoutLeads });
+    expect(res.status).toBe(200);
+    expect((await send('employee', 'GET', '/leads')).status).toBe(403);
+
+    const restore = Object.entries(DEFAULT_GRANTS.EMPLOYEE).map(([key, scope]) => ({ key, scope }));
+    await send('admin', 'PUT', `/roles/${roles.EMPLOYEE.id}/permissions`, { permissions: restore });
+    expect((await send('employee', 'GET', '/leads')).status).toBe(200);
+  });
+
+  it('switching a module off for a department blocks it for that department only', async () => {
+    const toggle = (enabled) =>
+      send('admin', 'PUT', `/access/departments/${sales.id}/modules`, { modules: [{ module: 'leads', enabled }] });
+
+    expect((await toggle(false)).status).toBe(200);
+    expect((await send('manager', 'GET', '/leads')).status).toBe(403);
+    expect((await send('techEmployee', 'GET', '/leads')).status).toBe(200);
+
+    await toggle(true);
+    expect((await send('manager', 'GET', '/leads')).status).toBe(200);
+  });
+});

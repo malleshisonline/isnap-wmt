@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getCurrentUser } from "../api/authApi";
+import { getCurrentUser, meQueryKey } from "../api/authApi";
 import { useAuth } from "../context/AuthContext";
 
 /**
@@ -10,7 +10,7 @@ import { useAuth } from "../context/AuthContext";
 export function usePermissions() {
   const { user } = useAuth();
   const { data, isPending } = useQuery({
-    queryKey: ["me", user?.id],
+    queryKey: meQueryKey(user?.id),
     queryFn: getCurrentUser,
     enabled: !!user,
     staleTime: 60 * 1000,

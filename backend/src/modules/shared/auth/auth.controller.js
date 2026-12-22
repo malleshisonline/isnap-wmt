@@ -9,9 +9,22 @@ import {
   toPermissionList,
 } from "../../../core/permissions.js";
 
+// What the user may do: the sidebar and page guards read this. Login and /auth/me return
+// the same object so the frontend can build the menu straight after login.
+const accessFor = async (principal) => {
+  const access = await getEffectivePermissions(principal);
+  return {
+    role: access.role,
+    isAdmin: access.isAdmin,
+    permissions: toPermissionList(access.permissions),
+    modules: toModuleList(access.permissions),
+  };
+};
+
 export const login = async (req, res, next) => {
   try {
-    const user = await loginService(req.body);
+    const { user, principal } = await loginService(req.body);
+    const access = await accessFor(principal);
 
     // New session on login prevents session fixation.
     req.session.regenerate((err) => {
@@ -22,7 +35,7 @@ export const login = async (req, res, next) => {
 
       req.session.save((saveError) => {
         if (saveError) return next(saveError);
-        res.status(200).json({ message: "Login successful.", user });
+        res.status(200).json({ message: "Login successful.", user, access });
       });
     });
   } catch (error) {
@@ -63,17 +76,7 @@ export const me = async (req, res, next) => {
       });
     }
 
-    const access = await getEffectivePermissions(req.user);
-
-    res.json({
-      user,
-      access: {
-        role: access.role,
-        isAdmin: access.isAdmin,
-        permissions: toPermissionList(access.permissions),
-        modules: toModuleList(access.permissions),
-      },
-    });
+    res.json({ user, access: await accessFor(req.user) });
   } catch (error) {
     next(error);
   }

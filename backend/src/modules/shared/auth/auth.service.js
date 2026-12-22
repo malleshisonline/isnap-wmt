@@ -45,7 +45,18 @@ export const loginService = async ({ email, password }) => {
   }
 
   const { id, name, role, accountStatus } = user;
-  return { id, name, email: user.email, role, accountStatus };
+  return {
+    user: { id, name, email: user.email, role, accountStatus },
+    // Same shape requireAuth puts on req.user, so the controller can work out permissions
+    // without another database round trip. Never sent to the client as is.
+    principal: {
+      id,
+      role,
+      appRoleId: user.appRoleId,
+      employeeId: user.employee?.id ?? null,
+      departmentId: user.employee?.departmentId ?? null,
+    },
+  };
 };
 
 // Returns null if the user may no longer stay logged in.
