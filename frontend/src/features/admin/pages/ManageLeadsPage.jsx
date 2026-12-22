@@ -11,6 +11,8 @@ import {
   useLeadsQuery,
 } from "../leads/hooks/useLeads";
 import { LEAD_STATUSES } from "../leads/schemas/leadSchema";
+import { usePermissions } from "../../auth/hooks/usePermissions";
+import { useBasePath } from "../../auth/hooks/useBasePath";
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "" };
@@ -22,6 +24,9 @@ const STATUS_BY_SLUG = {
 };
 
 export default function ManageLeadsPage({ statusSlug }) {
+  const { can } = usePermissions();
+  const base = useBasePath();
+
   const location = useLocation();
   const routeStatus = STATUS_BY_SLUG[statusSlug];
   const statusLabel = LEAD_STATUSES.find((status) => status.value === routeStatus)?.label;
@@ -73,11 +78,11 @@ export default function ManageLeadsPage({ statusSlug }) {
       <PageHeader
         title={statusLabel ? `${statusLabel} Leads` : "Manage Leads"}
         actionLabel="Add Lead"
-        actionTo="/admin/leads/add-lead"
+        actionTo={can("leads.create") ? `${base}/leads/add-lead` : undefined}
         actionIcon={CirclePlus}
         secondaryActionLabel="Bulk Import"
-        secondaryActionTo="/admin/leads/import"
-        secondaryActionIcon={Upload}
+        secondaryActionTo={can("leads.create") ? `${base}/leads/import` : undefined}
+                secondaryActionIcon={Upload}
       />
 
       <form
@@ -173,8 +178,8 @@ export default function ManageLeadsPage({ statusSlug }) {
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
           onView={(lead) => setDrawer({ lead, readOnly: true })}
-          onEdit={(lead) => setDrawer({ lead, readOnly: false })}
-          onDelete={handleDelete}
+          onEdit={can("leads.edit") ? (lead) => setDrawer({ lead, readOnly: false }) : undefined}
+          onDelete={can("leads.delete") ? handleDelete : undefined}
         />
         <Pagination
           page={filters.page}

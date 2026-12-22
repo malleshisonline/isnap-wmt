@@ -6,10 +6,12 @@ import AddStateDrawer from "../components/AddStateDrawer";
 import EditStateDrawer from "../components/EditStateDrawer";
 import StateTable from "../components/StateTable";
 import { stateErrorMessage, useDeleteState, useStatesQuery } from "../hooks/useStates";
+import { usePermissions } from "../../../../auth/hooks/usePermissions";
 
 const LIMIT = 10;
 
 export default function ManageStatesPage() {
+  const { can } = usePermissions();
   const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
   const [draftSearch, setDraftSearch] = useState("");
   const [draftStatus, setDraftStatus] = useState("");
@@ -56,7 +58,7 @@ export default function ManageStatesPage() {
       <PageHeader
         title="Manage States"
         actionLabel="Add State"
-        actionOnClick={() => setShowAddState(true)}
+        actionOnClick={can("master-data.create") ? () => setShowAddState(true) : undefined}
         actionIcon={CirclePlus}
       />
 
@@ -119,8 +121,8 @@ export default function ManageStatesPage() {
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
           onView={(state) => setDrawer({ state, readOnly: true })}
-          onEdit={(state) => setDrawer({ state, readOnly: false })}
-          onDelete={handleDelete}
+          onEdit={can("master-data.edit") ? (state) => setDrawer({ state, readOnly: false }) : undefined}
+          onDelete={can("master-data.delete") ? handleDelete : undefined}
         />
         <Pagination
           page={filters.page}

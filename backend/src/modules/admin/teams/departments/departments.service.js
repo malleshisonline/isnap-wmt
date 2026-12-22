@@ -1,6 +1,13 @@
 import { Role } from '@prisma/client';
 // Adjust this path to wherever your shared PrismaClient instance lives
 import { prisma } from '../../../../config/db.js';
+import { scopeFor } from '../../../../core/scope.js';
+import { isAdmin, requireFullScope } from '../teams.access.js';
+
+// A department is "owned" by its members, so OWN and DEPARTMENT both mean the user's
+// own department. `access` is { user, scope } from requirePermission.
+const departmentScope = ({ user, scope }) =>
+    scopeFor(user, scope === 'OWN' ? 'DEPARTMENT' : scope, { departmentField: 'id' });
 
 const httpError = (statusCode, message) => {
     const error = new Error(message);
@@ -65,12 +72,11 @@ const loadAssignableEmployees = async (tx, employeeIds, departmentId = null) => 
  *  - employeeIds: existing employees to move into this department
  *  - managerId:   existing employee to make the manager (automatically added as a member)
  */
-export const createDepartmentService = async ({
-    name,
-    description,
-    managerId,
-    employeeIds = [],
-}) => {
+export const createDepartmentService = async (
+    { name, description, managerId, employeeIds = [] },
+    access,
+) => {
+    requireFullScope(access, 'Only users who can manage every department can create one');
     const duplicate = await prisma.department.findFirst({
         where: { name: { equals: name, mode: 'insensitive' } },
         select: { id: true },
@@ -131,9 +137,14 @@ export const createDepartmentService = async ({
  * List all departments with their manager and counts.
  * Optional: { search } filters by name.
  */
-export const getAllDepartmentsService = async ({ search } = {}) => {
+export const getAllDepartmentsService = async ({ search } = {}, access) => {
     return prisma.department.findMany({
-        where: search ? { name: { contains: search, mode: 'insensitive' } } : undefined,
+        where: {
+            AND: [
+                departmentScope(access),
+                ...(search ? [{ name: { contains: search, mode: 'insensitive' } }] : []),
+            ],
+        },
         orderBy: { name: 'asc' },
         include: { manager: managerInclude, _count: countInclude },
     });
@@ -142,9 +153,18 @@ export const getAllDepartmentsService = async ({ search } = {}) => {
 /**
  * Get one department with its manager, employees and counts.
  */
-export const getDepartmentByIdService = async (id) => {
-    const department = await prisma.department.findUnique({
-        where: { id },
+/**
+ * id + name of every department, for dropdowns (lead form, services). Names are not
+ * sensitive, and a user without ALL scope is still limited to their own department
+ * when they save (see the leads service).
+ */
+export const listDepartmentOptionsService = async () =>
+    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
+
+// Out-of-scope departments return 404 so their existence doesn't leak.
+export const getDepartmentByIdService = async (id, access) => {
+    const department = await prisma.department.findFirst({
+        where: { AND: [{ id }, departmentScope(access)] },
         include: {
             manager: managerInclude,
             employees: {
@@ -170,7 +190,8 @@ export const getDepartmentByIdService = async (id) => {
  * their current department. That is also how you "remove" someone from a
  * department: add them to another one.
  */
-export const addEmployeesToDepartmentService = async (id, employeeIds) => {
+export const addEmployeesToDepartmentService = async (id, employeeIds, access) => {
+    requireFullScope(access, 'Only users who can manage every department can move employees');
     const department = await prisma.department.findUnique({
         where: { id },
         select: { id: true },
@@ -187,7 +208,7 @@ export const addEmployeesToDepartmentService = async (id, employeeIds) => {
         });
     });
 
-    return getDepartmentByIdService(id);
+    return getDepartmentByIdService(id, access);
 };
 
 /**
@@ -198,14 +219,19 @@ export const addEmployeesToDepartmentService = async (id, employeeIds) => {
  *  - an employee can manage only one department
  *  - the new manager's user role becomes MANAGER, the old manager's becomes EMPLOYEE
  */
-export const updateDepartmentService = async (id, data) => {
-    const existing = await prisma.department.findUnique({
-        where: { id },
+export const updateDepartmentService = async (id, data, access) => {
+    const existing = await prisma.department.findFirst({
+        where: { AND: [{ id }, departmentScope(access)] },
         select: { id: true, managerId: true, manager: { select: { userId: true } } },
     });
     if (!existing) throw httpError(404, 'Department not found');
 
     const { managerId, ...fields } = data;
+
+    // Changing the manager changes two people's account type (Manager/Employee), so it is Admin-only.
+    if (managerId !== undefined && managerId !== existing.managerId && !isAdmin(access)) {
+        throw httpError(403, 'Only an admin can change the department manager');
+    }
 
     if (fields.name) {
         const duplicate = await prisma.department.findFirst({
@@ -282,7 +308,8 @@ export const updateDepartmentService = async (id, data) => {
 /**
  * Delete a department. Blocked while it still has employees, leads or services.
  */
-export const deleteDepartmentService = async (id) => {
+export const deleteDepartmentService = async (id, access) => {
+    requireFullScope(access, 'Only users who can manage every department can delete one');
     const department = await prisma.department.findUnique({
         where: { id },
         select: { id: true, name: true, _count: countInclude },

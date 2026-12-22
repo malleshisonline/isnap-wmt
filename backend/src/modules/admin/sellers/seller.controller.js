@@ -1,5 +1,8 @@
 import * as sellerService from "./seller.service.js";
 
+// `access` = who is asking and with which scope (set by requirePermission).
+const accessOf = (req) => ({ user: req.user, scope: req.scope });
+
 const handleError = (error, res, next) => {
   if (error.status) {
     return res.status(error.status).json({ message: error.message });
@@ -19,6 +22,7 @@ export const createSeller = async (req, res, next) => {
     const { user, invitationEmailSent } = await sellerService.createSeller(
       req.validated.body,
       req.file,
+      accessOf(req),
     );
 
     return res.status(201).json({
@@ -40,7 +44,7 @@ export const createSeller = async (req, res, next) => {
 
 export const listSellers = async (req, res, next) => {
   try {
-    const data = await sellerService.listSellers(req.validated.query);
+    const data = await sellerService.listSellers(req.validated.query, accessOf(req));
     return res.json(data);
   } catch (error) {
     handleError(error, res, next);
@@ -49,7 +53,7 @@ export const listSellers = async (req, res, next) => {
 
 export const getSeller = async (req, res, next) => {
   try {
-    const seller = await sellerService.getSellerById(req.params.id);
+    const seller = await sellerService.getSellerById(req.params.id, accessOf(req));
     return res.json({ seller });
   } catch (error) {
     handleError(error, res, next);
@@ -68,6 +72,7 @@ export const updateSeller = async (req, res, next) => {
       req.params.id,
       req.validated.body,
       req.file,
+      accessOf(req),
     );
     return res.json({ message: "Seller updated successfully.", seller });
   } catch (error) {
@@ -80,6 +85,7 @@ export const updateSellerStatus = async (req, res, next) => {
     const result = await sellerService.updateSellerStatus(
       req.params.id,
       req.validated.body.accountStatus,
+      accessOf(req),
     );
     return res.json({ message: "Seller status updated.", ...result });
   } catch (error) {
@@ -89,7 +95,7 @@ export const updateSellerStatus = async (req, res, next) => {
 
 export const deleteSeller = async (req, res, next) => {
   try {
-    await sellerService.deleteSeller(req.params.id);
+    await sellerService.deleteSeller(req.params.id, accessOf(req));
     return res.json({ message: "Seller deleted successfully." });
   } catch (error) {
     handleError(error, res, next);

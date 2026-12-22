@@ -2,11 +2,14 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Role, AccountStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { env } from '../src/config/env.js';
+import { seedAccessControl } from './seed-access.js';
 
 const adapter = new PrismaPg({ connectionString: env.databaseUrl });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  console.log('Seeded access control:', await seedAccessControl(prisma));
+
   // Default password for all seeded accounts: "Password@123"
   const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
 

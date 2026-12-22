@@ -20,6 +20,7 @@ import {
 import FilePicker from "../../../../../components/ui/FilePicker";
 import { uploadFile } from "../api/uploadApi";
 import { toEmployeePayload } from "../schemas/employeesSchema";
+import { usePermissions } from "../../../../auth/hooks/usePermissions";
 
 export default function EmployeeForm({
   mode = "create",
@@ -41,6 +42,9 @@ export default function EmployeeForm({
     defaultValues,
   });
   const departments = useDepartmentsQuery({ page: 1, limit: 100, search: "" });
+  // ID proofs are Admin-only, and only Admin can make someone a Manager (the API enforces both).
+  const { isAdmin } = usePermissions();
+  const designations = isAdmin ? DESIGNATIONS : DESIGNATIONS.filter((d) => d.value === "Employee");
   const [photo, setPhoto] = useState(null);
   const [proof, setProof] = useState(null);
   const [stage, setStage] = useState("");
@@ -204,7 +208,7 @@ export default function EmployeeForm({
           ) : (
             <Select id="designation" {...register("designation")}>
               <option value="">Select designation</option>
-              {DESIGNATIONS.map((d) => (
+              {designations.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
                 </option>
@@ -241,14 +245,16 @@ export default function EmployeeForm({
             </p>
           )}
         </FormField>
-        <FormField id="addressProofType" label="Address Proof Type">
-          <Select id="addressProofType" {...register("addressProofType")}>
-            <option value="">Select proof type</option>
-            {PROOF_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </Select>
-        </FormField>
+        {isAdmin && (
+          <FormField id="addressProofType" label="Address Proof Type">
+            <Select id="addressProofType" {...register("addressProofType")}>
+              <option value="">Select proof type</option>
+              {PROOF_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </Select>
+          </FormField>
+        )}
         <div className="hidden xl:block" />
 
         <FilePicker
@@ -260,15 +266,17 @@ export default function EmployeeForm({
           onChange={setPhoto}
           currentUrl={employee?.profilePhotoUrl}
         />
-        <FilePicker
-          id="addressProof"
-          label="Address Proof"
-          accept="image/*,application/pdf"
-          maxMb={PROOF_MAX}
-          file={proof}
-          onChange={setProof}
-          currentUrl={employee?.hasAddressProof ? employee.addressProofUrl : null}
-        />
+        {isAdmin && (
+          <FilePicker
+            id="addressProof"
+            label="Address Proof"
+            accept="image/*,application/pdf"
+            maxMb={PROOF_MAX}
+            file={proof}
+            onChange={setProof}
+            currentUrl={employee?.hasAddressProof ? employee.addressProofUrl : null}
+          />
+        )}
       </fieldset>
 
       {busy && (

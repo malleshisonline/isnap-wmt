@@ -8,10 +8,14 @@ import { errorMessage } from "../../../../../lib/errorMessage";
 import DepartmentDrawer from "../components/DepartmentDrawer";
 import DepartmentsTable from "../components/DepartmentsTable";
 import { useDeleteDepartment,useDepartmentsQuery } from "../hooks/useDepartments";
+import { usePermissions } from "../../../../auth/hooks/usePermissions";
+import { useBasePath } from "../../../../auth/hooks/useBasePath";
 
 const LIMIT = 10;
 
 export default function ManageDepartmentsPage() {
+  const { can } = usePermissions();
+  const base = useBasePath();
   const location = useLocation();
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ search: "", page: 1 });
@@ -39,7 +43,7 @@ export default function ManageDepartmentsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Manage Departments" actionLabel="Add Department" actionTo="/admin/teams/department/add" actionIcon={CirclePlus} />
+      <PageHeader title="Manage Departments" actionLabel="Add Department" actionTo={can("teams.create") ? `${base}/teams/department/add` : undefined} actionIcon={CirclePlus} />
 
       <form
         onSubmit={(e) => {
@@ -95,8 +99,8 @@ export default function ManageDepartmentsPage() {
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
           onView={(d) => setDrawer({ departmentId: d.id, readOnly: true })}
-          onEdit={(d) => setDrawer({ departmentId: d.id, readOnly: false })}
-          onDelete={askDelete}
+          onEdit={can("teams.edit") ? (d) => setDrawer({ departmentId: d.id, readOnly: false }) : undefined}
+          onDelete={can("teams.delete") ? askDelete : undefined}
         />
         <Pagination
           page={filters.page}

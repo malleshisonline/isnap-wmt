@@ -9,15 +9,17 @@ import {
   sellerIdParamSchema,
 } from "./seller.validation.js";
 import { validate } from "../../../middlewares/validate.middleware.js";
-
-// import your auth / RBAC middleware here
+import requireAuth from "../../../middlewares/requireAuth.js";
+import { requirePermission } from "../../../core/permissions.js";
 
 const router = Router();
 
-// router.use(authenticate, authorize("ADMIN"));
+// Login is required; the role's sellers.* permission decides each action and its scope.
+router.use(requireAuth);
 
 router.post(
   "/",
+  requirePermission("sellers.create"),
   uploadLogo,
   validate(createSellerSchema),
   controller.createSeller,
@@ -25,18 +27,21 @@ router.post(
 
 router.get(
   "/",
+  requirePermission("sellers.view"),
   validate(listSellersQuerySchema, "query"),
   controller.listSellers,
 );
 
 router.get(
   "/:id",
+  requirePermission("sellers.view"),
   validate(sellerIdParamSchema, "params"),
   controller.getSeller,
 );
 
 router.patch(
   "/:id",
+  requirePermission("sellers.edit"),
   uploadLogo,
   validate(sellerIdParamSchema, "params"),
   validate(updateSellerSchema),
@@ -45,6 +50,7 @@ router.patch(
 
 router.patch(
   "/:id/status",
+  requirePermission("sellers.edit"),
   validate(sellerIdParamSchema, "params"),
   validate(updateSellerStatusSchema),
   controller.updateSellerStatus,
@@ -52,6 +58,7 @@ router.patch(
 
 router.delete(
   "/:id",
+  requirePermission("sellers.delete"),
   validate(sellerIdParamSchema, "params"),
   controller.deleteSeller,
 );

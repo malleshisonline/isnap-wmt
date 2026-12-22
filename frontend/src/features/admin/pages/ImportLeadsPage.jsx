@@ -4,12 +4,13 @@ import { useNavigate } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import { errorMessage } from "../../../lib/errorMessage";
 import { useImportLeads } from "../leads/hooks/useLeads";
+import { useBasePath } from "../../auth/hooks/useBasePath";
 
-const LIST = "/admin/leads";
 const MAX_FILE_SIZE_MB = 5;
 const ACCEPTED_EXTENSIONS = [".xlsx", ".csv"];
 
 export default function ImportLeadsPage() {
+  const LIST = `${useBasePath()}/leads`;
   const navigate = useNavigate();
   const importLeads = useImportLeads();
 

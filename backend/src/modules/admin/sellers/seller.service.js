@@ -1,20 +1,26 @@
 import crypto from "crypto";
 import { prisma } from "../../../config/db.js";
-import { env } from "../../../config/env.js";
 import {
+  buildInvitationUrl,
   hashToken,
   INVITATION_EXPIRY_HOURS,
 } from "../../../services/user.service.js";
 import sendInvitationEmail from "../../../services/email.service.js";
+import { scopeFor } from "../../../core/scope.js";
 
 export const httpError = (status, message) =>
   Object.assign(new Error(message), { status });
 
-const buildInvitationUrl = (token) => {
-  const url = new URL("/accept-invitation", env.clientUrl);
-  url.searchParams.set("token", token);
-  return url.toString();
-};
+// OWN = sellers the user manages (account manager), DEPARTMENT = sellers converted
+// from a lead assigned to someone in the user's department (leads have no department
+// of their own). `access` is { user, scope } from requirePermission.
+const sellerScope = ({ user, scope }) =>
+  scopeFor(user, scope, {
+    ownerField: "sellerProfile.managerId",
+    departmentField: "sellerProfile.lead.assignedTo.departmentId",
+  });
+
+const hasFullScope = ({ user, scope }) => user.role === "ADMIN" || scope === "ALL";
 
 const toDataUrl = (file) =>
   `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
@@ -69,14 +75,28 @@ const sellerListSelect = {
   },
 };
 
-const assertLeadAvailable = async (leadId) => {
-  if (!leadId) return;
+const assertLeadAvailable = async (leadId, access) => {
+  // Without ALL scope a seller must come from a lead assigned within the user's own department,
+  // otherwise they could create sellers they can never see again.
+  if (!leadId) {
+    if (hasFullScope(access)) return;
+    throw httpError(400, "Select the lead this seller is converted from.");
+  }
 
   const lead = await prisma.lead.findUnique({
     where: { id: leadId },
-    select: { id: true, status: true, contactOutcome: true },
+select: {
+      id: true,
+      status: true,
+      contactOutcome: true,
+      assignedTo: { select: { departmentId: true } },
+    },
+
   });
   if (!lead) throw httpError(400, "The selected client (lead) does not exist.");
+  if (!hasFullScope(access) && lead.assignedTo?.departmentId !== access.user.departmentId) {
+    throw httpError(400, "The selected client (lead) does not exist.");
+  }
   if (lead.status === "LOST")
     throw httpError(400, "A lost lead cannot be converted to a seller.");
   if (lead.status !== "WON" || lead.contactOutcome !== "INTERESTED") {
@@ -109,10 +129,10 @@ const assertServicesValid = async (rows = []) => {
   }
 };
 
-export const createSeller = async (data, logoFile) => {
+export const createSeller = async (data, logoFile, access) => {
   const { email, sellerName, services = [], leadId, ...profileFields } = data;
 
-  await assertLeadAvailable(leadId);
+  await assertLeadAvailable(leadId, access);
   await assertServicesValid(services);
 
   const businessLogoUrl = logoFile ? toDataUrl(logoFile) : undefined;
@@ -193,8 +213,9 @@ const SEARCHABLE_PROFILE_FIELDS = [
   "gstNumber",
 ];
 
-export const listSellers = async ({ page, limit, search, status }) => {
+export const listSellers = async ({ page, limit, search, status }, access) => {
   const where = {
+    ...sellerScope(access),
     role: "SELLER",
     ...(status && { accountStatus: status }),
     ...(search && {
@@ -225,9 +246,11 @@ export const listSellers = async ({ page, limit, search, status }) => {
   };
 };
 
-export const getSellerById = async (id) => {
+// Out-of-scope sellers return 404 so their existence doesn't leak.
+export const getSellerById = async (id, access) => {
   const seller = await prisma.user.findFirst({
-    where: { id, role: "SELLER" },
+    // Scope goes last: its "match nothing" form is an id filter that must not be overwritten.
+    where: { id, role: "SELLER", ...sellerScope(access) },
     select: sellerSelect,
   });
 
@@ -235,8 +258,8 @@ export const getSellerById = async (id) => {
   return seller;
 };
 
-export const updateSeller = async (id, data, logoFile) => {
-  await getSellerById(id);
+export const updateSeller = async (id, data, logoFile, access) => {
+  await getSellerById(id, access);
 
   const { sellerName, services, ...profileFields } = data;
   await assertServicesValid(services);
@@ -266,8 +289,8 @@ export const updateSeller = async (id, data, logoFile) => {
   });
 };
 
-export const updateSellerStatus = async (id, accountStatus) => {
-  const seller = await getSellerById(id);
+export const updateSellerStatus = async (id, accountStatus, access) => {
+  const seller = await getSellerById(id, access);
 
   if (seller.accountStatus === "INVITED") {
     throw httpError(
@@ -289,8 +312,8 @@ export const updateSellerStatus = async (id, accountStatus) => {
 
 // Only sellers who never accepted the invitation can be hard-deleted.
 // Everyone else has history, so suspend them instead.
-export const deleteSeller = async (id) => {
-  const seller = await getSellerById(id);
+export const deleteSeller = async (id, access) => {
+  const seller = await getSellerById(id, access);
 
   if (seller.accountStatus !== "INVITED") {
     throw httpError(

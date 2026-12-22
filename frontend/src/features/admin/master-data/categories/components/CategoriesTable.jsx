@@ -43,9 +43,13 @@ export default function CategoriesTable({ categories, startIndex, loading, menuI
                 <td className="px-4 py-3">
                   <div className="flex items-center justify-center gap-2">
                     <button type="button" aria-label={`View ${c.name}`} onClick={() => onView(c)} className={`${action} bg-field text-ink`}><Eye size={16} /></button>
-                    <button type="button" aria-label={`Edit ${c.name}`} onClick={() => onEdit(c)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
-                    <button type="button" aria-label={`Delete ${c.name}`} onClick={() => onDelete(c)} className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}><Trash2 size={16} /></button>
-                    <RowMenu items={menuItems(c)} />
+                    {onEdit && (
+                      <button type="button" aria-label={`Edit ${c.name}`} onClick={() => onEdit(c)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
+                    )}
+                    {onDelete && (
+                      <button type="button" aria-label={`Delete ${c.name}`} onClick={() => onDelete(c)} className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}><Trash2 size={16} /></button>
+                    )}
+                    {menuItems && <RowMenu items={menuItems(c)} />}
                   </div>
                 </td>
               </tr>

@@ -38,8 +38,12 @@ export default function DepartmentsTable({ departments, startIndex, loading, onV
               <td className="px-4 py-3">
                 <div className="flex justify-center gap-2">
                   <button aria-label={`View ${d.name}`} onClick={() => onView(d)} className={`${action} bg-field text-ink`}><Eye size={16} /></button>
-                  <button aria-label={`Edit ${d.name}`} onClick={() => onEdit(d)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
-                  <button aria-label={`Delete ${d.name}`} onClick={() => onDelete(d)} className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}><Trash2 size={16} /></button>
+                  {onEdit && (
+                    <button aria-label={`Edit ${d.name}`} onClick={() => onEdit(d)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
+                  )}
+                  {onDelete && (
+                    <button aria-label={`Delete ${d.name}`} onClick={() => onDelete(d)} className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}><Trash2 size={16} /></button>
+                  )}
                 </div>
               </td>
             </tr>

@@ -5,6 +5,13 @@ import { prisma } from '../../../../config/db.js';
 // Adjust if your uploads module lives elsewhere
 import { getPrivateFileUrl, deleteFileService } from '../../uploads/uploads.service.js';
 import sendInvitationEmail from '../../../../services/email.service.js';
+import { buildInvitationUrl } from '../../../../services/user.service.js';
+import { scopeFor } from '../../../../core/scope.js';
+import { assertNoAdminOnlyFields, assertOwnDepartment, isAdmin } from '../teams.access.js';
+
+// OWN = the user's own employee record, DEPARTMENT = their department's employees.
+const employeeScope = ({ user, scope }) =>
+    scopeFor(user, scope, { ownerField: 'id', departmentField: 'departmentId' });
 
 const httpError = (statusCode, message) => {
     const error = new Error(message);
@@ -46,6 +53,14 @@ const employeeSelect = {
 // Flat shape for the frontend
 // withProofLink: true creates a short-lived download link for the private address proof.
 // Lists leave it off (hasAddressProof only); single-employee responses turn it on.
+// ID proofs are Admin-only (CLAUDE.md §6): other roles never get the type, flag or link.
+const stripProof = ({ addressProofType, hasAddressProof, addressProofUrl, ...rest }) => rest;
+
+const toDto = (e, access, options) => {
+    const dto = toEmployeeDto(e, isAdmin(access) ? options : {});
+    return isAdmin(access) ? dto : stripProof(dto);
+};
+
 const toEmployeeDto = (e, { withProofLink = false } = {}) => ({
     id: e.id,
     userId: e.user.id,
@@ -74,26 +89,10 @@ const toEmployeeDto = (e, { withProofLink = false } = {}) => ({
     updatedAt: e.updatedAt,
 });
 
-/**
- * Sends the "set your password" invite.
- * TODO: replace the body with your real mail utility (Zepto etc.).
- * The link path (/set-password) must match the page your frontend uses.
- */
-const sendInviteEmail = async ({ to, name, token }) => {
-    console.log("Preparing to send invite email to:", to, "with name:", name, "and token:", token);
-    const baseUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173';
-    const link = `${baseUrl}/accept-invitation?token=${token}`;
-
-    if (process.env.NODE_ENV !== 'production') {
-        try {
-            await sendInvitationEmail({ email: to, name, invitationUrl: link });
-            console.log("line 73", to, name, link);
-            console.log(`[employee invite] ${name} <${to}> -> ${link}`);
-        } catch (err) {
-            console.error('Failed to send employee invite email:', err);
-        }
-    }
-};
+// Sends the "set your password" invite, with the same link builder sellers use.
+// The raw token is never logged: anyone holding it can set this user's password.
+const sendInviteEmail = ({ to, name, token }) =>
+    sendInvitationEmail({ email: to, name, invitationUrl: buildInvitationUrl(token) });
 
 /**
  * Create an employee: a User (login account, status INVITED) plus an Employee
@@ -101,7 +100,7 @@ const sendInviteEmail = async ({ to, name, token }) => {
  * designation "Manager" also makes them the department's manager, but only if
  * that department has no manager yet.
  */
-export const createEmployeeService = async (data) => {
+export const createEmployeeService = async (data, access) => {
     const {
         fullName,
         employeeId: employeeCode,
@@ -118,6 +117,9 @@ export const createEmployeeService = async (data) => {
         addressProofResourceType,
         status,
     } = data;
+
+    assertOwnDepartment(departmentId, access, 'You can only add team members to your own department');
+    assertNoAdminOnlyFields(data, access, { currentDesignation: DESIGNATION.EMPLOYEE });
 
     const [emailTaken, codeTaken, department] = await Promise.all([
         prisma.user.findUnique({ where: { email }, select: { id: true } }),
@@ -207,7 +209,7 @@ export const createEmployeeService = async (data) => {
             }
         }
 
-        return getEmployeeByIdService(created.employeeRowId);
+        return getEmployeeByIdService(created.employeeRowId, access);
     } catch (err) {
         if (err.code === 'P2002') {
             throw httpError(409, 'Email or employee ID already exists');
@@ -220,15 +222,11 @@ export const createEmployeeService = async (data) => {
  * List employees with search, filters and pagination.
  * search matches name, email, employee ID and mobile number.
  */
-export const getAllEmployeesService = async ({
-    search,
-    departmentId,
-    designation,
-    status,
-    page = 1,
-    limit = 10,
-} = {}) => {
-    const conditions = [];
+export const getAllEmployeesService = async (
+    { search, departmentId, designation, status, page = 1, limit = 10 } = {},
+    access,
+) => {
+    const conditions = [employeeScope(access)];
 
     if (departmentId) conditions.push({ departmentId });
     if (designation) conditions.push({ designation });
@@ -244,7 +242,7 @@ export const getAllEmployeesService = async ({
         });
     }
 
-    const where = conditions.length ? { AND: conditions } : {};
+    const where = { AND: conditions };
 
     const [total, employees] = await prisma.$transaction([
         prisma.employee.count({ where }),
@@ -258,7 +256,7 @@ export const getAllEmployeesService = async ({
     ]);
 
     return {
-        employees: employees.map((e) => toEmployeeDto(e)),
+        employees: employees.map((e) => toDto(e, access)),
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
 };
@@ -266,13 +264,14 @@ export const getAllEmployeesService = async ({
 /**
  * Get one employee by Employee.id.
  */
-export const getEmployeeByIdService = async (id) => {
-    const employee = await prisma.employee.findUnique({
-        where: { id },
+// Out-of-scope employees return 404 so their existence doesn't leak.
+export const getEmployeeByIdService = async (id, access) => {
+    const employee = await prisma.employee.findFirst({
+        where: { AND: [{ id }, employeeScope(access)] },
         select: employeeSelect,
     });
     if (!employee) throw httpError(404, 'Employee not found');
-    return toEmployeeDto(employee, { withProofLink: true });
+    return toDto(employee, access, { withProofLink: true });
 };
 
 /**
@@ -284,14 +283,15 @@ export const getEmployeeByIdService = async (id) => {
  *  - a department's manager cannot be moved to another department; change the
  *    manager (or set designation to Employee in the same request) first
  */
-export const updateEmployeeService = async (id, data) => {
-    const existing = await prisma.employee.findUnique({
-        where: { id },
+export const updateEmployeeService = async (id, data, access) => {
+    const existing = await prisma.employee.findFirst({
+        where: { AND: [{ id }, employeeScope(access)] },
         select: {
             id: true,
             userId: true,
             employeeCode: true,
             departmentId: true,
+            designation: true,
             profilePhotoPublicId: true,
             addressProofPublicId: true,
             addressProofResourceType: true,
@@ -300,6 +300,11 @@ export const updateEmployeeService = async (id, data) => {
         },
     });
     if (!existing) throw httpError(404, 'Employee not found');
+
+    assertNoAdminOnlyFields(data, access, { currentDesignation: existing.designation });
+    if (data.departmentId !== undefined) {
+        assertOwnDepartment(data.departmentId, access, 'You can only move team members within your own department');
+    }
 
     const {
         fullName,
@@ -441,7 +446,7 @@ export const updateEmployeeService = async (id, data) => {
             if (r.status === 'rejected') console.error('Failed to delete old Cloudinary file:', r.reason);
         });
 
-        return toEmployeeDto(updated, { withProofLink: true });
+        return toDto(updated, access, { withProofLink: true });
     } catch (err) {
         if (err.code === 'P2002') {
             throw httpError(409, 'Email or employee ID already exists');
@@ -455,9 +460,9 @@ export const updateEmployeeService = async (id, data) => {
  * INVITED employees become ACTIVE when they accept the invite, so ACTIVE cannot
  * be forced until a password exists.
  */
-export const updateEmployeeStatusService = async (id, status) => {
-    const employee = await prisma.employee.findUnique({
-        where: { id },
+export const updateEmployeeStatusService = async (id, status, access) => {
+    const employee = await prisma.employee.findFirst({
+        where: { AND: [{ id }, employeeScope(access)] },
         select: { userId: true, user: { select: { passwordHash: true } } },
     });
     if (!employee) throw httpError(404, 'Employee not found');
@@ -474,5 +479,5 @@ export const updateEmployeeStatusService = async (id, status) => {
         data: { accountStatus: status },
     });
 
-    return getEmployeeByIdService(id);
+    return getEmployeeByIdService(id, access);
 };

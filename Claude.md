@@ -131,6 +131,9 @@ npx prisma migrate dev -w apps/api --name <change>   # new migration (dev only)
 npx prisma db seed -w apps/api   # seed master data + demo users
 ```
 
+Current scripts (run inside `backend/`): `npm test` (Vitest + Supertest against the local DB),
+`npm run db:seed:access` (system permissions and roles; safe to re-run).
+
 Before you say a task is done: **lint, typecheck and tests must pass.**
 
 ---
@@ -368,4 +371,5 @@ Build these behind config or an adapter until they are confirmed:
 - **Database:** PostgreSQL + Prisma, replacing the MongoDB option in the DPR. The data is strongly relational.
 - **DB hosting:** local Postgres for development; self-hosted Postgres on the Hostinger VPS for production. **Not Neon** (this overrides the blueprint).
 - **No Docker** for development or deployment.
-- **Architecture:** modular monolith (one React app, one Express API, one database). Modules can be split out later if needed.  
+- **Architecture:** modular monolith (one React app, one Express API, one database). Modules can be split out later if needed.
+- **Roles and permissions (21 Dec 2026):** `User.role` stays as the account type (Admin / Manager / Employee / Seller). Admin can create, edit and delete custom roles (`AppRole`) and permissions, and each user gets one role. Department is the data boundary: a scope is Own / Department / All, and modules can be switched off per department. Job role stays for work assignment only. See `docs/permissions.md`.  

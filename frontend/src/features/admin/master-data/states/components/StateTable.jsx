@@ -38,12 +38,16 @@ export default function StateTable({ states, startIndex, loading, onView, onEdit
                   <button aria-label={`View ${state.name}`} onClick={() => onView(state)} className={`${action} bg-field text-ink`}>
                     <Eye size={16} />
                   </button>
-                  <button aria-label={`Edit ${state.name}`} onClick={() => onEdit(state)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}>
+                  {onEdit && (
+                    <button aria-label={`Edit ${state.name}`} onClick={() => onEdit(state)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}>
                     <SquarePen size={16} />
                   </button>
-                  <button aria-label={`Delete ${state.name}`} onClick={() => onDelete(state)} className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}>
+                  )}
+                  {onDelete && (
+                    <button aria-label={`Delete ${state.name}`} onClick={() => onDelete(state)} className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}>
                     <Trash2 size={16} />
                   </button>
+                  )}
                 </div>
               </td>
             </tr>

@@ -79,27 +79,30 @@ export default function EmployeeDetails({ employee: e, onClose }) {
         </dl>
       </section>
 
-      <section className="rounded-xl border border-line p-4">
-        <div className="flex items-center gap-2">
-          <FileText size={18} className="text-muted" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-ink">Address proof</h3>
-        </div>
-        <p className="mt-2 text-sm text-muted">
-          {e.addressProofType || "No proof type provided"}
-        </p>
-        {e.addressProofUrl ? (
-          <a
-            href={e.addressProofUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center rounded-md bg-[#2fb81b] px-4 py-2 text-sm font-medium text-white hover:bg-[#279b18]"
-          >
-            View proof document
-          </a>
-        ) : (
-          <p className="mt-3 text-sm text-muted">No address proof uploaded.</p>
-        )}
-      </section>
+      {/* The API sends proof fields to Admin only, so the section is hidden for other roles. */}
+      {"hasAddressProof" in e && (
+        <section className="rounded-xl border border-line p-4">
+          <div className="flex items-center gap-2">
+            <FileText size={18} className="text-muted" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-ink">Address proof</h3>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            {e.addressProofType || "No proof type provided"}
+          </p>
+          {e.addressProofUrl ? (
+            <a
+              href={e.addressProofUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center rounded-md bg-[#2fb81b] px-4 py-2 text-sm font-medium text-white hover:bg-[#279b18]"
+            >
+              View proof document
+            </a>
+          ) : (
+            <p className="mt-3 text-sm text-muted">No address proof uploaded.</p>
+          )}
+        </section>
+      )}
 
       <div className="mt-auto flex justify-end pt-2">
         <button

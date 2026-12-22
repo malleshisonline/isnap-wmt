@@ -12,6 +12,10 @@ export const loginUser = async ({ email, password }) => {
   return response.data;
 };
 
+// Cache key of the { user, access } answer. AuthContext fills it from the login response,
+// usePermissions reads it.
+export const meQueryKey = (userId) => ["me", userId];
+
 export const getCurrentUser = async () => {
   const response = await api.get(`${AUTH}/me`, noRedirect);
   return response.data;

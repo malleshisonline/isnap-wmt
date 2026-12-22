@@ -10,10 +10,12 @@ import {
   useServiceOptions,
 } from "../hooks/useServices";
 import { useDepartmentLookup } from "../../../teams/departments/hooks/useDepartments";
+import { usePermissions } from "../../../../auth/hooks/usePermissions";
 
 const LIMIT = 10;
 
 export default function ManageServicesPage() {
+  const { can } = usePermissions();
   const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
   const [draftSearch, setDraftSearch] = useState("");
   const [draftStatus, setDraftStatus] = useState("");
@@ -49,7 +51,7 @@ export default function ManageServicesPage() {
       <PageHeader
         title="Manage Services"
         actionLabel="Add Service"
-        actionOnClick={() => setShowAddService(true)}
+        actionOnClick={can("master-data.create") ? () => setShowAddService(true) : undefined}
         actionIcon={CirclePlus}
       />
 
@@ -132,7 +134,7 @@ export default function ManageServicesPage() {
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
           onView={(service) => setDrawer({ service, readOnly: true })}
-          onEdit={(service) => setDrawer({ service, readOnly: false })}
+          onEdit={can("master-data.edit") ? (service) => setDrawer({ service, readOnly: false }) : undefined}
         />
         <Pagination
           page={filters.page}

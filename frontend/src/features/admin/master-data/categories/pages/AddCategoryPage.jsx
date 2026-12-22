@@ -4,10 +4,11 @@ import { errorMessage } from "../../../../../lib/errorMessage";
 import CategoryForm from "../components/CategoryForm";
 import { useCreateCategory } from "../hooks/useCategories";
 import { emptyCategory,toPayload } from "../schemas/categorySchema";
+import { useBasePath } from "../../../../auth/hooks/useBasePath";
 
-const LIST = "/admin/master-data/categories";
 
 export default function AddCategoryPage() {
+  const LIST = `${useBasePath()}/master-data/categories`;
   const navigate = useNavigate();
   const { mutate, isPending, error } = useCreateCategory();
 

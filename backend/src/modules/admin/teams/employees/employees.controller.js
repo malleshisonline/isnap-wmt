@@ -6,9 +6,12 @@ import {
     updateEmployeeStatusService,
 } from './employees.service.js';
 
+// `access` = who is asking and with which scope (set by requirePermission).
+const accessOf = (req) => ({ user: req.user, scope: req.scope });
+
 export const createEmployee = async (req, res, next) => {
     try {
-        const employee = await createEmployeeService(req.validated?.body ?? req.body);
+        const employee = await createEmployeeService(req.validated?.body ?? req.body, accessOf(req));
         res.status(201).json({
             success: true,
             message: 'Employee created successfully. An invite has been sent to their email.',
@@ -21,7 +24,7 @@ export const createEmployee = async (req, res, next) => {
 
 export const getAllEmployees = async (req, res, next) => {
     try {
-        const result = await getAllEmployeesService(req.validated?.query ?? req.query);
+        const result = await getAllEmployeesService(req.validated?.query ?? req.query, accessOf(req));
         res.status(200).json({
             success: true,
             message: 'Employees fetched successfully',
@@ -35,7 +38,7 @@ export const getAllEmployees = async (req, res, next) => {
 
 export const getEmployeeById = async (req, res, next) => {
     try {
-        const employee = await getEmployeeByIdService(req.params.id);
+        const employee = await getEmployeeByIdService(req.params.id, accessOf(req));
         res.status(200).json({
             success: true,
             message: 'Employee fetched successfully',
@@ -50,7 +53,8 @@ export const updateEmployee = async (req, res, next) => {
     try {
         const employee = await updateEmployeeService(
             req.params.id,
-            req.validated?.body ?? req.body
+            req.validated?.body ?? req.body,
+            accessOf(req)
         );
         res.status(200).json({
             success: true,
@@ -66,7 +70,8 @@ export const updateEmployeeStatus = async (req, res, next) => {
     try {
         const employee = await updateEmployeeStatusService(
             req.params.id,
-            (req.validated?.body ?? req.body).status
+            (req.validated?.body ?? req.body).status,
+            accessOf(req)
         );
         res.status(200).json({
             success: true,

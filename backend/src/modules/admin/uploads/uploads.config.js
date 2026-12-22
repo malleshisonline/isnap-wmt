@@ -4,9 +4,13 @@
 // the type name in the URL (POST /uploads/:type) and never any Cloudinary option.
 //
 // To add a new file type later, add one entry here. Nothing else changes.
+//
+// `permissions`: the user needs at least one of them to upload this type.
+// `adminOnly`: only Admin may upload it (ID proofs are Admin-only, CLAUDE.md §6).
 
 export const UPLOAD_TYPES = {
     'profile-photo': {
+        permissions: ['teams.create', 'teams.edit'],
         maxMb: 2,
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
         allowedLabel: 'JPG, PNG or WEBP',
@@ -20,6 +24,7 @@ export const UPLOAD_TYPES = {
     },
 
     'address-proof': {
+        adminOnly: true,
         maxMb: 5,
         mimeTypes: ['image/jpeg', 'image/png', 'application/pdf'],
         allowedLabel: 'JPG, PNG or PDF',
@@ -32,6 +37,7 @@ export const UPLOAD_TYPES = {
         },
     },
     'business-logo': {
+        permissions: ['sellers.create', 'sellers.edit'],
         maxMb: 2,
         mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
         allowedLabel: 'JPG, PNG or WEBP',
@@ -44,6 +50,7 @@ export const UPLOAD_TYPES = {
         },
     },
     'category-csv': {
+        permissions: ['master-data.create', 'master-data.edit'],
         maxMb: 10,
         mimeTypes: [
             'text/csv',

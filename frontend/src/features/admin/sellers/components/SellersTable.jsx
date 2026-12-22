@@ -71,15 +71,19 @@ export default function SellersTable({ sellers, startIndex, loading, menuItems, 
                 <td className="px-3 py-3">
                   <div className="flex items-center justify-center gap-2">
                     <button aria-label={`View ${p.businessName}`} onClick={() => onView(seller)} className={`${action} bg-field text-ink`}><Eye size={16} /></button>
-                    <button aria-label={`Edit ${p.businessName}`} onClick={() => onEdit(seller)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
-                    <button
+                    {onEdit && (
+                      <button aria-label={`Edit ${p.businessName}`} onClick={() => onEdit(seller)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
+                    )}
+                    {onDelete && (
+                      <button
                       aria-label={`Delete ${p.businessName}`}
                       title={canDelete ? "Delete" : "Only sellers who haven't accepted the invitation can be deleted. Suspend instead."}
                       disabled={!canDelete}
                       onClick={() => onDelete(seller)}
                       className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}
                     ><Trash2 size={16} /></button>
-                    <RowMenu items={menuItems(seller)} />
+                    )}
+                    {menuItems && <RowMenu items={menuItems(seller)} />}
                   </div>
                 </td>
               </tr>

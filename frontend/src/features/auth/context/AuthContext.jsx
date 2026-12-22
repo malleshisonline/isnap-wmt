@@ -6,17 +6,28 @@ import {
   useState,
 } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   loginUser,
   getCurrentUser,
   logoutUser,
+  meQueryKey,
 } from "../api/authApi";
 
 const AuthContext = createContext(null);
 
+// Login and /auth/me both return { user, access }. Putting it in the cache that
+// usePermissions reads lets the sidebar render complete, without a second request.
+const rememberAccess = (queryClient, result) => {
+  if (result?.user && result.access) {
+    queryClient.setQueryData(meQueryKey(result.user.id), result);
+  }
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     let cancelled = false;
@@ -34,7 +45,10 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        if (!cancelled) setUser(currentUser);
+        if (!cancelled) {
+          rememberAccess(queryClient, result);
+          setUser(currentUser);
+        }
       } catch (error) {
         if (!cancelled) {
           setUser(null);
@@ -51,7 +65,7 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [queryClient]);
 
   async function login(credentials) {
     const result = await loginUser(credentials);
@@ -64,6 +78,7 @@ export function AuthProvider({ children }) {
       throw new Error("Your account is not active.");
     }
 
+    rememberAccess(queryClient, result);
     setUser(authenticatedUser);
     return authenticatedUser;
   }
