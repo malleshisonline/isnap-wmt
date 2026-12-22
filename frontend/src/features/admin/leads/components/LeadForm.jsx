@@ -1,8 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { FormField, Input, Select, Textarea } from "../../../../components/ui/FormField";
-import { useDepartmentLookup } from "../../teams/departments/hooks/useDepartments";
-import { LEAD_SOURCES, LEAD_STATUSES, leadSchema } from "../schemas/leadSchema";
+import {
+  LEAD_CONTACT_OUTCOMES,
+  LEAD_SOURCES,
+  LEAD_STATUSES,
+  leadSchema,
+} from "../schemas/leadSchema";
 
 const GRID = { 2: "md:grid-cols-2", 3: "md:grid-cols-2 xl:grid-cols-3" };
 
@@ -17,17 +21,35 @@ export default function LeadForm({
   showStatus = false, // edit only
   columns = 3,
 }) {
-  const { register, watch, handleSubmit, formState: { errors } } = useForm({
+  const { register, watch, handleSubmit, setValue, formState: { errors } } = useForm({
     resolver: zodResolver(leadSchema),
     defaultValues,
   });
-  const teams = useDepartmentLookup();
   const source = watch("source");
   const status = watch("status");
+  const contactOutcome = watch("contactOutcome");
 
-  // WON is set by converting the lead to a seller, so it can't be picked or changed here.
-  const isWon = defaultValues.status === "WON";
-  const statusOptions = LEAD_STATUSES.filter((s) => s.value !== "WON" || isWon);
+  const isWon = defaultValues.status === "WON" && status === "WON";
+  const initialStatus = defaultValues.status ?? "NEW";
+  const statusOptions = LEAD_STATUSES.filter(({ value }) => {
+    if (value === status) return true;
+    if (initialStatus === "WON") return false;
+    if (initialStatus === "LOST") return value === "CONTACTED" && status === "CONTACTED";
+    if (value === "NEW") return initialStatus === "NEW" && status === "NEW";
+    if (value === "CONTACTED") return true;
+    return false;
+  });
+  const canMarkAsLost =
+    showStatus &&
+    contactOutcome === "NOT_INTERESTED" &&
+    (status === "CONTACTED" || status === "LOST");
+  const canMarkAsWon =
+    showStatus &&
+    contactOutcome === "INTERESTED" &&
+    (status === "CONTACTED" || status === "WON");
+  const showFollowUpSchedule =
+    !showStatus ||
+    (status === "CONTACTED" && contactOutcome === "FOLLOW_UP_REQUIRED");
 
   return (
     <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col">
@@ -60,28 +82,90 @@ export default function LeadForm({
             <Input id="referredBy" placeholder="Referred By" {...register("referredBy")} />
           </FormField>
         )}
-        <FormField id="followUpDate" label="Follow up date">
-          <div className="grid grid-cols-2 gap-2">
-            <Input id="followUpDate" type="date" {...register("followUpDate")} />
-            <Input type="time" aria-label="Follow up time" {...register("followUpTime")} />
-          </div>
-        </FormField>
-        <FormField id="teamId" label="Team" required error={errors.teamId}>
-          <Select id="teamId" disabled={teams.isPending} {...register("teamId")}>
-            <option value="">
-              {teams.isPending ? "Loading teams..." : teams.data?.length === 0 ? "No teams available" : "Select team"}
-            </option>
-            {teams.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </Select>
-        </FormField>
-
+        {showFollowUpSchedule && (
+          <FormField
+            id="followUpDate"
+            label="Follow-up schedule"
+            required={showStatus}
+            error={errors.followUpDate ?? errors.followUpTime}
+          >
+            <div className="grid grid-cols-2 gap-2">
+              <Input id="followUpDate" type="date" {...register("followUpDate")} />
+              <Input type="time" aria-label="Follow-up time" {...register("followUpTime")} />
+            </div>
+          </FormField>
+        )}
         {showStatus && (
           <FormField id="status" label="Status" error={errors.status}>
-            <Select id="status" disabled={isWon} {...register("status")}>
+            <Select
+              id="status"
+              disabled={isWon}
+              {...register("status")}
+              value={status}
+            >
               {statusOptions.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </Select>
-            {isWon && <p className="mt-1 text-xs text-muted">Won leads are set by converting to a seller.</p>}
+            {status === "WON" && (
+              <p className="mt-1 text-xs text-muted">Ready to convert to a seller.</p>
+            )}
           </FormField>
+        )}
+        {showStatus && status === "CONTACTED" && (
+          <FormField
+            id="contactOutcome"
+            label="Contact outcome"
+            required
+            error={errors.contactOutcome}
+          >
+            <Select id="contactOutcome" {...register("contactOutcome")}>
+              <option value="">Select outcome</option>
+              {LEAD_CONTACT_OUTCOMES.map((outcome) => (
+                <option key={outcome.value} value={outcome.value}>
+                  {outcome.label}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        )}
+        {canMarkAsWon && (
+          <label
+            htmlFor="markAsWon"
+            className="flex cursor-pointer items-center gap-2 text-sm text-ink"
+          >
+            <input
+              id="markAsWon"
+              type="checkbox"
+              checked={status === "WON"}
+              onChange={(event) => {
+                setValue("status", event.target.checked ? "WON" : "CONTACTED", {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+              }}
+              className="size-4 accent-[#3fa535]"
+            />
+            Mark as Won
+          </label>
+        )}
+        {canMarkAsLost && (
+          <label
+            htmlFor="markAsLost"
+            className="flex cursor-pointer items-center gap-2 text-sm text-ink"
+          >
+            <input
+              id="markAsLost"
+              type="checkbox"
+              checked={status === "LOST"}
+              onChange={(event) =>
+                setValue("status", event.target.checked ? "LOST" : "CONTACTED", {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              className="size-4 accent-[#3fa535]"
+            />
+            Mark as Lost
+          </label>
         )}
         {showStatus && status === "LOST" && (
           <FormField id="lostReason" label="Reason for Lost" required error={errors.lostReason} className="md:col-span-full">
@@ -95,7 +179,6 @@ export default function LeadForm({
       </fieldset>
 
       {serverError && <p role="alert" className="mt-4 text-sm text-red-600">{serverError}</p>}
-      {teams.isError && <p role="alert" className="mt-4 text-sm text-red-600">Couldn't load teams.</p>}
 
       <div className="mt-auto flex justify-end gap-3 pt-10">
         <button type="button" onClick={onCancel} className="h-12 min-w-28 cursor-pointer rounded-md border border-line bg-field px-6 text-sm text-ink">

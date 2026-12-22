@@ -7,7 +7,7 @@ import { useAuth } from "../../features/auth/context/AuthContext";
 
 const row = "flex w-full cursor-pointer items-center gap-4 rounded-md px-4 py-3 text-sm";
 const linkClass = ({ isActive }) =>
-  `${row} ${isActive ? "bg-[#3fa535] text-white" : "text-gray-700 hover:bg-green-50"}`;
+  `${row} ${isActive ? "bg-[#3fa535] text-white" : "text-gray-700 hover:bg-green-50 dark:hover:bg-hover"}`;
 
 export default function Sidebar({ onNavigate }) {
   const { user, logout } = useAuth();
@@ -46,7 +46,7 @@ export default function Sidebar({ onNavigate }) {
           return (
             <div key={key}>
               <button
-                className={`${row} text-gray-700 hover:bg-green-50`}
+                className={`${row} text-gray-700 hover:bg-green-50 dark:hover:bg-hover`}
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? null : key)}
               >
@@ -65,7 +65,7 @@ export default function Sidebar({ onNavigate }) {
             </div>
           );
         })}
-        <button className={`${row} text-gray-700 hover:bg-green-50`} onClick={handleLogout}>
+        <button className={`${row} text-gray-700 hover:bg-green-50 dark:hover:bg-hover`} onClick={handleLogout}>
           <LogOut size={18} className="text-[#3fa535]" /> Logout
         </button>
       </nav>
