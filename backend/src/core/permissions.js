@@ -3,12 +3,22 @@ import { prisma } from '../config/db.js';
 const SCOPE_RANK = { OWN: 1, DEPARTMENT: 2, ALL: 3 };
 
 let rolesCache = null;
+let allKeysCache = null; // every permission key, for Admin
 const deptCache = new Map();
 
 // Call after any change to roles, permissions, grants or department modules.
 export const invalidateAccessCache = () => {
   rolesCache = null;
+  allKeysCache = null;
   deptCache.clear();
+};
+
+// Admin gets every permission. Cached because this runs on every Admin request.
+const loadAllKeys = async () => {
+  if (allKeysCache) return allKeysCache;
+  const all = await prisma.permission.findMany({ select: { key: true } });
+  allKeysCache = all.map((p) => p.key);
+  return allKeysCache;
 };
 
 const loadRoles = async () => {
@@ -77,11 +87,11 @@ export const computePermissions = (grants, disabledModules) => {
  */
 export const getEffectivePermissions = async (user) => {
   if (user.role === 'ADMIN') {
-    const all = await prisma.permission.findMany({ select: { key: true } });
+    const keys = await loadAllKeys();
     return {
       isAdmin: true,
       role: { id: null, name: 'Admin' },
-      permissions: new Map(all.map((p) => [p.key, 'ALL'])),
+      permissions: new Map(keys.map((key) => [key, 'ALL'])),
     };
   }
 
@@ -121,6 +131,29 @@ export const requirePermission = (key) => async (req, res, next) => {
     }
 
     req.scope = scope;
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Route guard: 403 unless the user has at least one of the permissions.
+ * req.scope is the widest scope among the ones they have.
+ */
+export const requireAnyPermission = (...keys) => async (req, res, next) => {
+  try {
+    if (!req.user) return res.status(401).json({ message: 'Authentication required.' });
+
+    const { permissions } = await getEffectivePermissions(req.user);
+    const scopes = keys.map((key) => permissions.get(key)).filter(Boolean);
+    if (!scopes.length) {
+      return res
+        .status(403)
+        .json({ message: 'You do not have permission to access this resource.' });
+    }
+
+    req.scope = scopes.reduce((a, b) => (SCOPE_RANK[b] > SCOPE_RANK[a] ? b : a));
     next();
   } catch (error) {
     next(error);

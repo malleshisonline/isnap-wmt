@@ -39,6 +39,17 @@ describe('scopeFor', () => {
     expect(scopeFor(employee, 'EVERYTHING', fields)).toEqual(NOTHING);
   });
 
+  it('builds a nested where for dotted field paths', () => {
+    const nested = {
+      ownerField: 'sellerProfile.managerId',
+      departmentField: 'sellerProfile.lead.departmentId',
+    };
+    expect(scopeFor(employee, 'OWN', nested)).toEqual({ sellerProfile: { managerId: 'e1' } });
+    expect(scopeFor(employee, 'DEPARTMENT', nested)).toEqual({
+      sellerProfile: { lead: { departmentId: 'd1' } },
+    });
+  });
+
   it('matches nothing when the needed field is not configured', () => {
     expect(scopeFor(employee, 'DEPARTMENT', { ownerField: 'assigneeId' })).toEqual(NOTHING);
   });

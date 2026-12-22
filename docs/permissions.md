@@ -45,6 +45,24 @@ const leads = await prisma.lead.findMany({ where });
 - `ownerField` is matched against the user's **employee id**. Pass `ownerIsUser: true` to match the user id instead.
 - Filter inside the query, never after fetching.
 - Return 404 for a single record that is out of scope.
+- `ownerField` and `departmentField` may be dotted paths through relations, e.g. `'sellerProfile.lead.departmentId'`.
+- Put the scope **after** `id` in a `where` (or use `AND: [...]`): when nothing may match it is `{ id: { in: [] } }`, and a later `id` would overwrite it.
+
+## Which routes check which permission
+
+| Routes | Permission | Scope (`OWN` / `DEPARTMENT`) |
+|---|---|---|
+| `/leads` GET, POST, PATCH, DELETE | `leads.view` / `create` / `edit` / `delete` | OWN = leads the user created (`createdById`); DEPARTMENT = `departmentId`. Without ALL a user can only create or move leads into their own department. |
+| `/sellers` GET, POST, PATCH (incl. `/:id/status`), DELETE | `sellers.view` / `create` / `edit` / `delete` | OWN = sellers they manage (`sellerProfile.managerId`); DEPARTMENT = sellers converted from a lead of their department. Without ALL a new seller must come from a lead of their department. |
+| `/teams/employees` GET, POST, PATCH; `PATCH /:id/status` | `teams.view` / `create` / `edit`; status = `teams.delete` | OWN = their own record; DEPARTMENT = their department. ID proofs are never returned to non-admins. Only Admin can set designation (Manager) or ID proofs. |
+| `/teams/departments` GET, POST, PATCH, DELETE | `teams.view` / `create` / `edit` / `delete` | OWN and DEPARTMENT both = their own department. Create and delete need ALL. Only Admin can change the manager. |
+| `/teams/department-options` | any staff account | id + name only, for dropdowns |
+| `/master-data/*` | GET = `master-data.view`, POST = `create`, PATCH = `edit`, DELETE = `delete` | none (global data) |
+| `POST /uploads/:type` | set per type in `uploads.config.js` (`permissions` / `adminOnly`) | n/a |
+| `/roles`, `/permissions`, `/access`, `/admin/*` | Admin only | n/a |
+
+A record outside the user's scope returns **404**, not 403, so its existence doesn't leak.
+`backend/src/core/permission-matrix.test.js` checks every row above for every role. Add a row when you add an endpoint.
 
 ## Adding a permission
 
@@ -63,6 +81,13 @@ const { can, scopeOf } = usePermissions();
 ```
 
 This only shows or hides UI. The API checks permissions again on every request.
+
+- The sidebar is one staff menu (`config/navigation.js`) filtered by permission; never add per-role menus.
+  `adminOnly: true` marks Admin-only items.
+- Staff pages are registered for every staff role (`/manager/leads`, `/employee/leads`…). `PermissionGate`
+  blocks a page the user can't open; "add" pages need the create permission (`permissionForPath`).
+- Build links with `useBasePath()` (`${base}/leads`), not `/admin/...`.
+- Tables show Edit / Delete only when the page passes `onEdit` / `onDelete`; pass them only when `can(...)` allows.
 
 ## Admin API (Admin only, every change is audit-logged)
 

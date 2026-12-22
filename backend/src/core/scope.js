@@ -5,8 +5,17 @@
  *   ALL        → no limit
  * Spread it into the query's where so filtering happens in the database.
  * A user with no employee or department record gets a condition that matches nothing.
+ *
+ * A field may be a dotted path through relations, e.g. 'sellerProfile.lead.departmentId'
+ * becomes { sellerProfile: { lead: { departmentId: value } } }.
  */
 const NOTHING = { id: { in: [] } };
+
+const nest = (path, value) =>
+  path
+    .split('.')
+    .reverse()
+    .reduce((inner, key) => ({ [key]: inner }), value);
 
 export const scopeFor = (
   user,
@@ -17,13 +26,13 @@ export const scopeFor = (
 
   if (scope === 'DEPARTMENT') {
     if (!departmentField || !user.departmentId) return NOTHING;
-    return { [departmentField]: user.departmentId };
+    return nest(departmentField, user.departmentId);
   }
 
   if (scope === 'OWN') {
     const ownerId = ownerIsUser ? user.id : user.employeeId;
     if (!ownerField || !ownerId) return NOTHING;
-    return { [ownerField]: ownerId };
+    return nest(ownerField, ownerId);
   }
 
   return NOTHING;

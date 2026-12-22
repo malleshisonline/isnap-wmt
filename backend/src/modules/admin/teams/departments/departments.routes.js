@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { validate } from "../../../../middlewares/validate.middleware.js";
-import requireAuth from "../../../../middlewares/requireAuth.js";
-import requireRole from "../../../../middlewares/requireRole.js";
+import { requirePermission } from "../../../../core/permissions.js";
 import {
     createDepartment,
     getAllDepartments,
@@ -18,18 +17,18 @@ import {
 
 const router = Router();
 
-router.use(requireAuth, requireRole("ADMIN"));
-
-router.post("/", validate(createDepartmentSchema), createDepartment);
-router.get("/", validate(listDepartmentsQuerySchema, "query"), getAllDepartments);
-router.get("/:id", validate(departmentIdParamSchema, "params"), getDepartmentById);
+// requireAuth runs in teams.routes.js; each action checks its teams.* permission here.
+router.post("/", requirePermission("teams.create"), validate(createDepartmentSchema), createDepartment);
+router.get("/", requirePermission("teams.view"), validate(listDepartmentsQuerySchema, "query"), getAllDepartments);
+router.get("/:id", requirePermission("teams.view"), validate(departmentIdParamSchema, "params"), getDepartmentById);
 router.patch(
     "/:id",
+    requirePermission("teams.edit"),
     validate(departmentIdParamSchema, "params"),
     validate(updateDepartmentSchema),
     updateDepartment,
 );
-router.delete("/:id", validate(departmentIdParamSchema, "params"), deleteDepartment);
+router.delete("/:id", requirePermission("teams.delete"), validate(departmentIdParamSchema, "params"), deleteDepartment);
 
 
 export default router;
