@@ -1,7 +1,17 @@
 import crypto from "crypto";
 import { prisma } from "../config/db.js";
+import { env } from "../config/env.js";
 
 export const INVITATION_EXPIRY_HOURS = 24;
+
+// The one place that builds the "set your password" link, for sellers and staff alike.
+// env.clientUrl is the parsed origin, so a FRONTEND_URL with a trailing slash can't
+// produce "//accept-invitation" (React Router sends that to the login page).
+export function buildInvitationUrl(token) {
+  const url = new URL("/accept-invitation", env.clientUrl);
+  url.searchParams.set("token", token);
+  return url.toString();
+}
 
 function generateInvitationToken() {
   return crypto.randomBytes(32).toString("hex");
