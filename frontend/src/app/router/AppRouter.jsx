@@ -13,6 +13,7 @@ import DashboardLayout from "../../layouts/DashboardLayout";
 import ForgotPasswordPage from "../../features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../../features/auth/pages/ResetPasswordPage";
 import ManageLeadsPage from "../../features/admin/pages/ManageLeadsPage";
+import { StatusLeadsPage } from "../../features/admin/pages/ManageLeadsPage";
 import ImportLeadsPage from "../../features/admin/pages/ImportLeadsPage";
 import AddLeadPage from "../../features/admin/leads/components/AddLeadPage";
 import ManageSellersPage from "../../features/admin/pages/ManageSellersPage";
@@ -66,6 +67,7 @@ export default function AppRouter() {
             {role !== "SELLER" && (
               <>
                 <Route path="leads" element={<ManageLeadsPage />} />
+                <Route path="leads/:status" element={<StatusLeadsPage />} />
                 <Route
                   path="leads/all-leads"
                   element={<Navigate to={`/${role.toLowerCase()}/leads`} replace />}

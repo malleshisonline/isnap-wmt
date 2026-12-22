@@ -5,7 +5,13 @@ import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound, ShieldCheck
 // Items with neither (dashboard, notifications, password) are always available.
 const dashboard = { label: "Dashboard", icon: LayoutGrid, path: "dashboard" };
 const master = { label: "Master Data", icon: Users, children: ["Services", "States", "Categories"], permission: "master-data.view" };
-const leads = { label: "Leads", icon: FileText, path: "leads", permission: "leads.view" };
+// Sub-menu by status (from #31); each opens /<role>/leads/<status>, and "All Leads" redirects to /leads.
+const leads = {
+  label: "Leads",
+  icon: FileText,
+  children: ["All Leads", "New", "Contacted", "Lost", "Won"],
+  permission: "leads.view",
+};
 const sellers = { label: "Sellers", icon: Users, path: "sellers", permission: "sellers.view" };
 const teams = { label: "Teams", icon: FileText, children: ["Departments", "Employees"], permission: "teams.view" };
 const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", "Add Task"], permission: "tasks.view" };

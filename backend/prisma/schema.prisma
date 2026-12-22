@@ -207,9 +207,14 @@ model PasswordResetToken {
 enum LeadStatus {
   NEW
   CONTACTED
-  FOLLOW_UP
-  WON // set only by conversion to seller
+  WON
   LOST
+}
+
+enum LeadContactOutcome {
+  INTERESTED
+  NOT_INTERESTED
+  FOLLOW_UP_REQUIRED
 }
 
 enum LeadSource {
@@ -232,10 +237,11 @@ model Lead {
   referredBy   String?
   details      String?
 
-  status      LeadStatus @default(NEW)
-  followUpAt  DateTime?
-  lostReason  String?
-  convertedAt DateTime?
+  status         LeadStatus          @default(NEW)
+  contactOutcome LeadContactOutcome?
+  followUpAt     DateTime?
+  lostReason     String?
+  convertedAt    DateTime?
 
   assignedToId String?
   assignedTo   Employee? @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)

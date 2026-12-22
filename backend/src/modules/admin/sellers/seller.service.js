@@ -85,7 +85,13 @@ const assertLeadAvailable = async (leadId, access) => {
 
   const lead = await prisma.lead.findUnique({
     where: { id: leadId },
-    select: { id: true, status: true, assignedTo: { select: { departmentId: true } } },
+select: {
+      id: true,
+      status: true,
+      contactOutcome: true,
+      assignedTo: { select: { departmentId: true } },
+    },
+
   });
   if (!lead) throw httpError(400, "The selected client (lead) does not exist.");
   if (!hasFullScope(access) && lead.assignedTo?.departmentId !== access.user.departmentId) {
@@ -93,6 +99,9 @@ const assertLeadAvailable = async (leadId, access) => {
   }
   if (lead.status === "LOST")
     throw httpError(400, "A lost lead cannot be converted to a seller.");
+  if (lead.status !== "WON" || lead.contactOutcome !== "INTERESTED") {
+    throw httpError(400, "Only Won leads can be converted to a seller.");
+  }
 
   const linked = await prisma.sellerProfile.findUnique({
     where: { leadId },
@@ -161,6 +170,14 @@ export const createSeller = async (data, logoFile, access) => {
     });
 
     if (leadId) {
+      const lead = await tx.lead.findUnique({
+        where: { id: leadId },
+        select: { status: true, contactOutcome: true },
+      });
+      if (lead?.status !== "WON" || lead.contactOutcome !== "INTERESTED") {
+        throw httpError(400, "Only Won leads can be converted to a seller.");
+      }
+
       await tx.lead.update({
         where: { id: leadId },
         data: { status: "WON", convertedAt: new Date() },
@@ -313,7 +330,11 @@ export const deleteSeller = async (id, access) => {
     if (seller.sellerProfile?.leadId) {
       await tx.lead.update({
         where: { id: seller.sellerProfile.leadId },
-        data: { status: "FOLLOW_UP", convertedAt: null },
+        data: {
+          status: "CONTACTED",
+          contactOutcome: "FOLLOW_UP_REQUIRED",
+          convertedAt: null,
+        },
       });
     }
   });
