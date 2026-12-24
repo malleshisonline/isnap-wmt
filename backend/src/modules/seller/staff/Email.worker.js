@@ -1,0 +1,58 @@
+import crypto from "node:crypto";
+import { prisma } from "../../../config/db.js"; // adjust to your path
+import sendInvitationEmail from "../../../services/email.service.js";
+
+export async function createInviteLink(userId) {
+  const token = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  await prisma.$transaction([
+    prisma.emailVerificationToken.updateMany({
+      where: { userId, usedAt: null },
+      data: { usedAt: new Date() },
+    }),
+    prisma.emailVerificationToken.create({
+      data: { userId, tokenHash, expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000) },
+    }),
+  ]);
+  return `${process.env.FRONTEND_URL}/onboarding/start#token=${token}`;
+}
+
+export async function sendPending() {
+  const jobs = await prisma.emailOutbox.findMany({
+    where: { sentAt: null, attempts: { lt: 5 }, template: "SELLER_INVITE" },
+    orderBy: { createdAt: "asc" },
+    take: 10,
+  });
+  for (const job of jobs) {
+    try {
+      const link = await createInviteLink(job.data.userId);
+      await sendInvitationEmail({ email: job.to, name: "Seller", invitationUrl: link });
+      await prisma.emailOutbox.update({ where: { id: job.id }, data: { sentAt: new Date(), lastError: null } });
+    } catch (err) {
+      await prisma.emailOutbox.update({
+        where: { id: job.id },
+        data: { attempts: { increment: 1 }, lastError: String(err.message) },
+      });
+    }
+  }
+}
+
+// Run in one server process only, or emails can be sent twice
+export function processEmailOutbox() {
+  let busy = false;
+  setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await sendPending();
+    } catch (err) {
+      console.error("Email worker:", err.message);
+    } finally {
+      busy = false;
+    }
+  }, 15000);
+}
+
+export function startEmailWorker() {
+  setInterval(processEmailOutbox, 15000);
+}
