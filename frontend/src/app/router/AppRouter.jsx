@@ -36,6 +36,9 @@ import DepartmentModulesPage from "../../features/admin/access-control/pages/Dep
 import ManageMarketplacesPage from "../../features/admin/master-data/marketplaces/pages/ManageMarketplacesPage";
 import ManageServiceGroupsPage from "../../features/admin/master-data/service-groups/pages/ManageServiceGroupsPage";
 import OnboardingStartPage from "../../features/seller/onBoarding/pages/OnboardingStartPage";
+import OnboardingGuard from "../../features/seller/onBoarding/components/OnboardingGuard";
+import BusinessInfoPage from "../../features/seller/onBoarding/pages/BusinessInfoPage";
+import SelectServicesPage from "../../features/seller/onBoarding/pages/SelectServicesPage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
@@ -61,6 +64,14 @@ export default function AppRouter() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
       <Route path="/onboarding/start" element={<OnboardingStartPage />} />
+      <Route path="/onboarding" element={<OnboardingGuard />}>
+        <Route path="business-info" element={<BusinessInfoPage />} />
+        <Route path="services" element={<SelectServicesPage />} />
+        <Route path="contract" element={<p>Contract (coming next)</p>} />
+        <Route path="payment" element={<p>Payment (coming next)</p>} />
+        <Route path="completion" element={<p>Onboarding complete</p>} />
+      </Route>
+
       {Object.keys(ROLE_ROUTES).map((role) => (
         <Route key={role} element={<ProtectedRoute allowedRole={role} />}>
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
