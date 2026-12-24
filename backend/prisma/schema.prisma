@@ -38,27 +38,38 @@ model User {
   employee      Employee? // replaces teamMember + teamManager
 
   leadsCreated Lead[] // Lead.createdBy
+
+  // Seller onboarding
+  onboardingsCreated SellerOnboarding[] @relation("OnboardingCreatedBy")
+  onboardingActions  OnboardingEvent[]  @relation("OnboardingActor")
+  paymentsReviewed   Payment[]          @relation("PaymentReviewer")
 }
 
 model SellerProfile {
   id     String @id @default(cuid())
   userId String @unique
 
-  // Business information
-  businessName     String
-  sellerName       String
-  mobileNumber     String
-  contactEmail     String
-  spocName         String
-  spocMobileNumber String
+  // Entered by Admin / Sales Manager
+  sellerName   String
+  mobileNumber String
+  contactEmail String
+
+  // Business information (filled by the seller during onboarding)
+  businessName     String?
+  businessType     String?
+  spocName         String?
+  spocMobileNumber String?
+  panNumber        String?
 
   // Business address
-  state           String
-  city            String
-  gstNumber       String          @unique
+  state           String?
+  city            String?
+  pincode         String?
+  gstNumber       String?         @unique
   referredBy      String?
   address         String?
   businessLogoUrl String?
+  businessLogoPublicId  String?
   services        SellerService[]
 
   // Contract tracking
@@ -75,6 +86,8 @@ model SellerProfile {
   // Lead this seller was converted from
   leadId String? @unique
   lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  onboarding SellerOnboarding?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -258,7 +271,9 @@ model Service {
   name            String          @unique
   serviceCode     String          @unique
   description     String?
+  conditions      String?
   defaultCost     Decimal?        @db.Decimal(12, 2)
+  taxRate         Decimal?        @db.Decimal(5, 2)
   defaultDuration String?
   defaultDays     Int?
   status          MasterStatus    @default(ACTIVE)
@@ -275,7 +290,9 @@ model SellerService {
   id              String   @id @default(cuid())
   sellerProfileId String
   serviceId       String
+  serviceName     String? // copy taken at selection time
   cost            Decimal  @db.Decimal(12, 2)
+  taxRate         Decimal? @db.Decimal(5, 2)
   duration        String
   noOfDays        Int
   createdAt       DateTime @default(now())
@@ -318,4 +335,154 @@ model Category {
   updatedAt DateTime @updatedAt
 
   @@index([status])
+}
+
+// ---------------- Seller onboarding ----------------
+
+enum OnboardingStatus {
+  INVITED
+  BUSINESS_INFO
+  SERVICE_SELECTION
+  AGREEMENT_PENDING
+  PAYMENT_PENDING
+  PAYMENT_UNDER_REVIEW
+  PASSWORD_PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum AgreementStatus {
+  PENDING
+  SIGNED
+  VOID
+}
+
+enum PaymentStatus {
+  CREATED
+  FAILED
+  CAPTURED
+  APPROVED
+  REJECTED
+  REFUNDED
+}
+
+model SellerOnboarding {
+  id              String           @id @default(cuid())
+  sellerProfileId String           @unique
+  status          OnboardingStatus @default(INVITED)
+  createdById     String
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  lastActivityAt  DateTime         @default(now())
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  sellerProfile SellerProfile     @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
+  createdBy     User              @relation("OnboardingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  events        OnboardingEvent[]
+  agreements    Agreement[]
+
+  @@index([status])
+  @@index([createdById])
+}
+
+model OnboardingEvent {
+  id           String            @id @default(cuid())
+  onboardingId String
+  fromStatus   OnboardingStatus?
+  toStatus     OnboardingStatus
+  actorId      String? // null = seller or system
+  note         String?
+  createdAt    DateTime          @default(now())
+
+  onboarding SellerOnboarding @relation(fields: [onboardingId], references: [id], onDelete: Restrict)
+  actor      User?            @relation("OnboardingActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([onboardingId])
+}
+
+model AgreementTemplate {
+  id          String      @id @default(cuid())
+  version     Int         @unique
+  title       String
+  body        String
+  publishedAt DateTime?
+  createdAt   DateTime    @default(now())
+  agreements  Agreement[]
+}
+
+model Agreement {
+  id           String          @id @default(cuid())
+  onboardingId String
+  templateId   String
+  status       AgreementStatus @default(PENDING)
+  // Set to onboardingId while PENDING or SIGNED, null when VOID.
+  // This allows only one live agreement per onboarding.
+  activeKey    String?         @unique
+  content      String
+  contentHash  String
+  totalAmount  Decimal         @db.Decimal(12, 2)
+
+  signerName String?
+  signedAt   DateTime?
+  signerIp   String?
+  userAgent  String?
+
+  otpHash      String?
+  otpExpiresAt DateTime?
+  otpAttempts  Int       @default(0)
+
+  pdfPublicId String?
+  createdAt   DateTime @default(now())
+
+  onboarding SellerOnboarding  @relation(fields: [onboardingId], references: [id], onDelete: Restrict)
+  template   AgreementTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  payments   Payment[]
+
+  @@index([onboardingId])
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  agreementId      String
+  amount           Decimal       @db.Decimal(12, 2)
+  currency         String        @default("INR")
+  status           PaymentStatus @default(CREATED)
+  gatewayOrderId   String        @unique
+  gatewayPaymentId String?       @unique
+  capturedAt       DateTime?
+  reviewedById     String?
+  reviewedAt       DateTime?
+  reviewNote       String?
+  refundReference  String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  agreement  Agreement @relation(fields: [agreementId], references: [id], onDelete: Restrict)
+  reviewedBy User?     @relation("PaymentReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([agreementId])
+  @@index([status])
+}
+
+model PaymentWebhookEvent {
+  id          String    @id // gateway event id
+  type        String
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model EmailOutbox {
+  id        String    @id @default(cuid())
+  to        String
+  template  String
+  data      Json
+  attempts  Int       @default(0)
+  lastError String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([sentAt])
 }

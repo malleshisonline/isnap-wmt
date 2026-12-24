@@ -1,0 +1,78 @@
+import { businessSchema, emailSchema, tokenSchema, servicesSchema } from "./onboarding.validation.js";
+import * as service from "./onboarding.service.js";
+import { exchangeToken, requestNewLink } from "./onboarding.service.js";
+import { processEmailOutbox } from "../../../jobs/email.worker.js"; // adjust to your path
+
+export async function startSession(req, res, next) {
+  try {
+    const parsed = tokenSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid link" });
+
+    const { onboardingId, status } = await exchangeToken(parsed.data.token);
+
+    // New session with no userId, so it cannot reach logged-in routes
+    req.session.regenerate((err) => {
+      if (err) return next(err);
+      req.session.onboardingId = onboardingId;
+      res.json({ data: { status } });
+    });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ message: err.message });
+    next(err);
+  }
+}
+
+export async function requestLink(req, res, next) {
+  try {
+    const parsed = emailSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Enter a valid email" });
+
+    await requestNewLink(parsed.data.email);
+    processEmailOutbox(); // no await
+    res.json({ message: "If an onboarding is pending, a new link has been sent" });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function getMe(req, res) {
+  const { status, sellerProfile } = req.onboarding;
+  res.json({ data: { status, profile: sellerProfile } });
+}
+
+export async function saveBusiness(req, res, next) {
+  try {
+    const parsed = businessSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
+    }
+    const data = await service.saveBusiness(req.onboarding, parsed.data);
+    res.json({ data });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ message: err.message });
+    next(err);
+  }
+}
+
+export async function listServices(req, res, next) {
+  try {
+    res.json({ data: await service.listServices(req.onboarding) });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ message: err.message });
+    next(err);
+  }
+}
+
+export async function saveServices(req, res, next) {
+  try {
+    const parsed = servicesSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
+    }
+    const data = await service.saveServices(req.onboarding, parsed.data.serviceIds);
+    res.json({ data });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ message: err.message });
+    next(err);
+  }
+}
