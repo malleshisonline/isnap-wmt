@@ -4,7 +4,7 @@ import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound, ShieldCheck
 // `adminOnly`: only Admin sees it (access control, and reports until they get a permission).
 // Items with neither (dashboard, notifications, password) are always available.
 const dashboard = { label: "Dashboard", icon: LayoutGrid, path: "dashboard" };
-const master = { label: "Master Data", icon: Users, children: ["Services", "States", "Categories"], permission: "master-data.view" };
+const master = { label: "Master Data", icon: Users, children: ["Services", "Service Groups", "Marketplaces", "States", "Categories"], permission: "master-data.view" };
 // Sub-menu by status (from #31); each opens /<role>/leads/<status>, and "All Leads" redirects to /leads.
 const leads = {
   label: "Leads",

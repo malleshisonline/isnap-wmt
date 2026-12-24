@@ -4,37 +4,22 @@ import { validate } from "../../../../middlewares/validate.middleware.js";
 import {
   createServiceSchema,
   updateServiceSchema,
-  updateServiceStatusSchema,
   listServicesQuerySchema,
-  serviceIdParamSchema,
+  pricePreviewSchema,
 } from "./services.validation.js";
+import { idParamSchema, statusSchema } from "../catalogue.shared.js";
 
 const router = Router();
-
+const id = validate(idParamSchema, "params");
 
 router.post("/", validate(createServiceSchema), controller.createService);
-
 router.get("/", validate(listServicesQuerySchema, "query"), controller.listServices);
-
-// Must be declared before "/:id", otherwise "options" is read as an id
+// Must stay above "/:id"
 router.get("/options", controller.listServiceOptions);
-
-router.get("/:id", validate(serviceIdParamSchema, "params"), controller.getService);
-
-router.patch(
-  "/:id",
-  validate(serviceIdParamSchema, "params"),
-  validate(updateServiceSchema),
-  controller.updateService,
-);
-
-router.patch(
-  "/:id/status",
-  validate(serviceIdParamSchema, "params"),
-  validate(updateServiceStatusSchema),
-  controller.updateServiceStatus,
-);
-
-router.delete("/:id", validate(serviceIdParamSchema, "params"), controller.deleteService);
+router.get("/:id", id, controller.getService);
+router.patch("/:id", id, validate(updateServiceSchema), controller.updateService);
+router.patch("/:id/status", id, validate(statusSchema), controller.updateServiceStatus);
+router.post("/:id/price-preview", id, validate(pricePreviewSchema), controller.previewPrice);
+router.delete("/:id", id, controller.deleteService);
 
 export default router;

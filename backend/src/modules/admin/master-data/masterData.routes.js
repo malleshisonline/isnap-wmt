@@ -1,9 +1,11 @@
 import { Router } from "express";
 import requireAuth from "../../../middlewares/requireAuth.js";
 import { requirePermission } from "../../../core/permissions.js";
-import servicesRoutes from "../../admin/master-data/services/services.routes.js"
 import statesRoutes from "../../admin/master-data/states/states.routes.js"
 import categoriesRoutes from "../../admin/master-data/categories/categories.routes.js"
+import marketplaceRoutes from "../master-data/marketplaces/marketplaces.routes.js"
+import serviceRoutes from "../master-data/services/services.routes.js"
+import serviceGroupRoutes from "../master-data/service-groups/service-groups.routes.js"
 
 const router = Router();
 
@@ -26,8 +28,11 @@ const requireMasterDataPermission = (req, res, next) => {
 
 router.use(requireAuth, requireMasterDataPermission);
 
-router.use("/services", servicesRoutes);
+// router.use("/services", servicesRoutes);
 router.use("/states", statesRoutes);
 router.use("/categories", categoriesRoutes);
+router.use("/marketplaces", marketplaceRoutes);
+router.use("/service-groups", serviceGroupRoutes);
+router.use("/services", serviceRoutes);
 
 export default router;

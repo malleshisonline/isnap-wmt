@@ -1,62 +1,66 @@
 import { z } from "zod";
-import { emptyToUndefined } from "../../../../utils/zod.helpers.js";
+import {
+  text, code, nullable, money, sortOrder, listQueryShape, optionalQuery, requireFields,
+} from "../catalogue.shared.js";
 
-const text = (label) => z.string().trim().min(1, `${label} is required`);
+const PRICING_MODELS = ["FIXED", "TIERED", "QUOTE"];
+const productCount = nullable(z.coerce.number().int().min(1));
 
-const serviceFields = {
-  name: text("Service name"),
-  serviceCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(
-      /^[A-Z0-9_-]{2,20}$/,
-      "Service code must be 2-20 characters: letters, numbers, - or _",
-    ),
-  departmentId: text("Department"),
-  description: z.string().trim().nullable().optional(),
-  defaultCost: z.coerce
-    .number()
-    .nonnegative("Default cost must be 0 or more")
-    .nullable()
-    .optional(),
-  defaultDuration: z.string().trim().nullable().optional(),
-  defaultDays: z.coerce
-    .number()
-    .int()
-    .positive("Default days must be at least 1")
-    .nullable()
-    .optional(),
-};
-
-export const createServiceSchema = z.object(serviceFields).strict();
-
-export const updateServiceSchema = z
-  .object(serviceFields)
-  .partial()
-  .strict()
-  .refine((data) => Object.keys(data).length > 0, {
-    message: "Provide at least one field to update",
-  });
-
-export const updateServiceStatusSchema = z
-  .object({ status: z.enum(["ACTIVE", "INACTIVE"]) })
+const tier = z
+  .object({
+    label: z.string().trim().optional(),
+    minProducts: productCount.optional(),
+    maxProducts: productCount.optional(),
+    basePrice: money.optional(),
+    extraMarketplacePrice: money.optional(),
+    isCustomQuote: z.boolean().default(false),
+  })
   .strict();
 
-const optional = (schema) => z.preprocess(emptyToUndefined, schema.optional());
+const duration = z
+  .object({
+    months: z.coerce.number().int().min(1).max(120),
+    label: z.string().trim().optional(),
+    priceFactor: z.coerce.number().positive().max(999).default(1),
+    isDefault: z.boolean().default(false),
+  })
+  .strict();
+
+// No defaults at this level, so a partial update never overwrites saved values
+const fields = {
+  name: text("Service name"),
+  serviceCode: code("Service code"),
+  description: nullable(z.string().trim()).optional(),
+  groupId: text("Service group"),
+  departmentId: text("Department"),
+  sortOrder: sortOrder.optional(),
+  pricingModel: z.enum(PRICING_MODELS),
+  fromPrice: money.optional(),
+  needsMarketplaces: z.boolean().optional(),
+  marketplaceIds: z.array(text("Marketplace")).optional(),
+  priceTiers: z.array(tier).max(20).optional(),
+  durations: z.array(duration).max(12).optional(),
+};
+
+export const createServiceSchema = z.object(fields).strict();
+
+export const updateServiceSchema = z
+  .object(fields)
+  .partial()
+  .strict()
+  .refine(requireFields, { message: "Provide at least one field to update" });
 
 export const listServicesQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(10),
-  search: z.string().trim().optional(),
-  status: z.preprocess(
-    (v) =>
-      typeof v === "string" && v.trim() ? v.trim().toUpperCase() : undefined,
-    z.enum(["ACTIVE", "INACTIVE"]).optional(),
-  ),
-  departmentId: z.string().trim().optional(),
+  ...listQueryShape,
+  departmentId: optionalQuery(z.string()),
+  groupId: optionalQuery(z.string()),
+  pricingModel: optionalQuery(z.enum(PRICING_MODELS)),
 });
 
-export const serviceIdParamSchema = z.object({
-  id: z.string().trim().min(1, "Service id is required"),
-});
+export const pricePreviewSchema = z
+  .object({
+    tierId: z.string().trim().optional(),
+    marketplaceIds: z.array(text("Marketplace")).default([]),
+    durationMonths: z.coerce.number().int().positive().optional(),
+  })
+  .strict();

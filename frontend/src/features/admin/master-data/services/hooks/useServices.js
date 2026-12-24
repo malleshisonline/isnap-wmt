@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createService, getServices, getTeams, updateService } from "../api/servicesApi";
+import { createService, getServices, getTeams, updateService, updateServiceStatus } from "../api/servicesApi";
 
 export const useServiceOptions = (params) =>
   useQuery({
@@ -24,6 +24,7 @@ function useServiceMutation(mutationFn) {
 
 export const useCreateService = () => useServiceMutation(createService);
 export const useUpdateService = () => useServiceMutation(updateService);
+export const useServiceStatus = () => useServiceMutation(updateServiceStatus);
 
 export const serviceErrorMessage = (error, fallback = "Something went wrong. Try again.") =>
   error?.response?.data?.message ?? fallback;

@@ -33,6 +33,9 @@ import RolesPage from "../../features/admin/access-control/pages/RolesPage";
 import PermissionsPage from "../../features/admin/access-control/pages/PermissionsPage";
 import UserRolesPage from "../../features/admin/access-control/pages/UserRolesPage";
 import DepartmentModulesPage from "../../features/admin/access-control/pages/DepartmentModulesPage";
+import ManageMarketplacesPage from "../../features/admin/master-data/marketplaces/pages/ManageMarketplacesPage";
+import ManageServiceGroupsPage from "../../features/admin/master-data/service-groups/pages/ManageServiceGroupsPage";
+import OnboardingStartPage from "../../features/seller/onBoarding/pages/OnboardingStartPage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
@@ -56,69 +59,103 @@ export default function AppRouter() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/accept-invitation" element={<AcceptInvitationPage/>}/>
+      <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
+      <Route path="/onboarding/start" element={<OnboardingStartPage />} />
       {Object.keys(ROLE_ROUTES).map((role) => (
         <Route key={role} element={<ProtectedRoute allowedRole={role} />}>
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
             <Route element={<PermissionGate />}>
-            <Route path="dashboard" element={<DashboardPage />} />
-            {/* Staff pages exist for every staff role; PermissionGate blocks the ones the
+              <Route path="dashboard" element={<DashboardPage />} />
+              {/* Staff pages exist for every staff role; PermissionGate blocks the ones the
                 user's permissions don't allow, and the API checks again on every request. */}
-            {role !== "SELLER" && (
-              <>
-                <Route path="leads" element={<ManageLeadsPage />} />
-                <Route path="leads/:status" element={<StatusLeadsPage />} />
-                <Route
-                  path="leads/all-leads"
-                  element={<Navigate to={`/${role.toLowerCase()}/leads`} replace />}
-                />
-                <Route path="leads/add-lead" element={<AddLeadPage />} />
-                <Route path="leads/import" element={<ImportLeadsPage />} />
-                <Route path="sellers" element={<ManageSellersPage />} />
-                <Route
-                  path="sellers/sellers"
-                  element={<Navigate to={`/${role.toLowerCase()}/sellers`} replace />}
-                />
-                <Route
-                  path="sellers/all-sellers"
-                  element={<Navigate to={`/${role.toLowerCase()}/sellers`} replace />}
-                />
-                <Route path="sellers/add-seller" element={<AddSellerPage />} />
-                <Route path="master-data" element={<ManageMasterData />}>
-                  <Route index element={<Navigate to="services" replace />} />
-                  <Route path="services" element={<ManageServicesPage />} />
-                  <Route path="states" element={<ManageStatesPage />} />
-                  <Route path="categories" element={<ManageCategoriesPage/>}/>
-                  <Route path="categories/add" element={<AddCategoryPage/>}/>
-
-
-                </Route>
-                <Route path="teams" element={<ManageTeamsPage/>}>
-                <Route index element={<Navigate to="departments" replace/>}/>
-                <Route path="departments" element={<ManageDepartmentsPage/>}/>
-                <Route path="department/add" element={<AddDepartmentPage/>}/>
-                <Route path="employees" element={<ManageEmployeesPage/>}/>
-                <Route path="employees/add" element={<AddEmployeePage/>}/>
-                </Route>
-              </>
-            )}
-            {/* Access control manages access itself, so it stays Admin-only. */}
-            {role === "ADMIN" && (
-              <>
-                <Route path="access-control">
-                  <Route index element={<Navigate to="roles" replace />} />
-                  <Route path="roles" element={<RolesPage />} />
-                  <Route path="permissions" element={<PermissionsPage />} />
-                  <Route path="user-roles" element={<UserRolesPage />} />
-                  <Route path="department-modules" element={<DepartmentModulesPage />} />
-                </Route>
-              </>
-            )}
-            {/* Sidebar pages you haven't built yet */}
-            <Route
-              path="*"
-              element={<p className="p-4">Page coming soon.</p>}
-            />
+              {role !== "SELLER" && (
+                <>
+                  <Route path="leads" element={<ManageLeadsPage />} />
+                  <Route path="leads/:status" element={<StatusLeadsPage />} />
+                  <Route
+                    path="leads/all-leads"
+                    element={
+                      <Navigate to={`/${role.toLowerCase()}/leads`} replace />
+                    }
+                  />
+                  <Route path="leads/add-lead" element={<AddLeadPage />} />
+                  <Route path="leads/import" element={<ImportLeadsPage />} />
+                  <Route path="sellers" element={<ManageSellersPage />} />
+                  <Route
+                    path="sellers/sellers"
+                    element={
+                      <Navigate to={`/${role.toLowerCase()}/sellers`} replace />
+                    }
+                  />
+                  <Route
+                    path="sellers/all-sellers"
+                    element={
+                      <Navigate to={`/${role.toLowerCase()}/sellers`} replace />
+                    }
+                  />
+                  <Route
+                    path="sellers/add-seller"
+                    element={<AddSellerPage />}
+                  />
+                  <Route path="master-data" element={<ManageMasterData />}>
+                    <Route index element={<Navigate to="services" replace />} />
+                    <Route path="services" element={<ManageServicesPage />} />
+                    <Route path="states" element={<ManageStatesPage />} />
+                    <Route
+                      path="categories"
+                      element={<ManageCategoriesPage />}
+                    />
+                    <Route
+                      path="categories/add"
+                      element={<AddCategoryPage />}
+                    />
+                    <Route
+                      path="marketplaces"
+                      element={<ManageMarketplacesPage />}
+                    />
+                    <Route
+                      path="service-groups"
+                      element={<ManageServiceGroupsPage />}
+                    />
+                  </Route>
+                  <Route path="teams" element={<ManageTeamsPage />}>
+                    <Route
+                      index
+                      element={<Navigate to="departments" replace />}
+                    />
+                    <Route
+                      path="departments"
+                      element={<ManageDepartmentsPage />}
+                    />
+                    <Route
+                      path="department/add"
+                      element={<AddDepartmentPage />}
+                    />
+                    <Route path="employees" element={<ManageEmployeesPage />} />
+                    <Route path="employees/add" element={<AddEmployeePage />} />
+                  </Route>
+                </>
+              )}
+              {/* Access control manages access itself, so it stays Admin-only. */}
+              {role === "ADMIN" && (
+                <>
+                  <Route path="access-control">
+                    <Route index element={<Navigate to="roles" replace />} />
+                    <Route path="roles" element={<RolesPage />} />
+                    <Route path="permissions" element={<PermissionsPage />} />
+                    <Route path="user-roles" element={<UserRolesPage />} />
+                    <Route
+                      path="department-modules"
+                      element={<DepartmentModulesPage />}
+                    />
+                  </Route>
+                </>
+              )}
+              {/* Sidebar pages you haven't built yet */}
+              <Route
+                path="*"
+                element={<p className="p-4">Page coming soon.</p>}
+              />
             </Route>
           </Route>
         </Route>
