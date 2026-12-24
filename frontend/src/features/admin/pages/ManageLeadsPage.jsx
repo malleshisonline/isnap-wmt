@@ -1,6 +1,6 @@
-import { CirclePlus, RefreshCw, Search } from "lucide-react";
+import { CirclePlus, RefreshCw, Search, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import Pagination from "../../../components/ui/Pagination";
 import EditLeadDrawer from "../leads/components/EditLeadDrawer";
@@ -11,14 +11,34 @@ import {
   useLeadsQuery,
 } from "../leads/hooks/useLeads";
 import { LEAD_STATUSES } from "../leads/schemas/leadSchema";
+import { usePermissions } from "../../auth/hooks/usePermissions";
+import { useBasePath } from "../../auth/hooks/useBasePath";
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "" };
+const STATUS_BY_SLUG = {
+  new: "NEW",
+  contacted: "CONTACTED",
+  lost: "LOST",
+  won: "WON",
+};
 
-export default function ManageLeadsPage() {
+export default function ManageLeadsPage({ statusSlug }) {
+  const { can } = usePermissions();
+  const base = useBasePath();
+
   const location = useLocation();
-  const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
-  const [draft, setDraft] = useState(EMPTY);
+  const routeStatus = STATUS_BY_SLUG[statusSlug];
+  const statusLabel = LEAD_STATUSES.find((status) => status.value === routeStatus)?.label;
+  const [filters, setFilters] = useState(() => ({
+    ...EMPTY,
+    status: routeStatus ?? "",
+    page: 1,
+  }));
+  const [draft, setDraft] = useState(() => ({
+    ...EMPTY,
+    status: routeStatus ?? "",
+  }));
   const [drawer, setDrawer] = useState(null); // { lead, readOnly }
   const [notice, setNotice] = useState(location.state?.notice ?? "");
 
@@ -31,6 +51,7 @@ export default function ManageLeadsPage() {
 
   const { data, isPending, isError, error } = useLeadsQuery({
     ...filters,
+    status: routeStatus ?? filters.status,
     limit: LIMIT,
   });
   const remove = useDeleteLead();
@@ -40,8 +61,9 @@ export default function ManageLeadsPage() {
     setFilters({ ...draft, page: 1 });
   };
   const reset = () => {
-    setDraft(EMPTY);
-    setFilters({ ...EMPTY, page: 1 });
+    const resetFilters = { ...EMPTY, status: routeStatus ?? "" };
+    setDraft(resetFilters);
+    setFilters({ ...resetFilters, page: 1 });
   };
   const handleDelete = (lead) => {
     if (!window.confirm(`Delete the lead for ${lead.customerName}?`)) return;
@@ -54,10 +76,13 @@ export default function ManageLeadsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Manage Leads"
+        title={statusLabel ? `${statusLabel} Leads` : "Manage Leads"}
         actionLabel="Add Lead"
-        actionTo="/admin/leads/add-lead"
+        actionTo={can("leads.create") ? `${base}/leads/add-lead` : undefined}
         actionIcon={CirclePlus}
+        secondaryActionLabel="Bulk Import"
+        secondaryActionTo={can("leads.create") ? `${base}/leads/import` : undefined}
+                secondaryActionIcon={Upload}
       />
 
       <form
@@ -72,19 +97,21 @@ export default function ManageLeadsPage() {
           onChange={(e) => setDraft({ ...draft, search: e.target.value })}
           className={`${control} w-full max-w-lg flex-1`}
         />
-        <select
-          aria-label="Filter by status"
-          value={draft.status}
-          onChange={(e) => setDraft({ ...draft, status: e.target.value })}
-          className={`${control} w-full sm:w-48`}
-        >
-          <option value="">Select Status</option>
-          {LEAD_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+        {!routeStatus && (
+          <select
+            aria-label="Filter by status"
+            value={draft.status}
+            onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+            className={`${control} w-full sm:w-48`}
+          >
+            <option value="">Select Status</option>
+            {LEAD_STATUSES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type="submit"
           aria-label="Search"
@@ -137,7 +164,9 @@ export default function ManageLeadsPage() {
       <section className="min-h-[28rem] overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-ink">Lead directory</h2>
+            <h2 className="text-sm font-semibold text-ink">
+              {statusLabel ? `${statusLabel} leads` : "Lead directory"}
+            </h2>
             <p className="mt-1 text-xs text-muted">Track prospects and follow-up status.</p>
           </div>
           <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-[#268b1a]">
@@ -149,8 +178,8 @@ export default function ManageLeadsPage() {
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
           onView={(lead) => setDrawer({ lead, readOnly: true })}
-          onEdit={(lead) => setDrawer({ lead, readOnly: false })}
-          onDelete={handleDelete}
+          onEdit={can("leads.edit") ? (lead) => setDrawer({ lead, readOnly: false }) : undefined}
+          onDelete={can("leads.delete") ? handleDelete : undefined}
         />
         <Pagination
           page={filters.page}
@@ -173,4 +202,9 @@ export default function ManageLeadsPage() {
       )}
     </div>
   );
+}
+
+export function StatusLeadsPage() {
+  const { status } = useParams();
+  return <ManageLeadsPage key={status} statusSlug={status} />;
 }

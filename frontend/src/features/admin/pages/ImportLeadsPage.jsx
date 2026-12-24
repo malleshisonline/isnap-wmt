@@ -4,17 +4,25 @@ import { useNavigate } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import { errorMessage } from "../../../lib/errorMessage";
 import { useImportLeads } from "../leads/hooks/useLeads";
+import { useBasePath } from "../../auth/hooks/useBasePath";
 
-const LIST = "/admin/leads";
 const MAX_FILE_SIZE_MB = 5;
 const ACCEPTED_EXTENSIONS = [".xlsx", ".csv"];
 
 export default function ImportLeadsPage() {
+  const LIST = `${useBasePath()}/leads`;
   const navigate = useNavigate();
   const importLeads = useImportLeads();
 
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState("");
+  const importErrorData = importLeads.error?.response?.data?.data;
+  const failedRows = Array.isArray(importErrorData?.failures)
+    ? importErrorData.failures
+    : [];
+  const existingEmails = Array.isArray(importErrorData?.existingEmails)
+    ? importErrorData.existingEmails
+    : [];
 
   const chooseFile = (event) => {
     const selectedFile = event.target.files?.[0] ?? null;
@@ -97,9 +105,28 @@ export default function ImportLeadsPage() {
           </p>
         )}
         {importLeads.isError && (
-          <p role="alert" className="mt-4 text-sm text-red-600">
-            {errorMessage(importLeads.error, "Couldn't import the leads.")}
-          </p>
+          <div
+            role="alert"
+            className="mt-4 space-y-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+          >
+            <p className="font-semibold">
+              {errorMessage(importLeads.error, "Couldn't import the leads.")}
+            </p>
+            {importErrorData?.failedCount != null && (
+              <p>{importErrorData.failedCount} row(s) could not be imported.</p>
+            )}
+
+            {existingEmails.length > 0 && (
+              <div>
+                <h2 className="font-semibold">Emails already exist</h2>
+                <ul className="mt-1 list-inside list-disc">
+                  {existingEmails.map((email, index) => (
+                    <li key={`${email}-${index}`}>{email}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="mt-6 flex justify-end">

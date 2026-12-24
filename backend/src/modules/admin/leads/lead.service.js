@@ -1,27 +1,73 @@
 import { prisma } from "../../../config/db.js";
 import { ApiError } from "../../../utils/ApiError.js"; // or your own error class
+import { scopeFor } from "../../../core/scope.js";
 import { createLeadSchema } from "./lead.validation.js";
+
+// A lead has no department of its own: it belongs to whoever it is assigned to.
+// OWN = leads assigned to the user (assignedToId is an Employee id),
+// DEPARTMENT = leads assigned to anyone in the user's department.
+// Unassigned leads (e.g. fresh imports) are seen only with ALL scope, so Admin can assign them.
+const leadScope = ({ user, scope }) =>
+  scopeFor(user, scope, {
+    ownerField: "assignedToId",
+    departmentField: "assignedTo.departmentId",
+  });
+
+const hasFullScope = ({ user, scope }) => user.role === "ADMIN" || scope === "ALL";
+
+// A lead a non-admin adds is assigned to them; otherwise it would be unassigned
+// and drop out of their own list the moment they saved it.
+const withCreatorAssignment = (data, access) =>
+  hasFullScope(access) || !access.user.employeeId
+    ? data
+    : { ...data, assignedToId: access.user.employeeId };
+
+// Out-of-scope leads return 404 so their existence doesn't leak.
+async function findLeadInScope(id, access, include) {
+  const lead = await prisma.lead.findFirst({
+    where: { id, ...leadScope(access) },
+    ...(include && { include }),
+  });
+  if (!lead) throw new ApiError(404, "Lead not found");
+  return lead;
+}
 
 const leadInclude = {
   department: { select: { id: true, name: true } },
   createdBy: { select: { id: true } },
+  assignedTo: {
+    select: {
+      id: true,
+      user: { select: { name: true } },
+      department: { select: { id: true, name: true } },
+    },
+  },
 };
 
 // Cross-field rules need the merged (existing + incoming) state
-function assertStatusRules({ status, followUpAt, lostReason }) {
-  if (status === "FOLLOW_UP" && !followUpAt) {
-    throw new ApiError(400, "followUpAt is required when status is FOLLOW_UP");
+function assertStatusRules({ status, contactOutcome, followUpAt, lostReason }) {
+  if (status === "CONTACTED" && !contactOutcome) {
+    throw new ApiError(400, "A contact outcome is required for contacted leads.");
+  }
+  if (
+    status === "CONTACTED" &&
+    contactOutcome === "FOLLOW_UP_REQUIRED" &&
+    !followUpAt
+  ) {
+    throw new ApiError(400, "A follow-up date and time are required.");
+  }
+  if (status === "WON" && contactOutcome !== "INTERESTED") {
+    throw new ApiError(400, "Only interested leads can be marked as won.");
   }
   if (status === "LOST" && !lostReason) {
     throw new ApiError(400, "lostReason is required when status is LOST");
   }
 }
 
-export async function createLead(data, adminId) {
-
+export async function createLead(data, access) {
   try {
     return await prisma.lead.create({
-      data: { ...data, createdById: adminId },
+      data: { ...withCreatorAssignment(data, access), createdById: access.user.id },
       include: leadInclude,
     });
   } catch (e) {
@@ -30,7 +76,7 @@ export async function createLead(data, adminId) {
     throw e;
   }
 }
-export async function bulkCreateLeads(rows, adminId) {
+export async function bulkCreateLeads(rows, access) {
   if (!rows.length) throw new ApiError(400, 'The file has no lead rows.');
 
   const result = {
@@ -130,10 +176,12 @@ export async function bulkCreateLeads(rows, adminId) {
   if (result.failedCount > 0) return result;
 
   /* ---------- 6. Everything is fine: create all leads in ONE insert ---------- */
-
   try {
     const created = await prisma.lead.createMany({
-      data: valid.map(({ data }) => ({ ...data, createdById: adminId })),
+      data: valid.map(({ data }) => ({
+        ...withCreatorAssignment(data, access),
+        createdById: access.user.id,
+      })),
     });
     result.createdCount = created.count;
   } catch (error) {
@@ -150,11 +198,12 @@ export async function bulkCreateLeads(rows, adminId) {
   return result;
 }
 
-export async function getAllLeads(q) {
+export async function getAllLeads(q, access) {
   const {
     page,
     limit,
     status,
+    contactOutcome,
     source,
     departmentId,
     search,
@@ -167,9 +216,17 @@ export async function getAllLeads(q) {
   const digits = search?.replace(/\D/g, "") ?? "";
 
   const where = {
+ // AND keeps the scope and the department filter from overwriting each other:
+    // both are conditions on assignedTo.
+    AND: [
+      leadScope(access),
+      ...(departmentId ? [{ assignedTo: { departmentId } }] : []),
+    ],
+    // Leads already converted to a seller are hidden from the list.
+    seller: { is: null },
     ...(status && { status }),
+    ...(contactOutcome && { contactOutcome }),
     ...(source && { source }),
-    ...(departmentId && { departmentId }),
     ...((followUpFrom || followUpTo) && {
       followUpAt: {
         ...(followUpFrom && { gte: followUpFrom }),
@@ -205,31 +262,43 @@ export async function getAllLeads(q) {
   return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
 }
 
-export async function getLeadById(id) {
-  const lead = await prisma.lead.findUnique({
-    where: { id },
-    include: { ...leadInclude, seller: { select: { id: true } } },
-  });
-  if (!lead) throw new ApiError(404, "Lead not found");
-  return lead;
+export async function getLeadById(id, access) {
+  return findLeadInScope(id, access, { ...leadInclude, seller: { select: { id: true } } });
 }
 
-export async function updateLead(id, data) {
-  const existing = await prisma.lead.findUnique({ where: { id } });
-  if (!existing) throw new ApiError(404, "Lead not found");
-  if (existing.status === "WON")
+export async function updateLead(id, data, access) {
+  const existing = await findLeadInScope(id, access);
+  if (existing.status === "WON" && existing.convertedAt)
     throw new ApiError(409, "Converted leads cannot be edited");
-
-  if (data.departmentId) {
-    const department = await prisma.department.findUnique({
-      where: { id: data.departmentId },
-      select: { id: true },
-    });
-    if (!department) throw new ApiError(404, "Department not found");
-  }
 
   const merged = { ...existing, ...data };
   assertStatusRules(merged);
+
+  if (data.status === "NEW" && existing.status !== "NEW") {
+    throw new ApiError(400, "A lead cannot return to the new status.");
+  }
+  const outcomeMatchesStatus =
+    merged.status === "CONTACTED" ||
+    (merged.status === "WON" && merged.contactOutcome === "INTERESTED") ||
+    (merged.status === "LOST" && merged.contactOutcome === "NOT_INTERESTED");
+  if (data.contactOutcome != null && !outcomeMatchesStatus) {
+    throw new ApiError(400, "Contact outcomes must match the lead's Contacted outcome and final status.");
+  }
+  if (
+    data.status === "WON" &&
+    (!["NEW", "CONTACTED", "WON"].includes(existing.status) ||
+      merged.contactOutcome !== "INTERESTED")
+  ) {
+    throw new ApiError(400, "An Interested outcome is required to mark a lead as Won.");
+  }
+  if (
+    data.status === "LOST" &&
+    existing.status !== "LOST" &&
+    (!["NEW", "CONTACTED"].includes(existing.status) ||
+      merged.contactOutcome !== "NOT_INTERESTED")
+  ) {
+    throw new ApiError(400, "A Not interested outcome is required to mark a lead as Lost.");
+  }
 
   // Clear stale fields when status moves away from them
   if (data.status && data.status !== "LOST") data.lostReason = null;
@@ -247,12 +316,8 @@ export async function updateLead(id, data) {
   }
 }
 
-export async function deleteLead(id) {
-  const lead = await prisma.lead.findUnique({
-    where: { id },
-    include: { seller: { select: { id: true } } },
-  });
-  if (!lead) throw new ApiError(404, "Lead not found");
+export async function deleteLead(id, access) {
+  const lead = await findLeadInScope(id, access, { seller: { select: { id: true } } });
   if (lead.seller || lead.status === "WON") {
     throw new ApiError(
       409,

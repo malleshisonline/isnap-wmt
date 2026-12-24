@@ -15,6 +15,8 @@ const requireAuth = async (req, res, next) => {
         role: true,
         accountStatus: true,
         emailVerifiedAt: true,
+        appRoleId: true,
+        employee: { select: { id: true, departmentId: true } },
       },
     });
 
@@ -31,7 +33,12 @@ const requireAuth = async (req, res, next) => {
     }
 
     // Trust the current database role, not a client-supplied value.
-    req.user = user;
+    const { employee, ...rest } = user;
+    req.user = {
+      ...rest,
+      employeeId: employee?.id ?? null,
+      departmentId: employee?.departmentId ?? null,
+    };
     req.session.role = user.role;
 
     next();

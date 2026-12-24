@@ -1,22 +1,67 @@
-import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound } from "lucide-react";
+import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound, ShieldCheck } from "lucide-react";
 
+// `permission`: the user needs it to see the item and open its pages.
+// `adminOnly`: only Admin sees it (access control, and reports until they get a permission).
+// Items with neither (dashboard, notifications, password) are always available.
 const dashboard = { label: "Dashboard", icon: LayoutGrid, path: "dashboard" };
-const master = { label: "Master Data", icon: Users, children: ["Services", "States", "Categories"] };
-const leads = { label: "Leads", icon: FileText, path: "leads" };
-const sellers = { label: "Sellers", icon: Users, path: "sellers" };
-const teams = { label: "Teams", icon: FileText, children: ["Departments", "Employees"] };
-const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", "Add Task"] };
-const invoices = { label: "Invoices", icon: FileText, children: ["All Invoices"] };
-const reports = { label: "Reports", icon: LayoutGrid, children: ["Task Report", "Lead Report"] };
-const products = { label: "Products", icon: FileText, children: ["All Products"] };
+const master = { label: "Master Data", icon: Users, children: ["Services", "Service Groups", "Marketplaces", "States", "Categories"], permission: "master-data.view" };
+// Sub-menu by status (from #31); each opens /<role>/leads/<status>, and "All Leads" redirects to /leads.
+const leads = {
+  label: "Leads",
+  icon: FileText,
+  children: ["All Leads", "New", "Contacted", "Lost", "Won"],
+  permission: "leads.view",
+};
+const sellers = { label: "Sellers", icon: Users, path: "sellers", permission: "sellers.view" };
+const teams = { label: "Teams", icon: FileText, children: ["Departments", "Employees"], permission: "teams.view" };
+const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", "Add Task"], permission: "tasks.view" };
+const invoices = { label: "Invoices", icon: FileText, children: ["All Invoices"], permission: "billing.view" };
+const reports = { label: "Reports", icon: LayoutGrid, children: ["Task Report", "Lead Report"], adminOnly: true };
+const products = { label: "Products", icon: FileText, children: ["All Products"], permission: "catalog.view" };
 const notifications = { label: "Notifications", icon: Bell, path: "notifications" };
 const password = { label: "Change Password", icon: KeyRound, path: "change-password" };
-
-export const NAVIGATION = {
-  ADMIN: [dashboard, master, leads, sellers, teams, tasks, invoices, reports, products, notifications, password],
-  SELLER: [dashboard, products, tasks, password],
-  EMPLOYEE: [dashboard, leads, tasks, notifications, password],
-  MANAGER: [dashboard, tasks, invoices, products, notifications, password],
+// Short labels so they fit the sidebar on one line; `path` keeps the URLs as /access-control/...
+const accessControl = {
+  label: "Access",
+  path: "access-control",
+  icon: ShieldCheck,
+  children: ["Roles", "Permissions", "User Roles", { label: "Dept Modules", path: "department-modules" }],
+  adminOnly: true,
 };
 
+// One menu for all staff (Admin, Manager, Employee, custom roles): what each person sees is
+// decided by their permissions, never by their role name (CLAUDE.md §11).
+const STAFF = [dashboard, master, leads, sellers, teams, tasks, invoices, reports, products, accessControl, notifications, password];
+const SELLER = [dashboard, products, tasks, password];
+
+export const navigationFor = (accountType) => (accountType === "SELLER" ? SELLER : STAFF);
+
+// Keeps an item when the user may see it; `can` and `isAdmin` come from usePermissions().
+export const isVisible = (item, { can, isAdmin }) =>
+  item.adminOnly ? isAdmin : !item.permission || can(item.permission);
+
 export const slug = (text) => text.toLowerCase().replaceAll(" ", "-");
+
+export const sectionOf = (item) => item.path ?? slug(item.label);
+
+// A child is a label ("All Tasks") or { label, path } when the URL differs from the label.
+export const childLink = (child) =>
+  typeof child === "string" ? { label: child, path: slug(child) } : child;
+
+const SECTION_PERMISSIONS = Object.fromEntries(
+  [master, leads, sellers, teams, tasks, invoices, products].map((item) => [sectionOf(item), item.permission]),
+);
+
+// Pages that create something need the create permission, not just view.
+const ACTION_PAGE_PERMISSIONS = {
+  "leads/add-lead": "leads.create",
+  "leads/import": "leads.create",
+  "sellers/add-seller": "sellers.create",
+  "teams/department/add": "teams.create",
+  "teams/employees/add": "teams.create",
+  "master-data/categories/add": "master-data.create",
+};
+
+// Permission needed for a path after the role, e.g. "leads/add-lead" in /employee/leads/add-lead.
+export const permissionForPath = (path) =>
+  ACTION_PAGE_PERMISSIONS[path.replace(/\/+$/, "")] ?? SECTION_PERMISSIONS[path.split("/")[0]];

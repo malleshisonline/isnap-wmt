@@ -43,6 +43,11 @@ model User {
   onboardingsCreated SellerOnboarding[] @relation("OnboardingCreatedBy")
   onboardingActions  OnboardingEvent[]  @relation("OnboardingActor")
   paymentsReviewed   Payment[]          @relation("PaymentReviewer")
+  // Custom role for permissions. Null = the system role of this user's account type (User.role).
+  appRoleId String?
+  appRole   AppRole? @relation(fields: [appRoleId], references: [id], onDelete: Restrict)
+
+  @@index([appRoleId])
 }
 
 model SellerProfile {
@@ -113,6 +118,8 @@ model Department {
   employees Employee[] @relation("DepartmentMembers")
   leads     Lead[]
   services  Service[]
+
+  modules DepartmentModule[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -212,9 +219,14 @@ model PasswordResetToken {
 enum LeadStatus {
   NEW
   CONTACTED
-  FOLLOW_UP
-  WON // set only by conversion to seller
+  WON
   LOST
+}
+
+enum LeadContactOutcome {
+  INTERESTED
+  NOT_INTERESTED
+  FOLLOW_UP_REQUIRED
 }
 
 enum LeadSource {
@@ -237,10 +249,11 @@ model Lead {
   referredBy   String?
   details      String?
 
-  status      LeadStatus @default(NEW)
-  followUpAt  DateTime?
-  lostReason  String?
-  convertedAt DateTime?
+  status         LeadStatus          @default(NEW)
+  contactOutcome LeadContactOutcome?
+  followUpAt     DateTime?
+  lostReason     String?
+  convertedAt    DateTime?
 
   assignedToId String?
   assignedTo   Employee? @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
@@ -265,7 +278,38 @@ enum MasterStatus {
   ACTIVE
   INACTIVE
 }
-
+enum MarketplaceType {
+  ECOMMERCE
+  QUICK_COMMERCE
+}
+enum PricingModel {
+  FIXED  // one price, e.g. KAM
+  TIERED // price depends on the number of products (Business Launch, Catalogue Launch)
+  QUOTE  // "From ₹5,000": sales sets the final price
+}
+model ServiceGroup {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  description String?
+  sortOrder   Int          @default(0)
+  status      MasterStatus @default(ACTIVE)
+  services    Service[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+model Marketplace {
+  id           String               @id @default(cuid())
+  name         String               @unique
+  code         String               @unique
+  type         MarketplaceType
+  logoUrl      String?
+  logoPublicId String?
+  sortOrder    Int                  @default(0)
+  status       MasterStatus         @default(ACTIVE)
+  services     ServiceMarketplace[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
 model Service {
   id              String          @id @default(cuid())
   name            String          @unique
@@ -282,10 +326,66 @@ model Service {
   sellerServices  SellerService[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
+  id           String       @id @default(cuid())
+  name         String       @unique
+  serviceCode  String       @unique
+  description  String?
+  status       MasterStatus @default(ACTIVE)
+  sortOrder    Int          @default(0)
 
+  groupId      String
+  group        ServiceGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  departmentId String
+  department   Department   @relation(fields: [departmentId], references: [id])
+
+  pricingModel      PricingModel @default(FIXED)
+  fromPrice         Int?
+  needsMarketplaces Boolean      @default(false)
+
+  marketplaces   ServiceMarketplace[]
+  priceTiers     ServicePriceTier[]
+  durations      ServiceDuration[]
+  sellerServices SellerService[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([groupId])
   @@index([departmentId])
 }
+model ServiceMarketplace {
+  serviceId     String
+  marketplaceId String
+  service       Service     @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  marketplace   Marketplace @relation(fields: [marketplaceId], references: [id], onDelete: Restrict)
 
+  @@id([serviceId, marketplaceId])
+}
+model ServicePriceTier {
+  id                    String  @id @default(cuid())
+  serviceId             String
+  service               Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  label                 String
+  minProducts           Int?
+  maxProducts           Int?
+  basePrice             Int?
+  extraMarketplacePrice Int      @default(0)
+  isCustomQuote         Boolean  @default(false)
+  sortOrder             Int      @default(0)
+
+  @@index([serviceId])
+}
+model ServiceDuration {
+  id          String  @id @default(cuid())
+  serviceId   String
+  service     Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  months      Int
+  label       String
+  priceFactor Int     @default(1000)
+  isDefault   Boolean @default(false)
+
+  @@unique([serviceId, months])
+}
 model SellerService {
   id              String   @id @default(cuid())
   sellerProfileId String
@@ -486,3 +586,96 @@ model EmailOutbox {
 
   @@index([sentAt])
 }
+// ─── Access control ─────────────────────────────────────────────
+
+enum PermissionScope {
+  OWN
+  DEPARTMENT
+  ALL
+}
+
+model AppRole {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  description String?
+  accountType Role
+  isSystem    Boolean      @default(false)
+  status      MasterStatus @default(ACTIVE)
+
+  permissions RolePermission[]
+  users       User[]
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([accountType])
+  @@index([status])
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  key         String  @unique
+  module      String
+  action      String
+  label       String
+  description String?
+  isSystem    Boolean @default(false)
+
+  roles RolePermission[]
+
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([module, action])
+  @@index([module])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  scope        PermissionScope @default(OWN)
+
+  role       AppRole    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+// A module with no row here is enabled for the department.
+model DepartmentModule {
+  departmentId String
+  module       String
+  enabled      Boolean @default(true)
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([departmentId, module])
+}
+
+// Append-only. Never update or delete rows.
+model AuditLog {
+  id       String  @id @default(cuid())
+  actorId  String?
+  action   String
+  entity   String
+  entityId String?
+  before   Json?
+  after    Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+

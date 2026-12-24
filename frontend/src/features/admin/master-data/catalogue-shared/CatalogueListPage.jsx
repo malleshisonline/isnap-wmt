@@ -1,0 +1,145 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CirclePlus, SquarePen } from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import Drawer from "../../../../components/ui/Drawer";
+import PageHeader from "../../../../components/ui/PageHeader";
+import Pagination from "../../../../components/ui/Pagination";
+import { usePermissions } from "../../../auth/hooks/usePermissions";
+import { errorMessage } from "./resource";
+
+const LIMIT = 10;
+const control = "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-[#3fa535]";
+const cell = "px-4 py-4 text-center text-sm text-muted";
+
+function RecordForm({ record, config, onClose, onSaved }) {
+  const { mutate, isPending, error } = config.resource.useSave();
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: zodResolver(config.schema),
+    defaultValues: record ? config.toForm(record) : config.empty,
+  });
+
+  const submit = (values) =>
+    mutate(
+      { id: record?.id, payload: config.toPayload(values) },
+      { onSuccess: () => onSaved(`${config.noun} saved.`) },
+    );
+
+  return (
+    <form noValidate onSubmit={handleSubmit(submit)} className="flex min-h-full flex-col">
+      <div className="grid gap-5 md:grid-cols-2">{config.renderFields(register, errors)}</div>
+      {error && <p role="alert" className="mt-4 text-sm text-red-600">{errorMessage(error)}</p>}
+      <div className="mt-auto flex justify-end gap-3 pt-10">
+        <button type="button" onClick={onClose} className="h-12 min-w-28 cursor-pointer rounded-md border border-line bg-field px-6 text-sm text-ink">Cancel</button>
+        <button type="submit" disabled={isPending} className="h-12 min-w-28 cursor-pointer rounded-md bg-[#2fb81b] px-6 text-sm text-white disabled:opacity-60">
+          {isPending ? "Saving..." : "Save"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default function CatalogueListPage({ config }) {
+  const { can } = usePermissions();
+  const canEdit = can("master-data.edit");
+  const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
+  const [drawer, setDrawer] = useState(null); // { record } or null
+  const [notice, setNotice] = useState("");
+  const { data, isPending, error } = config.resource.useList({ ...filters, limit: LIMIT });
+  const status = config.resource.useStatus();
+  const rows = data?.[config.itemsKey] ?? [];
+  const span = config.columns.length + 2;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={config.title}
+        actionLabel={`Add ${config.noun}`}
+        actionOnClick={can("master-data.create") ? () => setDrawer({}) : undefined}
+        actionIcon={CirclePlus}
+      />
+
+      <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm">
+        <input
+          type="search"
+          aria-label="Search"
+          placeholder={`Search ${config.title.toLowerCase()}`}
+          value={filters.search}
+          onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })}
+          className={`${control} w-full max-w-lg flex-1`}
+        />
+        <select
+          aria-label="Filter by status"
+          value={filters.status}
+          onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
+          className={`${control} w-full sm:w-48`}
+        >
+          <option value="">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
+      </div>
+
+      {notice && <p role="status" className="rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">{notice}</p>}
+      {(error || status.error) && (
+        <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600">{errorMessage(error || status.error)}</p>
+      )}
+
+      <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[700px]">
+            <thead className="bg-thead">
+              <tr>
+                {[...config.columns.map((c) => c.label), "Status", "Action"].map((label) => (
+                  <th key={label} scope="col" className="px-4 py-4 text-center text-xs font-semibold text-ink">{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {isPending && <tr><td colSpan={span} className="p-10 text-center text-muted">Loading...</td></tr>}
+              {!isPending && rows.length === 0 && (
+                <tr><td colSpan={span} className="p-10 text-center text-muted">Nothing here yet. Add your first {config.noun.toLowerCase()}.</td></tr>
+              )}
+              {rows.map((row) => (
+                <tr key={row.id} className="border-t border-line">
+                  {config.columns.map((c) => <td key={c.label} className={cell}>{c.render(row)}</td>)}
+                  <td className={cell}>
+                    <button
+                      type="button"
+                      disabled={!canEdit || status.isPending}
+                      title={canEdit ? "Change status" : undefined}
+                      onClick={() => status.mutate({ id: row.id, status: row.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" })}
+                      className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium disabled:cursor-default ${row.status === "ACTIVE" ? "bg-green-50 text-green-700" : "bg-field text-muted"}`}
+                    >
+                      {row.status === "ACTIVE" ? "Active" : "Inactive"}
+                    </button>
+                  </td>
+                  <td className={cell}>
+                    {canEdit && (
+                      <button type="button" aria-label={`Edit ${row.name}`} onClick={() => setDrawer({ record: row })} className="cursor-pointer rounded-lg bg-orange-50 p-2 text-orange-500">
+                        <SquarePen size={16} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Pagination page={filters.page} totalPages={data?.pagination?.totalPages ?? 1} onChange={(page) => setFilters({ ...filters, page })} />
+      </section>
+
+      {drawer && (
+        <Drawer title={`${drawer.record ? "Edit" : "Add"} ${config.noun}`} onClose={() => setDrawer(null)}>
+          <RecordForm
+            record={drawer.record}
+            config={config}
+            onClose={() => setDrawer(null)}
+            onSaved={(message) => { setDrawer(null); setNotice(message); }}
+          />
+        </Drawer>
+      )}
+    </div>
+  );
+}
+

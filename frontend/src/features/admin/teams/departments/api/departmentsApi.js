@@ -23,10 +23,10 @@ export const getDepartmentOptions = async () => {
   const { managers, members } = (await api.get(`${URL}/options`)).data;
   return { managers, employees: members };
 };
-export const getDepartmentLookup = async () => {
-  const { departments } = await getDepartments({ page: 1, limit: 100 });
-  return departments.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-};
+// id + name of every department for dropdowns. Uses the lookup endpoint so roles without
+// teams.view (e.g. employees adding a lead) can still fill the form.
+export const getDepartmentLookup = async () =>
+  (await api.get("teams/department-options")).data.departments;
 const toDepartment = (team) => ({
   ...team,
   employees: team.members ?? [],

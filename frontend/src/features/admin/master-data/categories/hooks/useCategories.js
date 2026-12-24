@@ -7,7 +7,6 @@ export const useCategoriesQuery = (params) =>
     queryFn: () => getCategories(params),
     placeholderData: keepPreviousData,
   });
-  console.log(getCategories())
 
 function useCategoryMutation(mutationFn) {
   const queryClient = useQueryClient();

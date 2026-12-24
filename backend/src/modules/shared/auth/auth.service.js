@@ -45,22 +45,28 @@ export const loginService = async ({ email, password }) => {
   }
 
   const { id, name, role, accountStatus } = user;
+ // Main added the department to the login response; ours already loads the employee,
+  // so it costs one small query only for staff accounts.
+  const departmentId = user.employee?.departmentId ?? null;
+  const department = departmentId
+    ? await prisma.department.findUnique({
+        where: { id: departmentId },
+        select: { id: true, name: true },
+      })
+    : null;
 
-  let departmentDetails = null;
-
-  const employee = await prisma.employee.findUnique({
-    where: { userId: user.id },
-    select: { departmentId: true },
-  });
-
-  if (employee) {
-    departmentDetails = await prisma.department.findUnique({
-      where: { id: employee.departmentId },
-      select: { id: true, name: true },
-    });
-  }
-
-  return { id, name, email: user.email, role, accountStatus, department: departmentDetails };
+  return {
+    user: { id, name, email: user.email, role, accountStatus, department },
+    // Same shape requireAuth puts on req.user, so the controller can work out permissions
+    // without another database round trip. Never sent to the client as is.
+    principal: {
+      id,
+      role,
+      appRoleId: user.appRoleId,
+      employeeId: user.employee?.id ?? null,
+      departmentId,
+    },
+  };
 };
 
 // Returns null if the user may no longer stay logged in.

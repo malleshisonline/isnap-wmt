@@ -9,11 +9,15 @@ import EmployeeDrawer from "../components/EmployeeDrawer";
 import EmployeesTable from "../components/EmployeesTable";
 import { useDeleteEmployee,useEmployeesQuery } from "../hooks/useemployees";
 import { DESIGNATIONS } from "../schemas/employeesSchema";
+import { usePermissions } from "../../../../auth/hooks/usePermissions";
+import { useBasePath } from "../../../../auth/hooks/useBasePath";
 
 const LIMIT = 10;
 const EMPTY = { search: "", designation: "" };
 
 export default function ManageEmployeesPage() {
+  const { can } = usePermissions();
+  const base = useBasePath();
   const location = useLocation();
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
   const [draft, setDraft] = useState(EMPTY);
@@ -40,7 +44,7 @@ export default function ManageEmployeesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Manage Employees" actionLabel="Add Employee" actionTo="/admin/teams/employees/add" actionIcon={CirclePlus} />
+      <PageHeader title="Manage Employees" actionLabel="Add Employee" actionTo={can("teams.create") ? `${base}/teams/employees/add` : undefined} actionIcon={CirclePlus} />
 
       <form
         onSubmit={(e) => {
@@ -80,8 +84,8 @@ export default function ManageEmployeesPage() {
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
           onView={(e) => setDrawer({ employeeId: e.id, readOnly: true })}
-          onEdit={(e) => setDrawer({ employeeId: e.id, readOnly: false })}
-          onDelete={askDelete}
+          onEdit={can("teams.edit") ? (e) => setDrawer({ employeeId: e.id, readOnly: false }) : undefined}
+          onDelete={can("teams.delete") ? askDelete : undefined}
         />
         <Pagination page={filters.page} totalPages={data?.pagination?.totalPages ?? 1} onChange={(page) => setFilters({ ...filters, page })} />
       </section>

@@ -88,7 +88,7 @@ const LoginPage = () => {
               Welcome to
             </p>
 
-            <h1 className="text-xl font-semibold leading-snug text-[#409b3e] sm:text-2xl">
+            <h1 className="text-xl font-semibold leading-snug text-[#409b3e] sm:text-2xl dark:text-green-400">
               iSnap Work Management System
             </h1>
           </header>

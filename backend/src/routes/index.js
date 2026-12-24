@@ -3,10 +3,17 @@ import { prisma } from "../config/db.js";
 import adminRoutes from "../modules/shared/user-creation/admin.routes.js";
 import authRoutes from "../modules/shared/auth/auth.routes.js";
 import AdminsellerRoutes from "../modules/admin/sellers/seller.routes.js"
+import sellerRoutes from "../modules/admin/sellers/seller.routes.js"
+import sellerPortalRoutes from "./seller.routes.js";
 import leadRoutes from "../modules/admin/leads/lead.routes.js"
 import masterDataRoutes from "../modules/admin/master-data/masterData.routes.js"
 import teamsRoutes from "../modules/admin/teams/teams.routes.js";
 import uploadsRouter from "../modules/admin/uploads/uploads.route.js";
+import {
+  accessRouter,
+  permissionsRouter,
+  rolesRouter,
+} from "../modules/admin/access-control/access.routes.js";
 
 import SellerPortalRouter from "../modules/seller/seller.routes.js";
 
@@ -29,8 +36,13 @@ router.use("/admin", adminRoutes);
 router.use("/teams", teamsRoutes);
 router.use("/leads",leadRoutes)
 router.use("/sellers",AdminsellerRoutes)
+router.use("/sellers",sellerRoutes)
+router.use("/seller", sellerPortalRoutes);
 router.use("/master-data",masterDataRoutes)
 router.use('/uploads', uploadsRouter);
+router.use("/roles", rolesRouter);
+router.use("/permissions", permissionsRouter);
+router.use("/access", accessRouter);
 
 //seller Module Routes
 router.use("/seller-portal",SellerPortalRouter)

@@ -2,7 +2,7 @@ import { z } from "zod";
 import pkg from "@prisma/client";
 import { emptyToUndefined } from "../../../utils/zod.helpers.js";
 
-const { LeadSource, LeadStatus } = pkg;
+const { LeadContactOutcome, LeadSource, LeadStatus } = pkg;
 
 const phone = z
   .string()
@@ -10,11 +10,6 @@ const phone = z
   .regex(/^\+?[0-9]{10,15}$/, "Invalid phone number");
 
 const optionalText = (max = 500) => z.string().trim().max(max).nullable().optional();
-
-// WON is set only by seller conversion, so it is never accepted from the API
-const manualStatus = z.nativeEnum(LeadStatus).refine((s) => s !== "WON", {
-  message: "WON can only be set by converting the lead to a seller",
-});
 
 export const createLeadSchema = z.object({
   customerName: z.string().trim().min(2).max(100),
@@ -31,7 +26,8 @@ export const createLeadSchema = z.object({
 export const updateLeadSchema = createLeadSchema
   .partial()
   .extend({
-    status: manualStatus.optional(),
+    status: z.nativeEnum(LeadStatus).optional(),
+    contactOutcome: z.nativeEnum(LeadContactOutcome).nullable().optional(),
     lostReason: optionalText(500),
   })
   .refine((d) => Object.keys(d).length > 0, {
@@ -47,6 +43,7 @@ export const listLeadsQuerySchema = z
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     status: optional(z.nativeEnum(LeadStatus)),
+    contactOutcome: optional(z.nativeEnum(LeadContactOutcome)),
     source: optional(z.nativeEnum(LeadSource)),
     search: optional(z.string().trim().max(100)),
     followUpFrom: optional(z.coerce.date()),

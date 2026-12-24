@@ -5,10 +5,11 @@ import SellerForm from "../sellers/components/SellerForm";
 import { useCreateSeller } from "../sellers/hooks/useSellers";
 import { emptySeller, toFormData } from "../sellers/schemas/sellerSchema";
 import { useServiceOptions } from "../master-data/services/hooks/useServices";
+import { useBasePath } from "../../auth/hooks/useBasePath";
 
-const LIST = "/admin/sellers";
 
 export default function AddSellerPage() {
+  const LIST = `${useBasePath()}/sellers`;
   const navigate = useNavigate();
   const { mutate, isPending, error } = useCreateSeller();
   const services = useServiceOptions();

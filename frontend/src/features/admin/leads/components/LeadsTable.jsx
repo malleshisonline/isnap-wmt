@@ -1,5 +1,5 @@
 import { Eye, SquarePen, Trash2 } from "lucide-react";
-import { LEAD_STATUSES } from "../schemas/leadSchema";
+import { LEAD_CONTACT_OUTCOMES, LEAD_STATUSES } from "../schemas/leadSchema";
 
 const th = "whitespace-nowrap px-4 py-4 text-center text-xs font-semibold uppercase tracking-wide text-ink";
 const td = "px-4 py-4 text-center text-sm text-muted";
@@ -23,7 +23,7 @@ export default function LeadsTable({
               "Customer Name",
               "Mobile Number",
               "Lead Details",
-              "Team",
+              "Email",
               "Status",
               "Action",
             ].map((h) => (
@@ -54,19 +54,25 @@ export default function LeadsTable({
           {!loading &&
             leads.map((lead, i) => {
               const status = LEAD_STATUSES.find((s) => s.value === lead.status);
+              const contactOutcome = LEAD_CONTACT_OUTCOMES.find(
+                (outcome) => outcome.value === lead.contactOutcome,
+              );
               return (
                 <tr key={lead.id} className="border-t border-line transition-colors hover:bg-field/50">
                   <td className={td}>{startIndex + i + 1}</td>
                   <td className={td}>{lead.customerName}</td>
                   <td className={td}>{lead.phone}</td>
                   <td className={`${td} max-w-60 truncate`}>{lead.details}</td>
-                  <td className={td}>{lead.department?.name ?? lead.team?.name ?? "-"}</td>
+                  <td className={td}>{lead.email}</td>
                   <td className={td}>
                     <span
                       className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${status?.className ?? "text-gray-500"}`}
                     >
                       {status?.label ?? lead.status}
                     </span>
+                    {lead.status === "CONTACTED" && contactOutcome && (
+                      <p className="mt-1 text-xs text-muted">{contactOutcome.label}</p>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-center gap-2">
@@ -77,20 +83,24 @@ export default function LeadsTable({
                       >
                         <Eye size={16} />
                       </button>
-                      <button
+                      {onEdit && (
+                        <button
                         aria-label={`Edit ${lead.customerName}`}
                         onClick={() => onEdit(lead)}
                         className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}
                       >
                         <SquarePen size={16} />
                       </button>
-                      <button
+                      )}
+                      {onDelete && (
+                        <button
                         aria-label={`Delete ${lead.customerName}`}
                         onClick={() => onDelete(lead)}
                         className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}
                       >
                         <Trash2 size={16} />
                       </button>
+                      )}
                     </div>
                   </td>
                 </tr>
