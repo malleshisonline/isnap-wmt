@@ -43,7 +43,7 @@ export const UPLOAD_TYPES = {
         allowedLabel: 'JPG, PNG or WEBP',
         isPrivate: false, // public CDN URL
         cloudinary: {
-            folder: 'isnap/employees/photos',
+            folder: 'isnap/sellers/business-logos',
             resource_type: 'image',
             allowed_formats: ['jpg', 'png', 'webp'],
             transformation: [{ width: 512, height: 512, crop: 'limit' }],

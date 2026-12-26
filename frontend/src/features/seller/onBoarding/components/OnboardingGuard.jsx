@@ -1,6 +1,5 @@
 import { Headset, User } from "lucide-react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { TOKEN_KEY } from "../api/onboardingClient";
 import { onboardingErrorMessage, useOnboardingSession } from "../hooks/useBusinessInfo";
 import OnboardingSteps, { STEPS } from "./OnboardingSteps";
 
@@ -20,14 +19,11 @@ const Message = ({ children }) => (
 
 export default function OnboardingGuard() {
   const { pathname, state } = useLocation();
-  const hasToken = Boolean(sessionStorage.getItem(TOKEN_KEY));
-  const { data, error, isPending } = useOnboardingSession(hasToken);
+  const { data, error, isPending } = useOnboardingSession(true);
 
-//   if (!hasToken || error?.response?.status === 401) {
-//     return <Message>Your session has ended. Open the link in your email again.</Message>;
-//   }
   if (!data && error) return <Message>{onboardingErrorMessage(error)}</Message>;
   if (isPending) return <Message>Loading...</Message>;
+  if (!data) return <Message>Your onboarding session could not be loaded.</Message>;
 
   const reached = STATUS_PATHS[data.status] ?? "business-info";
   const page = pathname.split("/")[2];

@@ -7,6 +7,7 @@ import app from '../app.js';
 import { prisma } from '../config/db.js';
 import { DEFAULT_GRANTS } from './permissions.catalog.js';
 import { invalidateAccessCache } from './permissions.js';
+import { createSeller } from '../modules/seller/staff/staff.service.js';
 import { api, loginAs, makeUser, TEST_PASSWORD } from '../test/helpers.js';
 
 const tag = `m${Date.now()}`;
@@ -16,15 +17,16 @@ const u = {};
 const fx = {};
 let sales, tech, roles;
 
-const createRole = async (accountType) => {
-  const keys = Object.keys(DEFAULT_GRANTS[accountType]);
+const createRole = async (accountType, extraGrants = {}) => {
+  const grants = { ...DEFAULT_GRANTS[accountType], ...extraGrants };
+  const keys = Object.keys(grants);
   const permissions = await prisma.permission.findMany({ where: { key: { in: keys } } });
   const role = await prisma.appRole.create({
     data: {
-      name: `Matrix ${accountType} ${tag}`,
+      name: `Matrix ${accountType}${Object.keys(extraGrants).length ? ' Portal' : ''} ${tag}`,
       accountType,
       permissions: {
-        create: permissions.map((p) => ({ permissionId: p.id, scope: DEFAULT_GRANTS[accountType][p.key] })),
+        create: permissions.map((p) => ({ permissionId: p.id, scope: grants[p.key] })),
       },
     },
   });
@@ -32,7 +34,7 @@ const createRole = async (accountType) => {
   return role;
 };
 
-const makeLead = async (name, departmentId, createdById, assignedToId = null) => {
+const makeLead = async (name, departmentId, createdById, assignedToId = null, extra = {}) => {
   const lead = await prisma.lead.create({
     data: {
       customerName: `${name} ${tag}`,
@@ -41,6 +43,7 @@ const makeLead = async (name, departmentId, createdById, assignedToId = null) =>
       departmentId,
       createdById,
       assignedToId,
+      ...extra,
     },
   });
   created.leads.push(lead.id);
@@ -89,6 +92,7 @@ beforeAll(async () => {
 
   roles = {
     MANAGER: await createRole('MANAGER'),
+    PORTAL_MANAGER: await createRole('MANAGER', { 'sellers.create': 'DEPARTMENT' }),
     EMPLOYEE: await createRole('EMPLOYEE'),
     SELLER: await createRole('SELLER'),
   };
@@ -97,6 +101,8 @@ beforeAll(async () => {
   const track = created.users;
   u.admin = await makeUser({ name: 'Admin', role: 'ADMIN', tag, track });
   u.manager = await makeUser({ name: 'Manager', role: 'MANAGER', tag, departmentId: sales.id, appRoleId: roles.MANAGER.id, track });
+  u.portalManager = await makeUser({ name: 'PortalManager', role: 'MANAGER', tag, departmentId: sales.id, appRoleId: roles.PORTAL_MANAGER.id, track });
+  u.techPortalManager = await makeUser({ name: 'TechPortalManager', role: 'MANAGER', tag, departmentId: tech.id, appRoleId: roles.PORTAL_MANAGER.id, track });
   u.employee = await makeUser({ name: 'Employee', role: 'EMPLOYEE', tag, departmentId: sales.id, appRoleId: roles.EMPLOYEE.id, track });
   u.techEmployee = await makeUser({ name: 'TechEmp', role: 'EMPLOYEE', tag, departmentId: tech.id, appRoleId: roles.EMPLOYEE.id, track });
   u.seller = await makeUser({ name: 'SellerUser', role: 'SELLER', tag, appRoleId: roles.SELLER.id, track });
@@ -110,7 +116,10 @@ beforeAll(async () => {
   fx.empLead = await makeLead('EmpLead', sales.id, u.admin.id, u.employee.employee.id);
   fx.empCreatedLead = await makeLead('EmpCreated', sales.id, u.employee.id); // created by them, not assigned
   fx.mgrLead = await makeLead('MgrLead', sales.id, u.admin.id, u.manager.employee.id);
-  fx.techLead = await makeLead('TechLead', tech.id, u.admin.id, u.techEmployee.employee.id);
+  const wonLead = { status: 'WON', contactOutcome: 'INTERESTED', convertedAt: new Date() };
+  fx.portalLead = await makeLead('PortalLead', sales.id, u.admin.id, u.portalManager.employee.id, wonLead);
+  fx.adminPortalLead = await makeLead('AdminPortalLead', sales.id, u.admin.id, u.portalManager.employee.id, wonLead);
+  fx.techLead = await makeLead('TechLead', tech.id, u.admin.id, u.techEmployee.employee.id, wonLead);
   fx.unassignedLead = await makeLead('Unassigned', null, u.admin.id); // e.g. a fresh import
   fx.salesSourceLead = await makeLead('SalesSrc', sales.id, u.admin.id, u.manager.employee.id);
   fx.techSourceLead = await makeLead('TechSrc', tech.id, u.admin.id, u.techEmployee.employee.id);
@@ -125,6 +134,7 @@ afterAll(async () => {
   await prisma.user.updateMany({ where: { id: { in: created.users } }, data: { appRoleId: null } });
   // Test-only rows written by the test admin (role grid changes).
   await prisma.auditLog.deleteMany({ where: { actorId: u.admin?.id } });
+  await prisma.emailOutbox.deleteMany({ where: { to: { contains: tag } } });
   await prisma.user.deleteMany({ where: { id: { in: created.users }, role: 'SELLER' } });
   await prisma.lead.deleteMany({ where: { id: { in: created.leads } } });
   await prisma.lead.deleteMany({ where: { customerName: { contains: tag } } });
@@ -152,6 +162,7 @@ const MATRIX = [
   // Sellers (had no auth at all before)
   ['GET', '/sellers', 'anon', 401],
   ['POST', '/sellers', 'anon', 401],
+  ['POST', '/seller-portal/create', 'anon', 401],
   ['DELETE', '/sellers/nope', 'anon', 401],
   ['GET', '/sellers', 'admin', 200],
   ['GET', '/sellers', 'manager', 200],
@@ -159,6 +170,10 @@ const MATRIX = [
   ['GET', '/sellers', 'seller', 403],
   ['POST', '/sellers', 'manager', 403],
   ['POST', '/sellers', 'employee', 403],
+  ['POST', '/seller-portal/create', 'manager', 403],
+  ['POST', '/seller-portal/create', 'employee', 403],
+  ['POST', '/seller-portal/create', 'seller', 403],
+  ['POST', '/seller-portal/create', 'admin', 400],
   ['PATCH', '/sellers/nope/status', 'manager', 403],
   ['DELETE', '/sellers/nope', 'manager', 403],
 
@@ -198,6 +213,13 @@ const MATRIX = [
   ['POST', '/uploads/address-proof', 'manager', 403],
   ['POST', '/uploads/category-csv', 'manager', 403],
 
+  // Seller onboarding uploads require the separate onboarding session cookie.
+  ['POST', '/seller-portal/onboarding/uploads/business-logo', 'anon', 401],
+  ['POST', '/seller-portal/onboarding/uploads/business-logo', 'admin', 401],
+  ['POST', '/seller-portal/onboarding/uploads/business-logo', 'manager', 401],
+  ['POST', '/seller-portal/onboarding/uploads/business-logo', 'employee', 401],
+  ['POST', '/seller-portal/onboarding/uploads/business-logo', 'seller', 401],
+
   // Access control stays Admin-only
   ['GET', '/roles', 'manager', 403],
   ['GET', '/roles', 'employee', 403],
@@ -211,6 +233,92 @@ describe('role × endpoint matrix', () => {
   it.each(MATRIX)('%s %s as %s → %i', async (method, path, who, status) => {
     const res = await send(who, method, path, method === 'GET' ? undefined : {});
     expect(res.status).toBe(status);
+  });
+});
+
+describe('seller portal account creation', () => {
+  const createInput = (leadId, managerId, email) => ({
+    sellerName: `Seller ${tag}`,
+    email,
+    mobileNumber: '9876543210',
+    leadId,
+    managerId,
+  });
+
+  const captureCreatedSeller = async (res) => {
+    const profile = await prisma.sellerProfile.findUnique({
+      where: { id: res.body.data.sellerProfileId },
+      select: { userId: true },
+    });
+    created.users.push(profile.userId);
+  };
+
+  const accessFor = (user, scope = 'DEPARTMENT') => ({
+    user: {
+      id: user.id,
+      role: user.role,
+      departmentId: user.employee?.departmentId ?? null,
+      employeeId: user.employee?.id ?? null,
+    },
+    scope,
+  });
+
+  it('allows the Sales Manager permission through the portal route', async () => {
+    const res = await send('portalManager', 'POST', '/seller-portal/create', {});
+    expect(res.status).toBe(400);
+  });
+
+  it('creates a seller assigned to the Sales Manager who initiated it', async () => {
+    const input = createInput(
+      fx.portalLead.id,
+      u.portalManager.employee.id,
+      `portal.${tag}@seller.local`,
+    );
+    const result = await createSeller(input, accessFor(u.portalManager));
+    await captureCreatedSeller({ body: { data: result } });
+    const profile = await prisma.sellerProfile.findUnique({
+      where: { id: result.sellerProfileId },
+    });
+    expect(profile.managerId).toBe(u.portalManager.employee.id);
+    expect(profile.contactEmail).toBe(input.email);
+  });
+
+  it('rejects a manager from another department even with sellers.create', async () => {
+    await expect(
+      createSeller(
+        createInput(
+          fx.techLead.id,
+          u.portalManager.employee.id,
+          `tech-portal.${tag}@seller.local`,
+        ),
+        accessFor(u.techPortalManager),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('rejects leads that are not Won', async () => {
+    await expect(
+      createSeller(
+        createInput(
+          fx.mgrLead.id,
+          u.portalManager.employee.id,
+          `not-won.${tag}@seller.local`,
+        ),
+        accessFor(u.portalManager),
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('lets Admin assign an active Sales Manager', async () => {
+    const result = await createSeller(
+      createInput(
+        fx.adminPortalLead.id,
+        u.portalManager.employee.id,
+        `admin-portal.${tag}@seller.local`,
+      ),
+      accessFor(u.admin, 'ALL'),
+    );
+    await captureCreatedSeller({ body: { data: result } });
   });
 });
 
@@ -233,6 +341,11 @@ describe('login returns access for the sidebar', () => {
     expect(keys['leads.delete']).toBeUndefined();
     expect(login.body.access.isAdmin).toBe(false);
     expect(login.body.user).not.toHaveProperty('appRoleId');
+  });
+
+  it('includes the staff department after restoring an authenticated session', async () => {
+    const me = await send('portalManager', 'GET', '/auth/me');
+    expect(me.body.user.department.name).toBe(sales.name);
   });
 });
 

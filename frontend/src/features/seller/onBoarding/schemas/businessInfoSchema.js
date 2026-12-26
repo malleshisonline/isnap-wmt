@@ -11,6 +11,8 @@ export const businessInfoSchema = z
     spocMobileNumber: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number."),
     panNumber: matches(/^[A-Z]{5}\d{4}[A-Z]$/, "Enter a valid PAN, like ABCDE1234F."),
     gstNumber: matches(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "Enter a valid 15-character GSTIN."),
+    businessLogoUrl: z.string().trim().url("Upload a business logo."),
+    businessLogoPublicId: z.string().trim().min(1, "Upload a business logo."),
     address: required("address"),
     city: required("city"),
     state: required("state"),
@@ -26,8 +28,11 @@ const FIELDS = [
   "gstNumber", "address", "city", "state", "pincode",
 ];
 
-export const profileToForm = (profile = {}) =>
-  Object.fromEntries(FIELDS.map((key) => [key, profile[key] ?? ""]));
+export const profileToForm = (profile = {}) => ({
+  ...Object.fromEntries(FIELDS.map((key) => [key, profile[key] ?? ""])),
+  businessLogoUrl: profile.businessLogoUrl ?? "",
+  businessLogoPublicId: profile.businessLogoPublicId ?? "",
+});
 
 // Drafts may be incomplete, so empty fields are left out
 export const toDraftPayload = (values) =>

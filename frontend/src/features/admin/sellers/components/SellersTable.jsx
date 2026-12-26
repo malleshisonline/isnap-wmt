@@ -57,6 +57,7 @@ export default function SellersTable({ sellers, startIndex, loading, menuItems, 
             const p = seller.sellerProfile ?? {};
             const status = SELLER_STATUSES.find((s) => s.value === seller.accountStatus);
             const canDelete = seller.accountStatus === "INVITED";
+            const actions = menuItems?.(seller) ?? [];
             return (
               <tr key={seller.id} className="border-t border-line transition-colors hover:bg-field/50">
                 <td className={td}>{startIndex + i + 1}</td>
@@ -83,7 +84,7 @@ export default function SellersTable({ sellers, startIndex, loading, menuItems, 
                       className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}
                     ><Trash2 size={16} /></button>
                     )}
-                    {menuItems && <RowMenu items={menuItems(seller)} />}
+                    {actions.length > 0 && <RowMenu items={actions} />}
                   </div>
                 </td>
               </tr>

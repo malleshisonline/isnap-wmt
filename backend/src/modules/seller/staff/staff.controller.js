@@ -8,7 +8,7 @@ export async function createSellerHandler(req, res, next) {
     if (!parsed.success) {
       return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
     }
-    const data = await createSeller(parsed.data, req.user);
+    const data = await createSeller(parsed.data, { user: req.user, scope: req.scope });
     processEmailOutbox()
     res.status(201).json({ message: "Seller invited", data });
   } catch (err) {

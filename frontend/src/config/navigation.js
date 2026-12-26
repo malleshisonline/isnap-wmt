@@ -65,3 +65,10 @@ const ACTION_PAGE_PERMISSIONS = {
 // Permission needed for a path after the role, e.g. "leads/add-lead" in /employee/leads/add-lead.
 export const permissionForPath = (path) =>
   ACTION_PAGE_PERMISSIONS[path.replace(/\/+$/, "")] ?? SECTION_PERMISSIONS[path.split("/")[0]];
+
+export const isSalesManager = (user) =>
+  user?.role === "MANAGER" &&
+  user.department?.name?.trim().toUpperCase().startsWith("SALES");
+
+export const canCreateSeller = (user, { can, isAdmin }) =>
+  isAdmin || (isSalesManager(user) && can("sellers.create"));

@@ -10,13 +10,16 @@ import { useDeleteSeller, useResendInvitation, useSellersQuery, useSellerStatus 
 import { SELLER_STATUSES } from "../sellers/schemas/sellerSchema";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useBasePath } from "../../auth/hooks/useBasePath";
+import { useAuth } from "../../auth/context/AuthContext";
+import { canCreateSeller } from "../../../config/navigation";
 
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "" };
 
 export default function ManageSellersPage() {
-  const { can } = usePermissions();
+  const { can, isAdmin } = usePermissions();
+  const { user } = useAuth();
   const base = useBasePath();
   const location = useLocation();
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
@@ -29,6 +32,8 @@ export default function ManageSellersPage() {
   const setStatus = useSellerStatus();
   const resend = useResendInvitation();
   const actionError = remove.error ?? setStatus.error ?? resend.error;
+  const canResendInvitation = canCreateSeller(user, { can, isAdmin });
+  const canEditSellers = can("sellers.edit");
 
   const handleDelete = (seller) => {
     if (!window.confirm(`Delete ${seller.sellerProfile?.businessName ?? seller.name}? The linked lead returns to Follow Up.`)) return;
@@ -37,11 +42,38 @@ export default function ManageSellersPage() {
 
   const menuItems = (seller) => {
     const { id, accountStatus } = seller;
-    if (accountStatus === "ACTIVE")
-      return [{ label: "Suspend", onClick: () => window.confirm("Suspend this seller? They won't be able to log in.") && setStatus.mutate({ id, accountStatus: "SUSPENDED" }, { onSuccess: () => setNotice("Seller suspended.") }) }];
-    if (accountStatus === "SUSPENDED")
-      return [{ label: "Activate", onClick: () => setStatus.mutate({ id, accountStatus: "ACTIVE" }, { onSuccess: () => setNotice("Seller activated.") }) }];
-    return [{ label: "Resend invitation", onClick: () => resend.mutate(id, { onSuccess: (d) => setNotice(d?.message ?? "Invitation sent.") }) }];
+    const items = [];
+    if (accountStatus === "INVITED" && canResendInvitation) {
+      items.push({
+        label: "Resend onboarding link",
+        onClick: () =>
+          resend.mutate(seller.email, {
+            onSuccess: (d) => setNotice(d?.message ?? "If onboarding is pending, a new link was queued."),
+          }),
+      });
+    }
+    if (canEditSellers && accountStatus === "ACTIVE") {
+      items.push({
+        label: "Suspend",
+        onClick: () =>
+          window.confirm("Suspend this seller? They won't be able to log in.") &&
+          setStatus.mutate(
+            { id, accountStatus: "SUSPENDED" },
+            { onSuccess: () => setNotice("Seller suspended.") },
+          ),
+      });
+    }
+    if (canEditSellers && accountStatus === "SUSPENDED") {
+      items.push({
+        label: "Activate",
+        onClick: () =>
+          setStatus.mutate(
+            { id, accountStatus: "ACTIVE" },
+            { onSuccess: () => setNotice("Seller activated.") },
+          ),
+      });
+    }
+    return items;
   };
 
   const control = "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]";
@@ -49,7 +81,7 @@ export default function ManageSellersPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Manage Sellers" actionLabel="Add Seller" actionTo={can("sellers.create") ? `${base}/sellers/add-seller` : undefined} actionIcon={CirclePlus} />
+      <PageHeader title="Manage Sellers" actionLabel="Add Seller" actionTo={canCreateSeller(user, { can, isAdmin }) ? `${base}/sellers/add-seller` : undefined} actionIcon={CirclePlus} />
 
       <form onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft, page: 1 }); }} className="flex flex-wrap gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm">
         <input type="search" aria-label="Search sellers" placeholder="Search by business, contact or email" value={draft.search} onChange={(e) => setDraft({ ...draft, search: e.target.value })} className={`${control} w-full max-w-lg flex-1`} />
@@ -83,7 +115,7 @@ export default function ManageSellersPage() {
           sellers={data?.sellers ?? []}
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
-          menuItems={can("sellers.edit") ? menuItems : undefined}
+          menuItems={canEditSellers || canResendInvitation ? menuItems : undefined}
           onView={(s) => setDrawer({ sellerId: s.id, readOnly: true })}
           onEdit={can("sellers.edit") ? (s) => setDrawer({ sellerId: s.id, readOnly: false }) : undefined}
           onDelete={can("sellers.delete") ? handleDelete : undefined}

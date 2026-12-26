@@ -2,6 +2,7 @@ import { businessSchema, emailSchema, tokenSchema, servicesSchema } from "./onbo
 import * as service from "./onboarding.service.js";
 import { exchangeToken, requestNewLink } from "./onboarding.service.js";
 import { processEmailOutbox } from "../../../jobs/email.worker.js"; // adjust to your path
+import { uploadFileService } from "../../admin/uploads/uploads.service.js";
 
 export async function startSession(req, res, next) {
   try {
@@ -38,6 +39,19 @@ export async function requestLink(req, res, next) {
 export function getMe(req, res) {
   const { status, sellerProfile } = req.onboarding;
   res.json({ data: { status, profile: sellerProfile } });
+}
+
+export async function uploadBusinessLogo(req, res, next) {
+  try {
+    const data = await uploadFileService({ type: "business-logo", file: req.file });
+    res.status(201).json({
+      success: true,
+      message: "File uploaded successfully",
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function saveBusiness(req, res, next) {

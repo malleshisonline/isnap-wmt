@@ -80,9 +80,17 @@ export const getCurrentUserService = async (id) => {
       role: true,
       accountStatus: true,
       emailVerifiedAt: true,
+      employee: {
+        select: {
+          department: { select: { id: true, name: true } },
+        },
+      },
     },
   });
 
   const allowed = user?.accountStatus === "ACTIVE" && user.emailVerifiedAt;
-  return allowed ? user : null;
+  if (!allowed) return null;
+
+  const { employee, ...currentUser } = user;
+  return { ...currentUser, department: employee?.department ?? null };
 };

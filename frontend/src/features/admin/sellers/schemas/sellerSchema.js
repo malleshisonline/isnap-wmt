@@ -44,13 +44,19 @@ export const sellerFormSchema = z.object({
     }),
 });
 
+export const sellerCreateSchema = z.object({
+  leadId: required("lead"),
+  sellerName: required("seller name"),
+  email: z.string().trim().pipe(z.email("Enter a valid email address.")),
+  mobileNumber: mobile,
+  managerId: required("Sales Manager"),
+});
+
 // Email and lead can't change after creation.
 export const sellerEditSchema = sellerFormSchema.omit({ email: true, leadId: true });
 
 export const emptySeller = {
-  leadId: "", businessName: "", sellerName: "", mobileNumber: "", spocName: "",
-  spocMobileNumber: "", email: "", state: "", city: "", gstNumber: "",
-  referredBy: "", address: "", services: [],
+  leadId: "", sellerName: "", email: "", mobileNumber: "", managerId: "",
 };
 
 export const emptyServiceRow = { serviceId: "", cost: "", duration: "", noOfDays: "" };

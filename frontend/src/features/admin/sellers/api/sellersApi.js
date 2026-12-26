@@ -10,10 +10,10 @@ const withoutEmpty = (params = {}) =>
 
 export const getSellers = async (params) => (await api.get(URL, { params: withoutEmpty(params) })).data;
 export const getSeller = async (id) => (await api.get(`${URL}/${id}`)).data.seller;
-export const createSeller = async (formData) => (await api.post(URL, formData)).data;
+export const createSeller = async (payload) => (await api.post("/seller-portal/create", payload)).data;
 export const updateSeller = async ({ id, formData }) => (await api.patch(`${URL}/${id}`, formData)).data;
 export const updateSellerStatus = async ({ id, accountStatus }) =>
   (await api.patch(`${URL}/${id}/status`, { accountStatus })).data;
 export const deleteSeller = async (id) => (await api.delete(`${URL}/${id}`)).data;
-export const resendInvitation = async (id) =>
-  (await api.post(`/auth/users/${id}/resend-invitation`)).data;
+export const resendInvitation = async (email) =>
+  (await api.post("/seller-portal/onboarding/request-link", { email })).data;
