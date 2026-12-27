@@ -21,7 +21,7 @@ export default function Topbar({ onMenu }) {
         <Menu />
       </button>
       <p className="truncate text-lg text-gray-700 md:text-2xl">
-        Welcome to, <span className="text-[#3fa535]">ISNAP Task Management System</span>
+        Welcome to, <span className="text-[#3fa535]">iSnap Task Management System</span>
       </p>
       <label className="ml-auto hidden items-center rounded-md border border-gray-200 bg-gray-50 px-3 xl:flex">
         <input type="search" placeholder="Search" aria-label="Search" className="h-10 w-44 bg-transparent text-sm outline-none" />

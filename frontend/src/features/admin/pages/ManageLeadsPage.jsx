@@ -1,4 +1,4 @@
-import { CirclePlus, RefreshCw, Search, Upload } from "lucide-react";
+import { CirclePlus, Download, RefreshCw, Search, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
@@ -8,6 +8,7 @@ import LeadsTable from "../leads/components/LeadsTable";
 import {
   errorMessage,
   useDeleteLead,
+  useFetchWebsiteLeads,
   useLeadsQuery,
 } from "../leads/hooks/useLeads";
 import { LEAD_STATUSES } from "../leads/schemas/leadSchema";
@@ -24,7 +25,7 @@ const STATUS_BY_SLUG = {
 };
 
 export default function ManageLeadsPage({ statusSlug }) {
-  const { can } = usePermissions();
+  const { can, scopeOf } = usePermissions();
   const base = useBasePath();
 
   const location = useLocation();
@@ -55,6 +56,7 @@ export default function ManageLeadsPage({ statusSlug }) {
     limit: LIMIT,
   });
   const remove = useDeleteLead();
+  const websiteLeads = useFetchWebsiteLeads();
 
   const applyFilters = (e) => {
     e.preventDefault();
@@ -69,6 +71,13 @@ export default function ManageLeadsPage({ statusSlug }) {
     if (!window.confirm(`Delete the lead for ${lead.customerName}?`)) return;
     remove.mutate(lead.id, { onSuccess: () => setNotice("Lead deleted.") });
   };
+  const handleFetchWebsiteLeads = () =>
+    websiteLeads.mutate(undefined, {
+      onSuccess: (response) => {
+        console.log("Website leads response:", response);
+        setNotice("Website leads response printed in the console.");
+      },
+    });
 
   const control =
     "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]";
@@ -83,6 +92,10 @@ export default function ManageLeadsPage({ statusSlug }) {
         secondaryActionLabel="Bulk Import"
         secondaryActionTo={can("leads.create") ? `${base}/leads/import` : undefined}
                 secondaryActionIcon={Upload}
+        tertiaryActionLabel={websiteLeads.isPending ? "Fetching..." : "Fetch Website Leads"}
+        tertiaryActionOnClick={scopeOf("leads.create") === "ALL" ? handleFetchWebsiteLeads : undefined}
+        tertiaryActionIcon={Download}
+        tertiaryActionDisabled={websiteLeads.isPending}
       />
 
       <form
@@ -150,6 +163,14 @@ export default function ManageLeadsPage({ statusSlug }) {
           className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600"
         >
           {errorMessage(remove.error)}
+        </p>
+      )}
+      {websiteLeads.isError && (
+        <p
+          role="alert"
+          className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600"
+        >
+          {errorMessage(websiteLeads.error, "Couldn't fetch website leads.")}
         </p>
       )}
       {isError && (

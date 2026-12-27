@@ -148,6 +148,11 @@ const MATRIX = [
   ['DELETE', '/leads/nope', 'admin', 404],
    ['POST', '/leads/bulk', 'anon', 401],
   ['POST', '/leads/bulk', 'seller', 403],
+  // Admin is left out: an allowed call would use up a real website lead.
+  ['POST', '/leads/website-fetch', 'anon', 401],
+  ['POST', '/leads/website-fetch', 'manager', 403],
+  ['POST', '/leads/website-fetch', 'employee', 403],
+  ['POST', '/leads/website-fetch', 'seller', 403],
 
   // Sellers (had no auth at all before)
   ['GET', '/sellers', 'anon', 401],

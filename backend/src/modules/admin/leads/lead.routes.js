@@ -5,6 +5,7 @@ import {
   bulkCreateLeads,
   createLead,
   deleteLead,
+  fetchWebsiteLeads,
   getAllLeads,
   getLeadById,
   updateLead,
@@ -19,6 +20,8 @@ router.use(requireAuth);
 
 // Bulk import creates leads, so it needs the same permission as a single create.
 router.post("/bulk", requirePermission("leads.create"), uploadLeadImport, bulkCreateLeads);
+// POST, not GET: each call makes the website mark the returned leads as sent.
+router.post("/website-fetch", requirePermission("leads.create"), fetchWebsiteLeads);
 router.post("/", requirePermission("leads.create"), createLead);
 router.get("/", requirePermission("leads.view"), getAllLeads);
 router.get("/:id", requirePermission("leads.view"), getLeadById);

@@ -1,4 +1,5 @@
 import * as leadService from "./lead.service.js";
+import * as websiteLeadsService from "./website-leads.service.js";
 import { parseLeadImportFile } from "./lead-import.js";
 import { ApiError } from "../../../utils/ApiError.js";
 import {
@@ -40,7 +41,15 @@ export const bulkCreateLeads = asyncHandler(async (req, res) => {
   });
 });
 
-export const getAllLeads = asyncHandler(async (req, res) => {
+export const fetchWebsiteLeads = asyncHandler(async (req, res) => {
+  // Website leads have no owner or department yet, so only users who can see all leads may fetch them.
+  if (req.scope !== "ALL") {
+    throw new ApiError(403, "You do not have permission to access this resource.");
+  }
+  res.set("Cache-Control", "no-store").json(await websiteLeadsService.fetchWebsiteLeads());
+});
+
+export const getAllLeads =asyncHandler(async (req, res) => {
   const query = listLeadsQuerySchema.parse(req.query);
   const result = await leadService.getAllLeads(query, accessOf(req));
   res.json({ success: true, ...result });
