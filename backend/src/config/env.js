@@ -27,4 +27,7 @@ export const env = {
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME,
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY,
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET,
+  // Optional: only the "Fetch Website Leads" button needs these.
+  websiteApiUrl: process.env.WEBSITE_API_URL,
+  websiteApiKey: process.env.WEBSITE_API_KEY,
 };

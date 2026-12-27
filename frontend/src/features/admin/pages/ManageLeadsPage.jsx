@@ -1,4 +1,4 @@
-import { CirclePlus, RefreshCw, Search, Upload } from "lucide-react";
+import { CirclePlus, Download, RefreshCw, Search, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
@@ -8,6 +8,7 @@ import LeadsTable from "../leads/components/LeadsTable";
 import {
   errorMessage,
   useDeleteLead,
+  useFetchWebsiteLeads,
   useLeadsQuery,
 } from "../leads/hooks/useLeads";
 import { LEAD_STATUSES } from "../leads/schemas/leadSchema";
@@ -24,7 +25,7 @@ const STATUS_BY_SLUG = {
 };
 
 export default function ManageLeadsPage({ statusSlug }) {
-  const { can } = usePermissions();
+  const { can, scopeOf } = usePermissions();
   const base = useBasePath();
 
   const location = useLocation();
@@ -41,6 +42,8 @@ export default function ManageLeadsPage({ statusSlug }) {
   }));
   const [drawer, setDrawer] = useState(null); // { lead, readOnly }
   const [notice, setNotice] = useState(location.state?.notice ?? "");
+  // Kept apart from `notice`, which hides itself: this stays until the waiting leads are fetched.
+  const [moreWebsiteLeads, setMoreWebsiteLeads] = useState(false);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -55,6 +58,7 @@ export default function ManageLeadsPage({ statusSlug }) {
     limit: LIMIT,
   });
   const remove = useDeleteLead();
+  const websiteLeads = useFetchWebsiteLeads();
 
   const applyFilters = (e) => {
     e.preventDefault();
@@ -69,6 +73,26 @@ export default function ManageLeadsPage({ statusSlug }) {
     if (!window.confirm(`Delete the lead for ${lead.customerName}?`)) return;
     remove.mutate(lead.id, { onSuccess: () => setNotice("Lead deleted.") });
   };
+  const handleFetchWebsiteLeads = () =>
+    websiteLeads.mutate(undefined, {
+      onSuccess: ({ data: result }) => {
+        const { receivedCount, savedCount, skipped, hasMore } = result;
+        // Skipped leads are not sent again, so keep their full details within reach.
+        if (skipped.length) console.warn("Website leads not saved:", skipped);
+        setMoreWebsiteLeads(hasMore);
+        setFilters((current) => ({ ...current, page: 1 })); // newest leads are on page 1
+        if (receivedCount === 0) {
+          setNotice("No new leads from iSnap website.");
+        } else if (savedCount > 0) {
+          setNotice(`${savedCount} ${savedCount === 1 ? "lead" : "leads"} synced from iSnap website.`);
+        }
+      },
+      onError: (err) => {
+        const unsaved = err.response?.data?.details?.leads;
+        if (unsaved) console.error("Website leads received but not saved:", unsaved);
+      },
+    });
+  const skippedLeads = websiteLeads.data?.data?.skipped ?? [];
 
   const control =
     "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]";
@@ -83,6 +107,10 @@ export default function ManageLeadsPage({ statusSlug }) {
         secondaryActionLabel="Bulk Import"
         secondaryActionTo={can("leads.create") ? `${base}/leads/import` : undefined}
                 secondaryActionIcon={Upload}
+        tertiaryActionLabel={websiteLeads.isPending ? "Fetching..." : "Fetch Website Leads"}
+        tertiaryActionOnClick={scopeOf("leads.create") === "ALL" ? handleFetchWebsiteLeads : undefined}
+        tertiaryActionIcon={Download}
+        tertiaryActionDisabled={websiteLeads.isPending}
       />
 
       <form
@@ -144,6 +172,22 @@ export default function ManageLeadsPage({ statusSlug }) {
           </button>
         </p>
       )}
+      {moreWebsiteLeads && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted shadow-sm"
+        >
+          <p>More leads are available on iSnap website. You can fetch them anytime.</p>
+          <button
+            type="button"
+            onClick={handleFetchWebsiteLeads}
+            disabled={websiteLeads.isPending}
+            className="cursor-pointer rounded-md border border-[#3fa535] px-3 py-1.5 text-[#268b1a] hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {websiteLeads.isPending ? "Fetching..." : "Fetch more"}
+          </button>
+        </div>
+      )}
       {remove.isError && (
         <p
           role="alert"
@@ -151,6 +195,43 @@ export default function ManageLeadsPage({ statusSlug }) {
         >
           {errorMessage(remove.error)}
         </p>
+      )}
+      {websiteLeads.isError && (
+        <p
+          role="alert"
+          className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600"
+        >
+          {errorMessage(websiteLeads.error, "Couldn't fetch website leads.")}
+          {websiteLeads.error.response?.data?.details?.leads &&
+            " The received leads are printed in the browser console. Copy them before leaving this page."}
+        </p>
+      )}
+      {skippedLeads.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600"
+        >
+          <div className="flex justify-between">
+            <p className="font-semibold">
+              {skippedLeads.length} website {skippedLeads.length === 1 ? "lead was" : "leads were"} not saved
+            </p>
+            <button
+              type="button"
+              onClick={() => websiteLeads.reset()}
+              className="cursor-pointer"
+              aria-label="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
+          <ul className="mt-1 list-inside list-disc">
+            {skippedLeads.map(({ lead, reasons }) => (
+              <li key={lead.id}>
+                {lead.customerName} ({lead.phone}, {lead.email}): {reasons.join("; ")}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {isError && (
         <p

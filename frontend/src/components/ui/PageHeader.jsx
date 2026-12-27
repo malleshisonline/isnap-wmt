@@ -9,6 +9,10 @@ export default function PageHeader({
   secondaryActionLabel,
   secondaryActionTo,
   secondaryActionIcon: SecondaryIcon,
+  tertiaryActionLabel,
+  tertiaryActionOnClick,
+  tertiaryActionIcon: TertiaryIcon,
+  tertiaryActionDisabled = false,
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white p-5">
@@ -42,6 +46,17 @@ export default function PageHeader({
             {SecondaryIcon && <SecondaryIcon size={18} />}
             {secondaryActionLabel}
           </Link>
+        )}
+        {tertiaryActionOnClick && (
+          <button
+            type="button"
+            onClick={tertiaryActionOnClick}
+            disabled={tertiaryActionDisabled}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#3fa535] px-5 py-3 text-sm text-[#268b1a] hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {TertiaryIcon && <TertiaryIcon size={18} />}
+            {tertiaryActionLabel}
+          </button>
         )}
       </div>
     </div>

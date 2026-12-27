@@ -13,7 +13,10 @@ export const createLead = async (payload) => (await api.post(URL, payload)).data
 export const updateLead = async ({ id, payload }) => (await api.patch(`${URL}/${id}`, payload)).data;
 export const deleteLead = async (id) => (await api.delete(`${URL}/${id}`)).data;
 
-export const importLead = async (file) => {
+// Goes through our backend, which holds the website's API key.
+export const fetchWebsiteLeads = async () => (await api.post(`${URL}/website-fetch`)).data;
+
+export const importLead =async (file) => {
   const formData = new FormData();
   formData.append("file", file);
   return (await api.post(`${URL}/bulk`, formData)).data;
