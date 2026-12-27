@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { prisma } from "../../../config/db.js"; // same import as your working task 2 service
 import AppError from "../../../utils/ApiError.js";
 import { REQUIRED_BUSINESS_FIELDS } from "./onboarding.validation.js";
+import { startingPrice } from "../../admin/master-data/services/services.pricing.js";
 
 const CLOSED = ["COMPLETED", "CANCELLED"];
 const AGREEMENT_STEPS = ["AGREEMENT_PENDING", "PAYMENT_PENDING"];
@@ -179,13 +180,79 @@ function totals(rows) {
 export async function listServices(onboarding) {
   assertServicesStep(onboarding.status);
 
-  const [services, selected] = await Promise.all([
-    prisma.service.findMany({
-      where: SELLABLE,
-      orderBy: { name: "asc" },
+  const [groups, selected] = await Promise.all([
+    prisma.serviceGroup.findMany({
+      where: {
+        status: "ACTIVE",
+        services: { some: { status: "ACTIVE" } },
+      },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
-        id: true, name: true, description: true, conditions: true,
-        defaultCost: true, taxRate: true, defaultDuration: true, defaultDays: true,
+        id: true,
+        name: true,
+        description: true,
+        sortOrder: true,
+        services: {
+          where: { status: "ACTIVE" },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            serviceCode: true,
+            description: true,
+            status: true,
+            sortOrder: true,
+            department: { select: { id: true, name: true } },
+            pricingModel: true,
+            fromPrice: true,
+            needsMarketplaces: true,
+            conditions: true,
+            taxRate: true,
+            billingType: true,
+            unitName: true,
+            defaultRatePerUnit: true,
+            sacCode: true,
+            marketplaces: {
+              where: { marketplace: { status: "ACTIVE" } },
+              orderBy: { marketplace: { sortOrder: "asc" } },
+              select: {
+                marketplace: {
+                  select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    type: true,
+                    logoUrl: true,
+                    sortOrder: true,
+                  },
+                },
+              },
+            },
+            priceTiers: {
+              orderBy: [{ sortOrder: "asc" }, { minProducts: "asc" }],
+              select: {
+                id: true,
+                label: true,
+                minProducts: true,
+                maxProducts: true,
+                basePrice: true,
+                extraMarketplacePrice: true,
+                isCustomQuote: true,
+                sortOrder: true,
+              },
+            },
+            durations: {
+              orderBy: { months: "asc" },
+              select: {
+                id: true,
+                months: true,
+                label: true,
+                priceFactor: true,
+                isDefault: true,
+              },
+            },
+          },
+        },
       },
     }),
     prisma.sellerService.findMany({
@@ -195,7 +262,25 @@ export async function listServices(onboarding) {
   ]);
 
   const chosen = new Set(selected.map((row) => row.serviceId));
-  return services.map((s) => ({ ...s, selected: chosen.has(s.id) }));
+  return groups.map((group) => ({
+    ...group,
+    services: group.services.map((service) => ({
+      ...service,
+      fromPrice: service.fromPrice == null ? null : service.fromPrice / 100,
+      startingPrice: startingPrice(service),
+      selected: chosen.has(service.id),
+      marketplaces: service.marketplaces.map((row) => row.marketplace),
+      priceTiers: service.priceTiers.map((tier) => ({
+        ...tier,
+        basePrice: tier.basePrice == null ? null : tier.basePrice / 100,
+        extraMarketplacePrice: tier.extraMarketplacePrice / 100,
+      })),
+      durations: service.durations.map((duration) => ({
+        ...duration,
+        priceFactor: duration.priceFactor / 1000,
+      })),
+    })),
+  }));
 }
 
 export async function saveServices(onboarding, serviceIds) {
