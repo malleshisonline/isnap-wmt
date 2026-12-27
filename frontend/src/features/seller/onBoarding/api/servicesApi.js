@@ -1,7 +1,7 @@
 import { onboardingClient } from "./onboardingClient";
 
 // Change these to match your backend routes (baseURL already ends with /api/v1)
-const CATALOG_URL = "/seller/services/catalog";
+const CATALOG_URL = "/seller-portal/onboarding/services/catalog";
 const SAVE_URL = "/seller-portal/onboarding/services";
 
 export const getCatalog = async () => {
@@ -10,4 +10,4 @@ export const getCatalog = async () => {
 };
 
 export const saveServices = async (payload) =>
-  (await onboardingClient.post(SAVE_URL, payload)).data;
+  (await onboardingClient.put(SAVE_URL, payload)).data;

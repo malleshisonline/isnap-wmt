@@ -6,7 +6,7 @@ import { toFormData, toFormValues } from "../schemas/sellerSchema";
 import SellerDetails from "./SellerDetails";
 import SellerForm from "./SellerForm";
 
-export default function SellerDrawer({ sellerId, readOnly, onClose, onSaved }) {
+export default function SellerDrawer({ sellerId, readOnly, isAdmin, onClose, onSaved }) {
   const { data: seller, isPending, isError } = useSellerQuery(sellerId);
   const options = useServiceOptions();
   const update = useUpdateSeller();
@@ -25,12 +25,13 @@ export default function SellerDrawer({ sellerId, readOnly, onClose, onSaved }) {
       {loading && <div className="h-40 animate-pulse rounded bg-field" />}
       {isError && <p role="alert" className="text-sm text-red-600">Couldn't load this seller.</p>}
 
-      {seller && !loading && readOnly && <SellerDetails seller={seller} onClose={onClose} />}
+      {seller && !loading && readOnly && <SellerDetails seller={seller} isAdmin={isAdmin} onClose={onClose} />}
 
       {seller && !loading && !readOnly && (
         <SellerForm
           mode="edit"
           seller={seller}
+          isAdmin={isAdmin}
           serviceOptions={[...known.values()]}
           defaultValues={toFormValues(seller)}
           isSubmitting={update.isPending}
@@ -39,7 +40,7 @@ export default function SellerDrawer({ sellerId, readOnly, onClose, onSaved }) {
           onCancel={onClose}
           onSubmit={(values, logo) =>
             update.mutate(
-              { id: seller.id, formData: toFormData(values, { logo, isCreate: false }) },
+              { id: seller.id, formData: toFormData(values, { logo, isCreate: false, isAdmin }) },
               { onSuccess: () => onSaved("Seller updated.") }
             )
           }

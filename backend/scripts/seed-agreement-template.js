@@ -1,28 +1,33 @@
-// Run once: node --env-file=.env scripts/seed-agreement-template.js
-// SAMPLE TEXT ONLY. Replace with the MOU approved by your manager or lawyer.
+// Set AGREEMENT_TEMPLATE_VERSION to an unused version in .env, then run:
+// node --env-file=.env scripts/seed-agreement-template.js
+// New templates remain unpublished until approved.
+import { readFile } from "node:fs/promises";
 import { prisma } from "../src/config/db.js";
 
-const body = `MEMORANDUM OF UNDERSTANDING (SAMPLE)
+const version = Number(process.env.AGREEMENT_TEMPLATE_VERSION ?? 3);
+const body = await readFile(new URL("../templates/agreement.html", import.meta.url), "utf8");
 
-Between iSNAP and {{businessName}} ({{businessType}}).
+try {
+  if (!Number.isSafeInteger(version) || version < 1) {
+    throw new Error("AGREEMENT_TEMPLATE_VERSION must be a positive integer.");
+  }
 
-Address: {{address}}, {{city}}, {{state}} - {{pincode}}
-GSTIN: {{gstNumber}}
-Contact person: {{spocName}}, {{spocMobileNumber}}
+  const existing = await prisma.agreementTemplate.findUnique({ where: { version } });
+  if (existing) {
+    throw new Error(
+      `Agreement template version ${version} already exists. Choose an unused version; existing templates are never overwritten.`,
+    );
+  }
 
-SELECTED SERVICES
-{{services}}
-
-Total payable: {{totalAmount}}
-
-TERMS AND CONDITIONS
-1. Sample term: replace with the approved terms.
-2. Sample term: replace with the approved refund and cancellation policy.`;
-
-await prisma.agreementTemplate.upsert({
-  where: { version: 1 },
-  update: {},
-  create: { version: 1, title: "Seller MOU", body, publishedAt: new Date() },
-});
-console.log("Agreement template ready");
-await prisma.$disconnect();
+  await prisma.agreementTemplate.create({
+    data: {
+      version,
+      title: "Marketplace Technical Support and Service Agreement",
+      body,
+      publishedAt: null,
+    },
+  });
+  console.log(`Created unpublished agreement template version ${version}.`);
+} finally {
+  await prisma.$disconnect();
+}

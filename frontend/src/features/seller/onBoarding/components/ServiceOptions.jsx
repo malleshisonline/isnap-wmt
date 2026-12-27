@@ -6,11 +6,17 @@ const title = "mb-2 text-sm font-semibold text-ink";
 
 export default function ServiceOptions({ service, choice, onChange }) {
   const tiered = service.pricingModel === "TIERED";
+  const perProduct = service.pricingModel === "PER_PRODUCT";
   const hasMarketplaces = service.needsMarketplaces;
   const hasDurations = service.durations.length > 0;
-  if (!tiered && !hasMarketplaces && !hasDurations) return null;
+  const hasOptions = tiered || perProduct || hasMarketplaces || hasDurations ||
+    service.pricingModel === "QUOTE" || service.pricingModel === "SALES_BAND";
+  if (!hasOptions) return null;
 
   const price = estimate(service, choice);
+  const quoteRequired = service.pricingModel === "QUOTE" ||
+    service.pricingModel === "SALES_BAND" && service.estimatedPrice == null ||
+    tiered && service.priceTiers.find((tier) => tier.id === choice.tierId)?.isCustomQuote;
   const toggle = (id) =>
     onChange({
       marketplaceIds: choice.marketplaceIds.includes(id)
@@ -45,6 +51,31 @@ export default function ServiceOptions({ service, choice, onChange }) {
             ))}
           </div>
         )}
+        {perProduct && (
+          <div className="space-y-2">
+            <label className="block">
+              <span className={`${title} block`}>Number of products / SKUs</span>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={choice.productCount ?? 1}
+                onChange={(event) => onChange({ productCount: Number(event.target.value) })}
+                className="h-11 w-full rounded-lg border border-line bg-field px-3 text-sm text-ink"
+              />
+            </label>
+            {service.imagePricePerImage != null && (
+              <label className={option(Boolean(choice.imageCreation))}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(choice.imageCreation)}
+                  onChange={(event) => onChange({ imageCreation: event.target.checked })}
+                />
+                Image creation ({service.imagesPerProduct} × {rupees(service.imagePricePerImage)} per SKU)
+              </label>
+            )}
+          </div>
+        )}
         {hasDurations && (
           <label className="block">
             <span className={`${title} block`}>Duration</span>
@@ -54,8 +85,13 @@ export default function ServiceOptions({ service, choice, onChange }) {
           </label>
         )}
       </div>
+      {service.pricingModel === "SALES_BAND" && price == null && (
+        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-ink">
+          An Admin must enter the seller&apos;s combined monthly sales to calculate this fee.
+        </p>
+      )}
       <p className="mt-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-ink">
-        Estimated price: <b>{price == null ? "Our team will send a quote" : rupees(price)}</b>
+        Estimated price: <b>{price == null ? quoteRequired ? "Quote required" : "Select options to calculate" : rupees(price)}</b>
       </p>
     </section>
   );

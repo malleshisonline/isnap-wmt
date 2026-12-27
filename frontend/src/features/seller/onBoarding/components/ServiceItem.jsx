@@ -7,7 +7,15 @@ const ICONS = [
 ];
 
 const priceLabel = (s) => {
+  if (s.pricingModel === "SALES_BAND") {
+    return s.estimatedPrice == null ? "Price pending Admin sales input" : rupees(s.estimatedPrice);
+  }
+  if (s.pricingModel === "QUOTE") {
+    return s.startingPrice == null ? "Custom quote" : `From ${rupees(s.startingPrice)}`;
+  }
   if (s.startingPrice == null) return "Price on request";
+  if (s.pricingModel === "PER_PRODUCT") return `${rupees(s.startingPrice)} / SKU / marketplace`;
+  if (s.pricingModel === "MARKETPLACE") return `From ${rupees(s.startingPrice)} / marketplace`;
   return s.pricingModel === "FIXED" ? rupees(s.startingPrice) : `From ${rupees(s.startingPrice)}`;
 };
 

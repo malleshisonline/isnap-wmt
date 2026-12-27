@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Marketplace Technical Support and Service Agreement</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 18mm 16mm 20mm;
+      }
+
+      :root {
+        color-scheme: light;
+        font-family: Arial, Helvetica, sans-serif;
+        color: #1f2937;
+        background: #f3f5f4;
+        font-size: 11pt;
+        line-height: 1.55;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 24px;
+      }
+
+      .document {
+        width: 100%;
+        max-width: 210mm;
+        margin: 0 auto;
+        padding: 22mm 18mm;
+        background: #fff;
+        box-shadow: 0 8px 28px rgb(15 23 42 / 10%);
+      }
+
+      h1 {
+        margin: 0 0 24px;
+        color: #173f25;
+        font-size: 20pt;
+        line-height: 1.25;
+        text-align: center;
+        letter-spacing: 0.02em;
+      }
+
+      h2 {
+        margin: 24px 0 10px;
+        color: #173f25;
+        font-size: 13pt;
+        line-height: 1.3;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      h3 {
+        margin: 17px 0 6px;
+        color: #263b2d;
+        font-size: 11pt;
+        line-height: 1.35;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      p {
+        margin: 0 0 10px;
+        overflow-wrap: anywhere;
+      }
+
+      .effective-date {
+        margin-bottom: 20px;
+      }
+
+      .party-heading {
+        margin: 14px 0 6px;
+        font-weight: 700;
+        text-align: center;
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      .party-block,
+      .electronic-acceptance {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .party-block {
+        margin-bottom: 12px;
+      }
+
+      .clause > p:last-child {
+        margin-bottom: 0;
+      }
+
+      table {
+        width: 100%;
+        margin: 12px 0 18px;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 10pt;
+      }
+
+      thead {
+        display: table-header-group;
+      }
+
+      tr,
+      th,
+      td {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      th,
+      td {
+        padding: 8px 9px;
+        border: 1px solid #aebbb1;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+
+      th {
+        background: #e8f0e9;
+        color: #173f25;
+        font-weight: 700;
+      }
+
+      .commercial-table th:nth-child(1) {
+        width: 29%;
+      }
+
+      .commercial-table th:nth-child(2) {
+        width: 33%;
+      }
+
+      .commercial-table th:nth-child(3) {
+        width: 13%;
+      }
+
+      .commercial-table th:nth-child(4) {
+        width: 25%;
+      }
+
+      .amount-table {
+        width: min(100%, 390px);
+        margin-left: auto;
+      }
+
+      .amount-table th {
+        width: 56%;
+      }
+
+      .amount-table tr:last-child th,
+      .amount-table tr:last-child td {
+        background: #e8f0e9;
+        font-weight: 700;
+      }
+
+      .kam-note {
+        margin: 0 0 8px;
+        font-weight: 700;
+      }
+
+      .electronic-acceptance {
+        margin-top: 28px;
+        padding-top: 14px;
+        border-top: 1px solid #cbd5cc;
+      }
+
+      .electronic-acceptance h2 {
+        margin-top: 0;
+      }
+
+      @media screen and (max-width: 640px) {
+        body {
+          padding: 0;
+          background: #fff;
+        }
+
+        .document {
+          max-width: none;
+          padding: 22px 18px;
+          box-shadow: none;
+        }
+
+        h1 {
+          font-size: 17pt;
+        }
+
+        table {
+          font-size: 9pt;
+        }
+
+        th,
+        td {
+          padding: 6px;
+        }
+
+      }
+
+      @media print {
+        :root {
+          background: #fff;
+        }
+
+        body {
+          padding: 0;
+        }
+
+        .document {
+          max-width: none;
+          margin: 0;
+          padding: 0;
+          box-shadow: none;
+        }
+
+      }
+    </style>
+  </head>
+  <body>
+    <main class="document">
+      <h1>MARKETPLACE TECHNICAL SUPPORT AND SERVICE AGREEMENT</h1>
+
+      <p class="effective-date">THIS TECHNICAL SUPPORT AND SERVICE AGREEMENT (“Agreement”) is made and entered into on {{effectiveDate}} (“Effective Date”);</p>
+
+      <p class="party-heading">BY AND BETWEEN</p>
+
+      <p class="party-block">
+        {{businessName}}{{#if gstNumber}} (GSTN: {{gstNumber}}){{/if}}, {{address}}, {{city}}, {{state}} – {{pincode}}, India (hereinafter referred to as “Seller” which expression shall, unless repugnant to the context or meaning thereof, be deemed to include its successors and permitted assigns) of the First Part. Contact person: {{spocName}};
+      </p>
+
+      <p class="party-heading">AND</p>
+
+      <p class="party-block">
+        ISNAP ONLINE PRIVATE LIMITED (GSTN: 36AAHCI4640J1ZF), a company incorporated under the Companies Act, 2013, having its registered office at PLOT NO 90/3, GUTTALA BEGUMPET, PHASE 3, KAVURI HILLS, HYDERABAD, TELANGANA, INDIA – 500081 (hereinafter referred to as “Technical Supporter/Service Provider” which expression shall, unless repugnant to the context or meaning thereof, be deemed to include its successors and assigns) of the Second Part;
+      </p>
+
+      <p>(Technical Supporter and Seller are collectively referred to as the Parties and individually as the Party wherever the context so requires.)</p>
+
+      <h2>WHEREAS:</h2>
+      <p>A. Seller is in the business of manufacturing, exhibiting, advertising, marketing, trading, and selling of several products to its customers (Buyers). It is now desirable to exhibit, advertise, market, sell, and distribute its products through online e-commerce websites/marketplaces such as Amazon, Flipkart, etc., which act as online platforms/marketplaces for different sellers to sell their products and for other buyers to access a variety of products.</p>
+      <p>B. Technical Supporter has the capability of providing technical support to various sellers in managing their portfolio on the e-commerce marketplace on behalf of the seller. Technical Supporter also has a good knowledge of e-commerce business, computer, internet, and the Seller onboarding process and post onboarding process.</p>
+      <p>C. In view of the above background, Seller has approached the Technical Supporter to provide it with the technical support as mentioned herein below in “Services”.</p>
+      <p>D. Technical Supporter has accepted the request of the Seller and is ready to provide the Services to the Seller.</p>
+
+      <p>IT IS HEREBY AGREED BY AND BETWEEN THE PARTIES HERETO AND THIS AGREEMENT WITNESSETH AS UNDER:</p>
+
+      <section class="clause">
+        <h2>1. SERVICES</h2>
+        <p>The Technical Supporter shall provide the following services (collectively referred to as “Services”) to the Seller:</p>
+        <p>1.1 Assist and take the lead of the seller brand in launching the business on the Marketplace wherever needed, including the launch of the Seller on Blinkit and Flipkart Minutes (seller account registration, brand and category approval, panel configuration and store setup);</p>
+        <p>1.2 Assist the Seller end-to-end in listing/uploading the products on the marketplace (images and content to be provided by the Seller). Listings shall be detailed listings carrying the full attribute set, size charts, enhanced content and complete image sets, covering master content creation, platform specific attribute mapping, upload, rejection handling and go live on Amazon, Flipkart, Myntra, AJIO and LimeRoad;</p>
+        <p>1.3 Inventory updates and pricing updates are to be done by the Seller; if the Technical Supporter team is expected to do the same, the Seller shall give inputs in writing or via email from the registered email address or such other communication mode based on which the updates will be done.</p>
+        <p>1.4 Promotions participation in close coordination with the category teams for all those categories dealing with currently or in the future.</p>
+        <p>1.5 Assist the Seller to deliver the goods/products to the Buyer/customer through the mode and means accepted/adopted by the seller, which is an acceptable mode and means of delivery for the transaction done on the marketplace.</p>
+        <p>1.6 Support in planning and executing paid promotions in close coordination with the category team – choice of banners, analysis of performance, ROI, etc.</p>
+        <p>1.7 Give inputs for assortment planning, portfolio analysis, etc.</p>
+        <p>1.8 Payment reconciliation report every month.</p>
+        <p>1.9 Return reconciliation report monthly.</p>
+        <p>Seller agrees that the role of Technical Supporter is limited to providing Technical and IT support to enable Seller to exhibit, advertise, make available, offer, and/or sell or distribute products to the users of the marketplace/website and processing of orders received by the seller. Seller acknowledges that the Technical Supporter is completely relying on the information, content, data, and other details provided by the Seller to enable Technical Support to complete the Services as agreed above.</p>
+      </section>
+
+      <section class="clause">
+        <h2>2. TERM</h2>
+        <p>This Agreement shall enter into force from the Effective Date and shall remain in force for a period of 36 months from the Effective Date unless terminated earlier.</p>
+      </section>
+
+      <section class="clause">
+        <h2>3. REPRESENTATION &amp; WARRANTIES:</h2>
+        <p>3.1 Technical Supporter represents that it is a legally existing entity under the laws of India and is competent to sign this Agreement.</p>
+        <p>3.2 Seller represents that it owns the title of the products which it is willing to sell on the Website/Marketplace and has not procured the same with any illegal or unlawful means;</p>
+        <p>3.3 Seller represents that the tools or any equipment used in delivering the Services shall be the exclusive property of the Technical Supporter.</p>
+        <p>3.4 Seller represents that it does not violate any applicable laws in India by selling the product on the Website/Marketplace and has all the documentary proofs for substantiating its title in the products as well as its possession of the products. Seller also warrants that it will ensure that Technical Supporter does not face any problem with respect to any issue about any violation of any applicable laws by the Seller.</p>
+        <p>Seller represents that it shall be responsible for the packaging of the product as per the applicable laws, and the Technical Supporter shall not be responsible for the same in any manner whatsoever.</p>
+        <p>3.5 Seller has not withheld any information which is required for effective performance of the contractual obligations under this Agreement, and that information provided by the Seller under this Agreement is complete, true, and accurate.</p>
+        <p>3.6 Seller recognizes and confirms that the Technical Supporter has no expertise to check product-related compliance, and hence Technical Supporter shall not be liable for the contents, MRP, images shared, uploaded, or displayed on the Website, including all other relevant details for listing of the Seller regarding the Seller’s products and all consequent liability will be borne by the Seller only.</p>
+        <p>3.7 Seller agrees to fully comply with all the terms and conditions of all e-commerce companies where Seller is exhibiting and selling the products and shall notify Technical Supporter of any such conditions that Technical Supporter needs to comply with. Seller represents and warrants that it has read and understood all the terms and conditions of the Website, Seller Panel, Website/Marketplace Policies, Seller Agreement with the Website including but not limited to Banned Policy of the Website, Website terms of use, sale, privacy policy, seller panel related all the policies etc. and agrees to fully comply with all of them and all such compliance will be the sole responsibility of the Seller.</p>
+        <p>3.8 Seller agrees to provide required assistance and cooperation to the Technical Supporter in delivering Services under this Agreement.</p>
+        <p>Except as provided in this Agreement, Technical Supporter disclaims all other warranties, express or implied, statutory or otherwise, as to the condition, quality, performance, durability, including any warranties of merchantability or fitness for a particular purpose, and all such warranties, conditions, undertakings and terms are hereby excluded, to the fullest extent permitted by law.</p>
+      </section>
+
+      <section class="clause">
+        <h2>4. COMMERCIALS</h2>
+        <p>4.1 Technical Supporter shall charge a service fee on the combined net sales value, after returns, across all marketplaces handled by the Technical Supporter for the Seller (the product of the number of units sold and the Selling Price, less returns), invoiced against its technical support provided to it on a fortnightly basis. Selling Price shall mean the price in Indian Rupees (INR) at which such product is exhibited, advertised, made available, or offered for sale by the Seller on the Website.</p>
+        <p>4.2 Service fee will be as follows:</p>
+
+        <table class="commercial-table">
+          <thead>
+            <tr>
+              <th scope="col">Marketplace services</th>
+              <th scope="col">Marketplaces</th>
+              <th scope="col">Quantity</th>
+              <th scope="col">Charge (INR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each services}}
+            <tr>
+              <td>{{name}}</td>
+              <td>{{#if marketplaces}}{{marketplaces}}{{/if}}</td>
+              <td>{{#if quantity}}{{quantity}}{{/if}}</td>
+              <td>₹{{charge}}</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+
+        {{#if kamRanges}}
+        <p class="kam-note">Key Account Management service fee is billed monthly and is not included in the total below.</p>
+        <table class="kam-table">
+          <thead>
+            <tr>
+              <th scope="col">Combined monthly sales</th>
+              <th scope="col">iSnap service fee</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each kamRanges}}
+            <tr>
+              <td>{{label}}</td>
+              <td>{{percent}}%</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+        {{/if}}
+
+        <table class="amount-table">
+          <tbody>
+            <tr>
+              <th scope="row">Subtotal</th>
+              <td>₹{{subtotal}}</td>
+            </tr>
+            <tr>
+              <th scope="row">Tax</th>
+              <td>₹{{taxAmount}}</td>
+            </tr>
+            <tr>
+              <th scope="row">Total payable</th>
+              <td>₹{{totalAmount}}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>Notes:</p>
+        <p>a. SKU-wise listing content shall be provided by the Seller’s brand team. The Seller shall provide all product information required for listing in the format specified by the Technical Supporter, and all product images and video content prepared in accordance with the guidelines of each marketplace and the specifications advised by the Technical Supporter.</p>
+        <p>b. Listing work commences on receipt of complete information and content for the products concerned. Any delay in providing these will correspondingly extend the listing timeline.</p>
+        <p>4.3 Invoicing will be done on a fortnightly basis. Service Tax will be charged as per applicable laws.</p>
+        <p>Note: This fee is independent of all charges levied or to be levied by all e-commerce companies based on the policy at the time of invoicing.</p>
+        <p>4.4 Seller gives an express consent that the said service fee shall be debited by all e-commerce companies from the Seller’s proceeds with the Marketplace and shall be paid to the Technical Supporter within the agreed timeframe herein. Furthermore, Seller agrees to provide specific instructions to all e-commerce companies for such debit of the invoice raised by the Technical Supporter every month. Seller acknowledges that no such instruction shall be modified with the e-commerce companies unless there is express consent from the Technical Supporter in this connection. Seller also agrees to waive all the rights in relation to such payment and settlement by e-commerce companies to the Technical Supporter.</p>
+        <p>4.5 The Technical Supporter shall not be responsible for any taxes on the products, like GST, Octroi charges, freight charges, etc., and it will be borne by the Seller himself. For avoidance of doubt, it is clarified that all the charges of third parties in relation to the Services shall be borne by the Seller.</p>
+      </section>
+
+      <section class="clause">
+        <h2>5. INTELLECTUAL PROPERTY RIGHTS:</h2>
+        <p>5.1 Technical Supporter agrees that Seller’s brands/logos, trademarks, etc. are the exclusive property of Seller and Technical Supporter shall not, in any circumstance, use, copy, or alter them in any manner other than for this Agreement.</p>
+        <p>5.2 Seller shall never use the brands/logos, trademarks, etc. of the Technical Supporter and those that are the same/similar to those of the Technical Supporter and shall keep the Technical Supporter at all times indemnified against any third-party claim for any act, omission, IPR infringement, fraud, and misrepresentation;</p>
+      </section>
+
+      <section class="clause">
+        <h2>6. TERMINATION:</h2>
+        <p>6.1 This Agreement shall automatically terminate upon expiry of the Term.</p>
+        <p>6.2 Either Party shall be entitled to terminate this agreement by giving 30 (Thirty) days' written notice to the other Party; however, if either Party commits a material breach of the terms of this Agreement which is a breach incapable of being remedied, then the Agreement may be terminated forthwith, else the other Party agrees to rectify such material breach within 15 days. Upon termination, Seller shall be liable to pay the Technical Supporter till the effective date of the termination.</p>
+      </section>
+
+      <section class="clause">
+        <h2>7. CONFIDENTIALITY</h2>
+        <p>7.1 The Parties acknowledge that during the existence of this Agreement, both Parties will have access to confidential information of the other Party. The party who is receiving the Confidential Information (“Receiving Party”) undertakes to keep confidential all data and other confidential information supplied to the Receiving Party by the party who discloses the Confidential Information (“Disclosing Party”) under this Agreement and shall not sell or otherwise make that information available to any third parties except any such disclosure is required to be made by the Technical Supporter to any third party to fulfill its obligations under this Agreement. This Agreement and the terms thereof shall be considered to be confidential.</p>
+        <p>7.2 Except as agreed to by the Parties, the Receiving Party will not use the confidential information for its own purpose or distribute such data in any form or means and shall keep it confidential at all times. Confidential information would include, but not be limited to, Product details, Buyer details, Seller details, Seller Panel details and its policies, Price and contents of the product, market information, all work products and documents related thereto, information relating to the company’s policies, trade secrets, or any other information which is communicated as confidential by the Disclosing Party, and any other information, whether oral or in writing, received or to be received by it, which is agreed to be treated under the same terms.</p>
+        <p>7.3 The obligations under this Clause shall be valid till the termination of this Agreement, and the Receiving Party shall keep the other Party indemnified against the breach of this clause. It also understands and declares that breach of this clause will cause irreparable loss and damage to the Disclosing Party, and the Disclosing Party reserves the right to take any preventive action, claim for damages.</p>
+      </section>
+
+      <section class="clause">
+        <h2>8. INDEMNITY</h2>
+        <p>Technical Supporter aggregate and collective liability arising out of or in connection with this Agreement (whether in contract, tort, negligence, under an indemnity or by statute, or otherwise) entered into subject to its terms, will, to the extent permissible by law, be limited to the amount of three (3) months' average fee paid under this Agreement. However, Technical Supporter shall not be liable in connection with this Agreement for any indirect, consequential, incidental, losses, business interruption, loss of data, loss of profits or revenue, loss of contracts, irrespective of whether any of such losses is direct or indirect; and even if the loss or damages were reasonably foreseeable.</p>
+        <p>8.1 Seller hereby indemnifies and undertakes to always hold harmless and keep indemnified and defend Technical Supporter, associate and their respective employees, officers, representatives and agents at its cost against all actions, demands, claims, losses, damages, penalties, costs, punishments, consequences and other liabilities arising out of or as a consequence of:-</p>
+        <p>(a) breach of any of the terms and conditions, representation and warranties of the agreement by the Seller;</p>
+        <p>(b) any acts, commissions, omissions, negligence, or contribution of the Seller, its officers, representatives, employees, agents, contractors, or subcontractors in any manner under any provision of this Agreement;</p>
+        <p>(c) Infringement of any Technical Supporter or third party’s intellectual property rights on account of any activity carried out by the Seller;</p>
+        <p>(d) any claim, action, suit, liabilities, loss, or any other legal proceeding filed by Technical Supporter or any other third party against Technical Supporter due to the negligence, acts, misconduct, commissions, or omissions of Seller under this Agreement;</p>
+        <p>(e) Any penalty or damages are levied or recovered from the Technical Supporter due to any fault or omission on the part of the Seller;</p>
+        <p>(f) breach or contravention of any applicable law by the Seller, including Seller’s obligations in relation to compliance and payment under applicable tax laws as mentioned in clause 4.2 above.</p>
+      </section>
+
+      <section class="clause">
+        <h2>9. FORCE MAJEURE</h2>
+        <p>Neither party shall be liable to other party for any delay or non-performance of its obligations under this Agreement arising from any cause or causes beyond its reasonable control including, without limitation, any of the following: act of God, governmental act, war, fire, flood, explosion, civil commotion or industrial dispute of a third party, armed hostilities, act of terrorism, revolution, blockade, embargo, strike, lock-out, sit-in, industrial or trade dispute, adverse weather, disease, accident to (or breakdown of) plant or machinery, shortage of any material, labor, transport, electricity or other supply, or regulatory intervention.</p>
+      </section>
+
+      <section class="clause">
+        <h2>10. ASSIGNMENT</h2>
+        <p>Neither Party shall assign or transfer any of its rights and/or obligations under this agreement to any third party. However, Technical Supporter shall be entitled to subcontract or engage third parties for the performance of the terms of this Agreement.</p>
+      </section>
+
+      <section class="clause">
+        <h2>11. AMENDMENT</h2>
+        <p>Technical Supporter may amend the terms and conditions of this Agreement at any time by notifying the Seller through suitable notification or other mode of electronic communication. After such notification or communication, it will be the responsibility of the Seller to review the same from time to time and ensure due compliance. Seller’s continuous use of the Services shall always be deemed acceptance of such amendment or modifications.</p>
+      </section>
+
+      <section class="clause">
+        <h2>12. DISPUTE RESOLUTION, GOVERNING LAW, AND JURISDICTION</h2>
+        <p>Any dispute between the Parties, in connection with, or arising out of this Agreement, shall be referred to arbitration under the Arbitration and Conciliation Act, 1996, including any amendments or re-enactments thereto, to be adjudicated by a sole arbitrator to be appointed by Technical Supporter. Arbitration shall be held in India. The arbitrator’s award shall be final and binding on the Parties. The proceedings of arbitration shall be confidential and in the English language.</p>
+        <p>This agreement shall be governed and construed in accordance with the laws of India without reference to the rules governing choice of laws. If any dispute arising in respect of the understanding/obligations/rights specified herein shall be subject to the exclusive jurisdiction of the Courts in Hyderabad only.</p>
+      </section>
+
+      <section class="clause">
+        <h2>13. MISCELLANEOUS</h2>
+        <p>b. That it is understood and has been agreed between the Parties that this Agreement is entered into by and between the Parties to this Agreement on a ‘principal-to-principal’ basis and nothing in this Agreement shall create, or be deemed to create, a partnership, joint venture, or the relationship of principal and agent between the Parties or any of them.</p>
+        <p>c. That failure of either Party to this Agreement to enforce at any time or for any period, all or any provision(s) of this Agreement shall not be construed to be a waiver of such provision(s) or of the right thereafter to enforce all or any such provision(s) of this Agreement.</p>
+        <p>d. That if any provision(s) of this Agreement shall be determined to be void or unenforceable under any law, such provision(s) shall be deemed amended or deleted to the extent necessary to conform to Applicable Law(s) and the remaining provision(s) of this Agreement shall remain valid and enforceable.</p>
+        <p>e. Subject to clause 11, this Agreement constitutes the entire Agreement between the Parties and revokes/supersedes all previous discussions/correspondence/memorandum of understanding, or Agreements between the Parties, whether written, oral, or implied, if any, concerning the matters covered herein in this Agreement.</p>
+      </section>
+
+      <section class="electronic-acceptance">
+        <h2>Electronic acceptance</h2>
+        <p>The Seller accepts this Agreement using a one-time code sent to the Seller’s registered email address.</p>
+      </section>
+    </main>
+  </body>
+</html>

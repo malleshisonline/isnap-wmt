@@ -111,7 +111,7 @@ function escapeHtml(value) {
 }
 
 export const sendMail = ({ to, subject, text }) =>
-  transporter.sendMail({ from: process.env.MAIL_FROM, to, subject, text });
+  transporter.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
 
 
 

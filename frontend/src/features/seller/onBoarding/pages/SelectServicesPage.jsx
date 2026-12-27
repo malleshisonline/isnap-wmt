@@ -32,8 +32,9 @@ export default function SelectServicesPage() {
   const services = groups.flatMap((g) => g.services);
   const selected = services.filter((s) => choices[s.id]);
   const prices = selected.map((s) => estimate(s, choices[s.id]));
-  const subtotal = prices.reduce((sum, p) => sum + (p ?? 0), 0);
-  const gst = Math.round(subtotal * GST_RATE * 100) / 100;
+  const subtotalPaise = prices.reduce((sum, price) => sum + (price == null ? 0 : Math.round(price * 100)), 0);
+  const gstPaise = Math.round(subtotalPaise * GST_RATE);
+  const quotePending = save.data?.data?.quotePending;
 
   const reset = () => { setFormError(""); save.reset(); };
   const toggle = (service) => {
@@ -58,6 +59,10 @@ export default function SelectServicesPage() {
         name: s.name,
         needsMarketplaces: s.needsMarketplaces,
         pricingModel: s.pricingModel,
+        productCount: choices[s.id].productCount ?? 1,
+        imageCreation: choices[s.id].imageCreation ?? false,
+        imagePricePerImage: s.imagePricePerImage,
+        imagesPerProduct: s.imagesPerProduct,
       })),
     );
     if (!result.success) return setFormError(result.error.issues[0].message);
@@ -113,10 +118,16 @@ export default function SelectServicesPage() {
 
       {selected.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-ink">
-          <span>{selected.length} selected. Estimated {rupees(subtotal)} + GST {rupees(gst)}</span>
-          <b className="text-xl">{rupees(subtotal + gst)}</b>
+          <span>{selected.length} selected. Estimated {rupees(subtotalPaise / 100)} + GST {rupees(gstPaise / 100)}</span>
+          <b className="text-xl">{rupees((subtotalPaise + gstPaise) / 100)}</b>
           {prices.includes(null) && <span className="w-full text-muted">Services needing a quote are not included in this total.</span>}
         </div>
+      )}
+
+      {quotePending && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Quote requested. An Admin must enter the final price before you can review and sign the agreement.
+        </p>
       )}
 
       {(formError || save.error) && (
@@ -127,8 +138,8 @@ export default function SelectServicesPage() {
         <button type="button" onClick={() => navigate("/onboarding/business-info", { state: { back: true } })} className="flex h-12 cursor-pointer items-center gap-2 rounded-xl border border-[#1f6b1f] bg-surface px-8 font-semibold text-ink">
           <ArrowLeft size={18} /> Back
         </button>
-        <button type="button" onClick={submit} disabled={save.isPending} className="flex h-12 cursor-pointer items-center gap-2 rounded-xl bg-[#14461a] px-8 font-semibold text-white disabled:opacity-60">
-          {save.isPending ? "Saving..." : "Next: Review & Sign Contract"} <ArrowRight size={18} />
+        <button type="button" onClick={submit} disabled={save.isPending || quotePending} className="flex h-12 cursor-pointer items-center gap-2 rounded-xl bg-[#14461a] px-8 font-semibold text-white disabled:opacity-60">
+          {save.isPending ? "Saving..." : quotePending ? "Quote requested" : "Next: Review & Sign Contract"} {!quotePending && <ArrowRight size={18} />}
         </button>
       </div>
     </div>

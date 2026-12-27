@@ -41,6 +41,7 @@ export default function AddSellerPage() {
               contactEmail: values.email,
               leadId: values.leadId,
               managerId: isAdmin ? values.managerId : currentManager?.id,
+              combinedMonthlySales: isAdmin ? values.combinedMonthlySales : undefined,
             }, {
               onSuccess: (data) => navigate(LIST, { state: { notice: data.message ?? "Seller created." } }),
             })

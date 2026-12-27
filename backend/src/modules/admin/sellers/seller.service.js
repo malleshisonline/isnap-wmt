@@ -7,6 +7,7 @@ import {
 } from "../../../services/user.service.js";
 import sendInvitationEmail from "../../../services/email.service.js";
 import { scopeFor } from "../../../core/scope.js";
+import { calculatePrice } from "../master-data/services/services.pricing.js";
 
 export const httpError = (status, message) =>
   Object.assign(new Error(message), { status });
@@ -44,6 +45,7 @@ const sellerSelect = {
               id: true,
               name: true,
               serviceCode: true,
+              pricingModel: true,
               department: { select: { id: true, name: true } },
             },
           },
@@ -73,6 +75,13 @@ const sellerListSelect = {
       isContracted: true,
     },
   },
+};
+
+const presentSeller = (seller) => {
+  if (seller?.sellerProfile?.combinedMonthlySales != null) {
+    seller.sellerProfile.combinedMonthlySales = Number(seller.sellerProfile.combinedMonthlySales);
+  }
+  return seller;
 };
 
 const assertLeadAvailable = async (leadId, access) => {
@@ -111,14 +120,13 @@ select: {
 };
 
 // Every selected service must exist in master data and be ACTIVE
-const assertServicesValid = async (rows = []) => {
-  if (!rows.length) return;
-
-  const found = await prisma.service.findMany({
-    where: { id: { in: rows.map((r) => r.serviceId) } },
-    select: { id: true, name: true, status: true },
+const getServices = async (db, rows = []) => {
+  if (!rows.length) return new Map();
+  const found = await db.service.findMany({
+    where: { id: { in: rows.map((row) => row.serviceId) } },
+    include: { salesBands: true },
   });
-  const byId = new Map(found.map((s) => [s.id, s]));
+  const byId = new Map(found.map((service) => [service.id, service]));
 
   for (const row of rows) {
     const svc = byId.get(row.serviceId);
@@ -127,15 +135,54 @@ const assertServicesValid = async (rows = []) => {
     if (svc.status !== "ACTIVE")
       throw httpError(400, `The service '${svc.name}' is inactive.`);
   }
+  return byId;
 };
 
+const sellerServiceRows = (rows, servicesById, combinedMonthlySales, priorRows = []) => {
+  const priorByService = new Map(priorRows.map((row) => [row.serviceId, row]));
+  return rows.map((row) => {
+    const service = servicesById.get(row.serviceId);
+    let cost = row.cost == null ? null : Math.round(Number(row.cost) * 100);
+    let quotePending = Boolean(row.quotePending);
+
+    if (service.pricingModel === "SALES_BAND") {
+      const result = calculatePrice(service, { salesAmount: combinedMonthlySales ?? undefined });
+      cost = result.price;
+      quotePending = result.needsQuote;
+    } else if (quotePending) {
+      cost = null;
+    }
+
+    if (cost == null && !quotePending) {
+      throw httpError(400, `Enter the final price for '${service.name}' or mark it as quote pending.`);
+    }
+
+    const prior = priorByService.get(row.serviceId);
+    return {
+      serviceId: service.id,
+      serviceName: service.name,
+      cost,
+      taxRate: service.taxRate,
+      duration: row.duration || prior?.duration || null,
+      noOfDays: row.noOfDays || prior?.noOfDays || null,
+      selection: prior?.selection ?? undefined,
+      quotePending,
+    };
+  });
+};
+
+const salesToPaise = (value) => value == null ? undefined : BigInt(Math.round(value * 100));
+
 export const createSeller = async (data, logoFile, access) => {
-  const { email, sellerName, services = [], leadId, ...profileFields } = data;
+  const { email, sellerName, services = [], leadId, combinedMonthlySales, ...profileFields } = data;
+  if (combinedMonthlySales !== undefined && access.user.role !== "ADMIN") {
+    throw httpError(403, "Only an Admin can enter combined monthly sales.");
+  }
 
   await assertLeadAvailable(leadId, access);
-  await assertServicesValid(services);
 
   const businessLogoUrl = logoFile ? toDataUrl(logoFile) : undefined;
+  const combinedSalesPaise = access.user.role === "ADMIN" ? salesToPaise(combinedMonthlySales) : undefined;
 
   const rawToken = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(
@@ -143,6 +190,8 @@ export const createSeller = async (data, logoFile, access) => {
   );
 
   const user = await prisma.$transaction(async (tx) => {
+    const servicesById = await getServices(tx, services);
+    const serviceRows = sellerServiceRows(services, servicesById, combinedSalesPaise);
     const created = await tx.user.create({
       data: {
         name: sellerName,
@@ -156,8 +205,9 @@ export const createSeller = async (data, logoFile, access) => {
             contactEmail: email,
             businessLogoUrl,
             leadId,
+            ...(combinedSalesPaise !== undefined && { combinedMonthlySales: combinedSalesPaise }),
             ...(services.length && {
-              services: { createMany: { data: services } },
+              services: { createMany: { data: serviceRows } },
             }),
           },
         },
@@ -255,38 +305,88 @@ export const getSellerById = async (id, access) => {
   });
 
   if (!seller) throw httpError(404, "Seller not found.");
-  return seller;
+  return presentSeller(seller);
 };
 
 export const updateSeller = async (id, data, logoFile, access) => {
-  await getSellerById(id, access);
+  const existing = await getSellerById(id, access);
 
-  const { sellerName, services, ...profileFields } = data;
-  await assertServicesValid(services);
+  const { sellerName, services, combinedMonthlySales, ...profileFields } = data;
+  if (combinedMonthlySales !== undefined && access.user.role !== "ADMIN") {
+    throw httpError(403, "Only an Admin can enter combined monthly sales.");
+  }
+  if (services?.some((row) => row.quotePending || row.cost == null) && access.user.role !== "ADMIN") {
+    throw httpError(403, "Only an Admin can set or resolve service quotes.");
+  }
+  if (services && access.user.role !== "ADMIN") {
+    const previousById = new Map(existing.sellerProfile.services.map((row) => [row.serviceId, row]));
+    const changesQuote = services.some((row) => {
+      const previous = previousById.get(row.serviceId);
+      return previous?.service?.pricingModel === "QUOTE" &&
+        (row.quotePending !== previous.quotePending ||
+          Math.round(Number(row.cost) * 100) !== previous.cost);
+    });
+    if (changesQuote) throw httpError(403, "Only an Admin can set or change a service quote.");
+  }
 
   const businessLogoUrl = logoFile ? toDataUrl(logoFile) : undefined;
+  const combinedSalesPaise = combinedMonthlySales === undefined
+    ? existing.sellerProfile.combinedMonthlySales
+    : access.user.role === "ADMIN"
+      ? salesToPaise(combinedMonthlySales)
+      : existing.sellerProfile.combinedMonthlySales;
 
-  return prisma.user.update({
-    where: { id },
-    data: {
-      ...(sellerName && { name: sellerName }),
-      sellerProfile: {
-        update: {
-          ...profileFields,
-          ...(sellerName && { sellerName }),
-          ...(businessLogoUrl && { businessLogoUrl }),
-          // when services is sent, the whole list is replaced
-          ...(services && {
-            services: {
-              deleteMany: {},
-              ...(services.length && { createMany: { data: services } }),
-            },
-          }),
+  const updated = await prisma.$transaction(async (tx) => {
+    const servicesById = await getServices(tx, services ?? []);
+    const serviceRows = services
+      ? sellerServiceRows(services, servicesById, combinedSalesPaise, existing.sellerProfile.services)
+      : undefined;
+    const updated = await tx.user.update({
+      where: { id },
+      data: {
+        ...(sellerName && { name: sellerName }),
+        sellerProfile: {
+          update: {
+            ...profileFields,
+            ...(combinedMonthlySales !== undefined && { combinedMonthlySales: combinedSalesPaise ?? null }),
+            ...(sellerName && { sellerName }),
+            ...(businessLogoUrl && { businessLogoUrl }),
+            ...(services && {
+              services: {
+                deleteMany: {},
+                ...(services.length && { createMany: { data: serviceRows } }),
+              },
+            }),
+          },
         },
       },
-    },
-    select: sellerSelect,
+      select: sellerSelect,
+    });
+
+    if (services && serviceRows.length > 0 && !serviceRows.some((row) => row.quotePending)) {
+      const onboarding = await tx.sellerOnboarding.findUnique({
+        where: { sellerProfileId: existing.sellerProfile.id },
+        select: { id: true, status: true },
+      });
+      if (onboarding?.status === "SERVICE_SELECTION") {
+        const moved = await tx.sellerOnboarding.updateMany({
+          where: { id: onboarding.id, status: "SERVICE_SELECTION" },
+          data: { status: "AGREEMENT_PENDING", lastActivityAt: new Date() },
+        });
+        if (moved.count === 1) {
+          await tx.onboardingEvent.create({
+            data: {
+              onboardingId: onboarding.id,
+              fromStatus: "SERVICE_SELECTION",
+              toStatus: "AGREEMENT_PENDING",
+            },
+          });
+        }
+      }
+    }
+    return updated;
   });
+  return presentSeller(updated);
 };
 
 export const updateSellerStatus = async (id, accountStatus, access) => {

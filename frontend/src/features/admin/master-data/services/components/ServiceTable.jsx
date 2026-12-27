@@ -3,7 +3,14 @@ import { Calculator, Eye, SquarePen } from "lucide-react";
 const th = "whitespace-nowrap px-4 py-4 text-center text-xs font-semibold text-ink";
 const td = "px-4 py-4 text-center text-sm text-muted";
 const action = "grid size-9 cursor-pointer place-items-center rounded-lg transition hover:brightness-95";
-const MODELS = { FIXED: "Fixed", TIERED: "By products", QUOTE: "Quote" };
+const MODELS = {
+  FIXED: "Fixed",
+  TIERED: "By products",
+  QUOTE: "Quote",
+  MARKETPLACE: "By marketplace",
+  PER_PRODUCT: "Per product",
+  SALES_BAND: "Sales percentage",
+};
 const HEADINGS = ["S.no", "Service", "Code", "Group", "Team", "Pricing", "From", "Status", "Action"];
 
 export default function ServiceTable({ services, startIndex, loading, onView, onEdit, onPreview, onToggle }) {

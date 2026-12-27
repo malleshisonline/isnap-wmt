@@ -42,11 +42,18 @@ export const REQUIRED_BUSINESS_FIELDS = [
 // ---- Task 5: service selection ----
 export const servicesSchema = z
   .object({
-    serviceIds: z
-      .array(z.string().min(1))
+    selections: z
+      .array(z.object({
+        serviceId: z.string().min(1),
+        tierId: z.string().optional(),
+        durationMonths: z.number().int().positive().optional(),
+        marketplaceIds: z.array(z.string().min(1)).default([]),
+        productCount: z.number().int().positive().optional(),
+        imageCreation: z.boolean().default(false),
+      }).strict())
       .min(1, "Select at least one service")
       .max(50)
-      .refine((ids) => new Set(ids).size === ids.length, "Duplicate services"),
+      .refine((rows) => new Set(rows.map((row) => row.serviceId)).size === rows.length, "Duplicate services"),
   })
   .strict();
 

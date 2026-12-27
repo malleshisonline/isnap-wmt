@@ -166,6 +166,11 @@ export default function SellerForm({
                 </FormField>
               </>
             )}
+            {isAdmin && (
+              <FormField id="combinedMonthlySales" label="Combined monthly sales (₹)" error={errors.combinedMonthlySales}>
+                <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="Used for KAM fee calculation" {...register("combinedMonthlySales")} />
+              </FormField>
+            )}
           </>
         ) : (
           <>
@@ -207,6 +212,11 @@ export default function SellerForm({
             <FormField id="gstNumber" label="GST Number" required error={errors.gstNumber}>
               <Input id="gstNumber" maxLength={15} placeholder="GST Number" {...register("gstNumber")} />
             </FormField>
+            {isAdmin && (
+              <FormField id="combinedMonthlySales" label="Combined monthly sales (₹)" error={errors.combinedMonthlySales}>
+                <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="Used for KAM fee calculation" {...register("combinedMonthlySales")} />
+              </FormField>
+            )}
             <FormField id="referredBy" label="Referred by">
               <Input id="referredBy" placeholder="Referred by" {...register("referredBy")} />
             </FormField>

@@ -11,6 +11,9 @@ export default function PricePreview({ service }) {
   const [marketplaceIds, setMarketplaceIds] = useState(
     service.marketplaces?.map((marketplace) => marketplace.id) ?? [],
   );
+  const [productCount, setProductCount] = useState(1);
+  const [imageCreation, setImageCreation] = useState(false);
+  const [salesAmount, setSalesAmount] = useState("");
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
 
@@ -24,6 +27,9 @@ export default function PricePreview({ service }) {
           tierId: tierId || undefined,
           durationMonths: durationMonths ? Number(durationMonths) : undefined,
           marketplaceIds,
+          productCount: Number(productCount),
+          imageCreation,
+          salesAmount: salesAmount === "" ? undefined : Number(salesAmount),
         },
       });
       setResult(data);
@@ -74,6 +80,26 @@ export default function PricePreview({ service }) {
               <option key={duration.months} value={duration.months}>{duration.label}</option>
             ))}
           </select>
+        </label>
+      )}
+      {service.pricingModel === "PER_PRODUCT" && (
+        <>
+          <label className="block text-sm">
+            <span className="mb-2 block font-medium text-ink">Product / SKU count</span>
+            <input type="number" min="1" step="1" value={productCount} onChange={(event) => setProductCount(event.target.value)} className="h-12 w-full rounded-lg border border-line bg-field px-3" />
+          </label>
+          {service.imagePricePerImage != null && (
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input type="checkbox" checked={imageCreation} onChange={(event) => setImageCreation(event.target.checked)} />
+              Include image creation ({service.imagesPerProduct} images per SKU)
+            </label>
+          )}
+        </>
+      )}
+      {service.pricingModel === "SALES_BAND" && (
+        <label className="block text-sm">
+          <span className="mb-2 block font-medium text-ink">Combined monthly sales (₹)</span>
+          <input type="number" min="0" step="0.01" value={salesAmount} onChange={(event) => setSalesAmount(event.target.value)} className="h-12 w-full rounded-lg border border-line bg-field px-3" />
         </label>
       )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

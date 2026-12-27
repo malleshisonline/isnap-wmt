@@ -124,7 +124,7 @@ export default function ManageSellersPage() {
       </section>
 
       {drawer && (
-        <SellerDrawer key={drawer.sellerId} sellerId={drawer.sellerId} readOnly={drawer.readOnly} onClose={() => setDrawer(null)} onSaved={(m) => { setDrawer(null); setNotice(m); }} />
+        <SellerDrawer key={drawer.sellerId} sellerId={drawer.sellerId} readOnly={drawer.readOnly} isAdmin={isAdmin} onClose={() => setDrawer(null)} onSaved={(m) => { setDrawer(null); setNotice(m); }} />
       )}
     </div>
   );

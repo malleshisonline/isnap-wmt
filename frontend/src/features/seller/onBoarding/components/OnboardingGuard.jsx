@@ -5,12 +5,17 @@ import OnboardingSteps, { STEPS } from "./OnboardingSteps";
 
 const SUPPORT_EMAIL = "support@example.com"; // replace with your support address
 
-// Only SERVICE_SELECTION is confirmed. Match the others to your backend's status names.
 const STATUS_PATHS = {
+  BUSINESS_INFO: "business-info",
   SERVICE_SELECTION: "services",
+  AGREEMENT_PENDING: "contract",
+  PAYMENT_PENDING: "payment",
+  PAYMENT_UNDER_REVIEW: "payment",
+  PASSWORD_PENDING: "payment",
+  COMPLETED: "completion",
+  CANCELLED: "completion",
   CONTRACT: "contract",
   PAYMENT: "payment",
-  COMPLETED: "completion",
 };
 
 const Message = ({ children }) => (

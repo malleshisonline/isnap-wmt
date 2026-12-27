@@ -16,20 +16,32 @@ const include = {
   },
   priceTiers: { orderBy: { sortOrder: "asc" } },
   durations: { orderBy: { months: "asc" } },
+  salesBands: { orderBy: { sortOrder: "asc" } },
 };
 
 const orderBy = [{ sortOrder: "asc" }, { name: "asc" }];
-const present = (service) => ({
+export const presentService = (service) => ({
   ...service,
   fromPrice: service.fromPrice == null ? null : service.fromPrice / 100,
+  unitPrice: service.unitPrice == null ? null : service.unitPrice / 100,
+  imagePricePerImage: service.imagePricePerImage == null ? null : service.imagePricePerImage / 100,
   startingPrice: startingPrice(service),
-  marketplaces: service.marketplaces.map((m) => m.marketplace),
+  marketplaces: service.marketplaces.map((m) => ({
+    ...m.marketplace,
+    price: m.price == null ? null : m.price / 100,
+  })),
   priceTiers: service.priceTiers.map((t) => ({
     ...t,
     basePrice: t.basePrice == null ? null : t.basePrice / 100,
     extraMarketplacePrice: t.extraMarketplacePrice / 100,
   })),
   durations: service.durations.map((d) => ({ ...d, priceFactor: d.priceFactor / 1000 })),
+  salesBands: service.salesBands.map((band) => ({
+    ...band,
+    minSales: Number(band.minSales) / 100,
+    maxSales: band.maxSales == null ? null : Number(band.maxSales) / 100,
+    commissionPercent: band.commissionBps / 100,
+  })),
 });
 
 const findService = async (id) => {
@@ -72,10 +84,17 @@ const durationData = (d) => ({
   isDefault: Boolean(d.isDefault),
 });
 
-const links = (ids) => ids.map((marketplaceId) => ({ marketplaceId }));
+const marketplaceData = (rows) => rows.map(({ marketplaceId, price }) => ({
+  marketplaceId,
+  price: price == null ? null : Math.round(price * 100),
+}));
+const salesBandData = (rows) => rows.map((band, sortOrder) => ({ ...band, sortOrder }));
 
 export const createService = async (data) => {
-  const { marketplaceIds, priceTiers, durations, fromPrice, ...base } = data;
+  const {
+    marketplaceIds, marketplacePrices, priceTiers, durations, salesBands,
+    fromPrice, unitPrice, imagePricePerImage, imagesPerProduct, ...base
+  } = data;
   const rules = checkServiceRules(data);
 
   await assertExists("serviceGroup", base.groupId, "service group");
@@ -86,22 +105,31 @@ export const createService = async (data) => {
     data: {
       ...base,
       fromPrice: rules.fromPrice == null ? null : Math.round(rules.fromPrice * 100),
-      marketplaces: { create: links(rules.marketplaceIds) },
+      needsMarketplaces: rules.needsMarketplaces,
+      unitPrice: rules.unitPrice == null ? null : Math.round(rules.unitPrice * 100),
+      imagePricePerImage: rules.imagePricePerImage == null ? null : Math.round(rules.imagePricePerImage * 100),
+      imagesPerProduct: rules.imagesPerProduct,
+      marketplaces: { create: marketplaceData(rules.marketplacePrices) },
       priceTiers: { create: rules.priceTiers.map(tierData) },
       durations: { create: rules.durations.map(durationData) },
+      salesBands: { create: salesBandData(rules.salesBands) },
     },
     include,
   });
-  return present(service);
+  return presentService(service);
 };
 
 const PRICING_KEYS = [
-  "pricingModel", "fromPrice", "needsMarketplaces", "marketplaceIds", "priceTiers", "durations",
+  "pricingModel", "fromPrice", "needsMarketplaces", "marketplaceIds", "marketplacePrices",
+  "priceTiers", "durations", "unitPrice", "imagePricePerImage", "imagesPerProduct", "salesBands",
 ];
 
 export const updateService = async (id, data) => {
-  const current = present(await findService(id));
-  const { marketplaceIds, priceTiers, durations, fromPrice, ...base } = data;
+  const current = presentService(await findService(id));
+  const {
+    marketplaceIds, marketplacePrices, priceTiers, durations, salesBands,
+    fromPrice, unitPrice, imagePricePerImage, imagesPerProduct, ...base
+  } = data;
 
   if (base.groupId) await assertExists("serviceGroup", base.groupId, "service group");
   if (base.departmentId) await assertExists("department", base.departmentId, "department");
@@ -115,16 +143,29 @@ export const updateService = async (id, data) => {
       fromPrice: fromPrice !== undefined ? fromPrice : current.fromPrice,
       needsMarketplaces: data.needsMarketplaces ?? current.needsMarketplaces,
       marketplaceIds: marketplaceIds ?? linked,
+      marketplacePrices: marketplacePrices ?? current.marketplaces.map((m) => ({
+        marketplaceId: m.id,
+        price: m.price,
+      })),
       priceTiers: priceTiers ?? current.priceTiers,
       durations: durations ?? current.durations,
+      unitPrice: unitPrice !== undefined ? unitPrice : current.unitPrice,
+      imagePricePerImage: imagePricePerImage !== undefined ? imagePricePerImage : current.imagePricePerImage,
+      imagesPerProduct: imagesPerProduct !== undefined ? imagesPerProduct : current.imagesPerProduct,
+      salesBands: salesBands ?? current.salesBands,
     });
     await assertMarketplaces(rules.marketplaceIds, linked);
 
     pricing = {
       fromPrice: rules.fromPrice == null ? null : Math.round(rules.fromPrice * 100),
-      marketplaces: { deleteMany: {}, create: links(rules.marketplaceIds) },
+      needsMarketplaces: rules.needsMarketplaces,
+      unitPrice: rules.unitPrice == null ? null : Math.round(rules.unitPrice * 100),
+      imagePricePerImage: rules.imagePricePerImage == null ? null : Math.round(rules.imagePricePerImage * 100),
+      imagesPerProduct: rules.imagesPerProduct,
+      marketplaces: { deleteMany: {}, create: marketplaceData(rules.marketplacePrices) },
       priceTiers: { deleteMany: {}, create: rules.priceTiers.map(tierData) },
       durations: { deleteMany: {}, create: rules.durations.map(durationData) },
+      salesBands: { deleteMany: {}, create: salesBandData(rules.salesBands) },
     };
   }
 
@@ -133,7 +174,7 @@ export const updateService = async (id, data) => {
     data: { ...base, ...pricing },
     include,
   });
-  return present(service);
+  return presentService(service);
 };
 
 export const listServices = async ({
@@ -166,7 +207,7 @@ export const listServices = async ({
     prisma.service.count({ where }),
   ]);
 
-  return { services: services.map(present), pagination: paginate(page, limit, total) };
+  return { services: services.map(presentService), pagination: paginate(page, limit, total) };
 };
 
 // Dropdown for the Create Seller screen
@@ -176,10 +217,10 @@ export const listServiceOptions = async () => {
     orderBy,
     include,
   });
-  return services.map(present);
+  return services.map(presentService);
 };
 
-export const getServiceById = async (id) => present(await findService(id));
+export const getServiceById = async (id) => presentService(await findService(id));
 
 export const updateServiceStatus = async (id, status) => {
   await findService(id);
@@ -190,7 +231,9 @@ export const updateServiceStatus = async (id, status) => {
   });
 };
 
-export const previewPrice = async (id, { tierId, marketplaceIds, durationMonths }) => {
+export const previewPrice = async (id, {
+  tierId, marketplaceIds, durationMonths, productCount, imageCreation, salesAmount,
+}) => {
   const service = await findService(id);
   const selected = [...new Set(marketplaceIds)];
 
@@ -208,8 +251,11 @@ export const previewPrice = async (id, { tierId, marketplaceIds, durationMonths 
 
   return calculatePrice(service, {
     tierId,
-    marketplaceCount: selected.length,
+    marketplaceIds: selected,
     durationMonths,
+    productCount,
+    imageCreation,
+    salesAmount: salesAmount == null ? undefined : Math.round(salesAmount * 100),
   });
 };
 
