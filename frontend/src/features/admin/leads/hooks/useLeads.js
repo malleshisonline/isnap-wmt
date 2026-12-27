@@ -22,8 +22,7 @@ export const useDeleteLead = () => useLeadMutation(deleteLead);
 
 export const useImportLeads = () => useLeadMutation(importLead)
 
-// Nothing is saved in WMT, so the leads list doesn't need a refresh.
-export const useFetchWebsiteLeads = () => useMutation({ mutationFn: fetchWebsiteLeads });
+export const useFetchWebsiteLeads = () => useLeadMutation(fetchWebsiteLeads);
 
 export const errorMessage = (error, fallback = "Something went wrong. Try agaiin.") =>
   error?.response?.data?.message ?? fallback;

@@ -20,14 +20,14 @@ afterEach(() => {
 });
 
 describe('fetchWebsiteLeads', () => {
-  it('asks for one lead with the API key and returns the response unchanged', async () => {
+  it('asks for up to 100 leads with the API key and returns the response unchanged', async () => {
     const body = { success: true, count: 1, hasMore: false, leads: [{ id: 'a1' }] };
     fetchMock.mockResolvedValue(Response.json(body));
 
     expect(await fetchWebsiteLeads()).toEqual(body);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toBe('http://website.test/api/contacts?limit=1');
+    expect(url).toBe('http://website.test/api/contacts?limit=100');
     expect(options.headers.Authorization).toBe('Bearer test-key');
   });
 

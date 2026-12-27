@@ -46,7 +46,8 @@ export const fetchWebsiteLeads = asyncHandler(async (req, res) => {
   if (req.scope !== "ALL") {
     throw new ApiError(403, "You do not have permission to access this resource.");
   }
-  res.set("Cache-Control", "no-store").json(await websiteLeadsService.fetchWebsiteLeads());
+  const data = await websiteLeadsService.syncWebsiteLeads(accessOf(req));
+  res.set("Cache-Control", "no-store").json({ success: true, data });
 });
 
 export const getAllLeads =asyncHandler(async (req, res) => {
