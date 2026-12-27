@@ -12,10 +12,13 @@ npm install
 npx prisma generate
 npm run db:migrate
 npm run db:seed
+npm run db:seed:catalog
 npm run dev
 ```
 
 Set `DATABASE_URL` and replace the example `SESSION_SECRET` in `.env`. Set `FRONTEND_URL` to the web app origin. For invitation email delivery, configure the SMTP variables with your provider's values; never commit `.env` or paste credentials into Postman or chat.
+
+`npm run db:seed:catalog` safely re-runs to seed the service groups, marketplaces, services, and their pricing from `prisma/seed-catalog.js`. It creates missing service departments (`KAM` and `tech team`) and leaves existing department records untouched.
 
 The API listens on `http://localhost:5000` by default.
 
