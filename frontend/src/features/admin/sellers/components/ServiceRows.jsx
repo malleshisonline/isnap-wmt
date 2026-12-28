@@ -12,9 +12,11 @@ export default function ServiceRows({ form, services, readOnly }) {
   const prefill = (index, id) => {
     const s = byId.get(id);
     if (!s) return;
-    setValue(`services.${index}.cost`, s.defaultCost != null ? String(s.defaultCost) : "");
-    setValue(`services.${index}.duration`, s.defaultDuration ?? "");
-    setValue(`services.${index}.noOfDays`, s.defaultDays != null ? String(s.defaultDays) : "");
+    const quotePending = ["QUOTE", "SALES_BAND"].includes(s.pricingModel);
+    setValue(`services.${index}.cost`, quotePending ? "" : s.startingPrice == null ? "" : String(s.startingPrice));
+    setValue(`services.${index}.quotePending`, quotePending);
+    setValue(`services.${index}.duration`, "");
+    setValue(`services.${index}.noOfDays`, "");
   };
 
   const rowError = (i, key) => errors.services?.[i]?.[key]?.message;
@@ -37,8 +39,31 @@ export default function ServiceRows({ form, services, readOnly }) {
             <p className="mt-1 text-xs text-red-600">{rowError(i, "serviceId")}</p>
           </div>
           <div>
-            <Input aria-label="Cost" type="number" min="0" step="any" placeholder="Enter Amount" {...register(`services.${i}.cost`)} />
+            <Input
+              aria-label="Cost"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder={byId.get(rows[i]?.serviceId)?.pricingModel === "QUOTE" ? "Final quote" : "Amount"}
+              readOnly={byId.get(rows[i]?.serviceId)?.pricingModel === "SALES_BAND"}
+              {...register(`services.${i}.cost`, {
+                onChange: () => {
+                  if (byId.get(rows[i]?.serviceId)?.pricingModel !== "SALES_BAND") {
+                    setValue(`services.${i}.quotePending`, false);
+                  }
+                },
+              })}
+            />
             <p className="mt-1 text-xs text-red-600">{rowError(i, "cost")}</p>
+            {byId.get(rows[i]?.serviceId)?.pricingModel === "QUOTE" && (
+              <label className="mt-1 flex items-center gap-1 text-xs text-muted">
+                <input type="checkbox" {...register(`services.${i}.quotePending`)} />
+                Quote pending
+              </label>
+            )}
+            {byId.get(rows[i]?.serviceId)?.pricingModel === "SALES_BAND" && (
+              <input type="hidden" {...register(`services.${i}.quotePending`)} />
+            )}
           </div>
           <div>
             <Input aria-label="Duration" placeholder="Duration" {...register(`services.${i}.duration`)} />

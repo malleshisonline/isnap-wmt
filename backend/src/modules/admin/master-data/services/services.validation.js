@@ -3,7 +3,7 @@ import {
   text, code, nullable, money, sortOrder, listQueryShape, optionalQuery, requireFields,
 } from "../catalogue.shared.js";
 
-const PRICING_MODELS = ["FIXED", "TIERED", "QUOTE"];
+const PRICING_MODELS = ["FIXED", "TIERED", "QUOTE", "MARKETPLACE", "PER_PRODUCT", "SALES_BAND"];
 const productCount = nullable(z.coerce.number().int().min(1));
 
 const tier = z
@@ -16,6 +16,18 @@ const tier = z
     isCustomQuote: z.boolean().default(false),
   })
   .strict();
+
+const marketplacePrice = z.object({
+  marketplaceId: text("Marketplace"),
+  price: money,
+}).strict();
+
+const salesBand = z.object({
+  label: text("Band label"),
+  minSales: money,
+  maxSales: money.optional(),
+  commissionPercent: z.coerce.number().min(0).max(100),
+}).strict();
 
 const duration = z
   .object({
@@ -38,8 +50,13 @@ const fields = {
   fromPrice: money.optional(),
   needsMarketplaces: z.boolean().optional(),
   marketplaceIds: z.array(text("Marketplace")).optional(),
+  marketplacePrices: z.array(marketplacePrice).max(100).optional(),
   priceTiers: z.array(tier).max(20).optional(),
   durations: z.array(duration).max(12).optional(),
+  unitPrice: money.optional(),
+  imagePricePerImage: money.optional(),
+  imagesPerProduct: z.coerce.number().int().positive().max(100).nullable().optional(),
+  salesBands: z.array(salesBand).max(20).optional(),
 };
 
 export const createServiceSchema = z.object(fields).strict();
@@ -62,5 +79,8 @@ export const pricePreviewSchema = z
     tierId: z.string().trim().optional(),
     marketplaceIds: z.array(text("Marketplace")).default([]),
     durationMonths: z.coerce.number().int().positive().optional(),
+    productCount: z.coerce.number().int().positive().optional(),
+    imageCreation: z.boolean().default(false),
+    salesAmount: money.optional(),
   })
   .strict();

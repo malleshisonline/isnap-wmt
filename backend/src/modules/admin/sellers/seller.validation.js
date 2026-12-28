@@ -36,9 +36,19 @@ const parseJsonString = (v) => {
 
 const serviceRow = z.object({
   serviceId: z.string().trim().min(1, "Service is required"),
-  cost: z.coerce.number().nonnegative("Cost must be 0 or more"),
-  duration: z.string().trim().min(1, "Duration is required"),
-  noOfDays: z.coerce.number().int().positive("No. of days must be at least 1"),
+  cost: z.preprocess(
+    (value) => (value === "" || value == null ? null : value),
+    z.coerce.number().nonnegative("Cost must be 0 or more").nullable(),
+  ),
+  quotePending: z.boolean().default(false),
+  duration: z.string().trim().nullable().optional(),
+  noOfDays: z.preprocess(
+    (value) => (value === "" || value == null ? null : value),
+    z.coerce.number().int().positive("No. of days must be at least 1").nullable(),
+  ),
+}).refine((row) => row.quotePending || row.cost != null, {
+  message: "Enter the final price or mark this service as quote pending",
+  path: ["cost"],
 });
 
 const servicesList = z.preprocess(
@@ -64,6 +74,10 @@ const baseFields = {
   gstNumber: gst,
   referredBy: optionalText,
   address: optionalText,
+  combinedMonthlySales: z.preprocess(
+    (value) => (value === "" || value == null ? undefined : value),
+    z.coerce.number().nonnegative("Monthly sales must be 0 or more").max(9999999999).optional(),
+  ),
 };
 
 export const createSellerSchema = z

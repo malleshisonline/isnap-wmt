@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import { prisma } from "../../../config/db.js"; // same import as your working task 2 service
 import AppError from "../../../utils/ApiError.js";
 import { REQUIRED_BUSINESS_FIELDS } from "./onboarding.validation.js";
+import { calculatePrice } from "../../admin/master-data/services/services.pricing.js";
+import { presentService } from "../../admin/master-data/services/services.service.js";
 
 const CLOSED = ["COMPLETED", "CANCELLED"];
-const AGREEMENT_STEPS = ["AGREEMENT_PENDING", "PAYMENT_PENDING"];
 
 const voidAgreement = (tx, onboardingId) =>
   tx.agreement.updateMany({
@@ -148,15 +149,9 @@ export async function saveBusiness(onboarding, { submit, ...fields }) {
 
 // ---- Task 5: service selection ----
 // Task 6 must also void any agreement when services change
-const SERVICES_EDITABLE = ["SERVICE_SELECTION",  ...AGREEMENT_STEPS];
+const SERVICES_EDITABLE = ["SERVICE_SELECTION", "AGREEMENT_PENDING"];
 
-// Only services that can be priced and scheduled
-const SELLABLE = {
-  status: "ACTIVE",
-  defaultCost: { not: null },
-  defaultDuration: { not: null },
-  defaultDays: { not: null },
-};
+const SELLABLE = { status: "ACTIVE" };
 
 function assertServicesStep(status) {
   if (!SERVICES_EDITABLE.includes(status)) {
@@ -169,9 +164,9 @@ function totals(rows) {
   let subtotal = 0;
   let tax = 0;
   for (const row of rows) {
-    const paise = Math.round(Number(row.cost) * 100);
-    subtotal += paise;
-    tax += Math.round((paise * Number(row.taxRate ?? 0)) / 100);
+    if (row.cost == null) continue;
+    subtotal += row.cost;
+    tax += Math.round((row.cost * Number(row.taxRate ?? 0)) / 100);
   }
   return { subtotal: subtotal / 100, tax: tax / 100, total: (subtotal + tax) / 100 };
 }
@@ -183,9 +178,15 @@ export async function listServices(onboarding) {
     prisma.service.findMany({
       where: SELLABLE,
       orderBy: { name: "asc" },
-      select: {
-        id: true, name: true, description: true, conditions: true,
-        defaultCost: true, taxRate: true, defaultDuration: true, defaultDays: true,
+      include: {
+        priceTiers: { orderBy: { sortOrder: "asc" } },
+        durations: { orderBy: { months: "asc" } },
+        salesBands: { orderBy: { sortOrder: "asc" } },
+        marketplaces: {
+          include: {
+            marketplace: { select: { id: true, name: true, type: true, logoUrl: true, status: true } },
+          },
+        },
       },
     }),
     prisma.sellerService.findMany({
@@ -195,48 +196,113 @@ export async function listServices(onboarding) {
   ]);
 
   const chosen = new Set(selected.map((row) => row.serviceId));
-  return services.map((s) => ({ ...s, selected: chosen.has(s.id) }));
+  return services.map((service) => {
+    const sellerView = presentService(service);
+    delete sellerView.salesBands;
+    const estimate = service.pricingModel === "SALES_BAND"
+      ? calculatePrice(service, { salesAmount: onboarding.sellerProfile.combinedMonthlySales ?? undefined })
+      : null;
+    return {
+      ...sellerView,
+      selected: chosen.has(service.id),
+      estimatedPrice: estimate?.price == null ? null : estimate.price / 100,
+      needsQuote: service.pricingModel === "QUOTE" || Boolean(estimate?.needsQuote),
+    };
+  });
 }
 
-export async function saveServices(onboarding, serviceIds) {
+export async function saveServices(onboarding, selections) {
   const { status, sellerProfile } = onboarding;
   assertServicesStep(status);
 
   return prisma.$transaction(async (tx) => {
-    const { count } = await tx.sellerOnboarding.updateMany({
-      where: { id: onboarding.id, status },
-      data: { status: "AGREEMENT_PENDING", lastActivityAt: new Date() },
+    const pricingProfile = await tx.sellerProfile.findUnique({
+      where: { id: sellerProfile.id },
+      select: { combinedMonthlySales: true },
     });
-    if (count !== 1) throw new AppError(409, "Status changed. Refresh and try again");
+    if (!pricingProfile) throw new AppError(404, "Seller profile not found");
 
     const services = await tx.service.findMany({
-      where: { id: { in: serviceIds }, ...SELLABLE },
+      where: { id: { in: selections.map((selection) => selection.serviceId) }, ...SELLABLE },
+      include: {
+      priceTiers: true,
+      durations: true,
+      salesBands: true,
+      marketplaces: { include: { marketplace: { select: { id: true, name: true, status: true } } } },
+      },
     });
-    if (services.length !== serviceIds.length) {
+    if (services.length !== selections.length) {
       throw new AppError(400, "One or more services are not available");
     }
 
-    // Price and timeline always come from the database
-    const rows = services.map((s) => ({
+    const servicesById = new Map(services.map((service) => [service.id, service]));
+    const rows = selections.map((selection) => {
+      const service = servicesById.get(selection.serviceId);
+      const activeMarketplaceIds = service.marketplaces
+      .filter((link) => link.marketplace.status === "ACTIVE")
+      .map((link) => link.marketplaceId);
+      if (selection.marketplaceIds.some((id) => !activeMarketplaceIds.includes(id))) {
+      throw new AppError(400, "A selected marketplace is not available for this service");
+      }
+
+      const result = calculatePrice(service, {
+      tierId: selection.tierId,
+      durationMonths: selection.durationMonths,
+      marketplaceIds: selection.marketplaceIds,
+      marketplaceNames: selection.marketplaceIds.map((id) =>
+        service.marketplaces.find((link) => link.marketplaceId === id)?.marketplace.name,
+      ),
+      productCount: selection.productCount,
+      imageCreation: selection.imageCreation,
+      salesAmount: pricingProfile.combinedMonthlySales ?? undefined,
+      });
+      const duration = service.durations.find((item) => item.months === selection.durationMonths) ??
+      service.durations.find((item) => item.isDefault);
+
+      return {
       sellerProfileId: sellerProfile.id,
-      serviceId: s.id,
-      serviceName: s.name,
-      cost: s.defaultCost,
-      taxRate: s.taxRate,
-      duration: s.defaultDuration,
-      noOfDays: s.defaultDays,
-    }));
+      serviceId: service.id,
+      serviceName: service.name,
+      cost: result.price,
+      taxRate: service.taxRate,
+      duration: duration?.label ?? null,
+      noOfDays: null,
+      quotePending: result.needsQuote,
+      selection: {
+        tierId: selection.tierId ?? null,
+        durationMonths: selection.durationMonths ?? null,
+        marketplaceIds: selection.marketplaceIds,
+        marketplaceNames: selection.marketplaceIds.map((id) =>
+          service.marketplaces.find((link) => link.marketplaceId === id)?.marketplace.name,
+        ),
+        productCount: selection.productCount ?? null,
+        imageCreation: selection.imageCreation,
+      },
+      };
+    });
+    const quotePending = rows.some((row) => row.quotePending);
+    const nextStatus = quotePending ? "SERVICE_SELECTION" : "AGREEMENT_PENDING";
+    const { count } = await tx.sellerOnboarding.updateMany({
+      where: { id: onboarding.id, status },
+      data: { status: nextStatus, lastActivityAt: new Date() },
+    });
+    if (count !== 1) throw new AppError(409, "Status changed. Refresh and try again");
 
     await voidAgreement(tx, onboarding.id);
     await tx.sellerService.deleteMany({ where: { sellerProfileId: sellerProfile.id } });
     await tx.sellerService.createMany({ data: rows });
 
-    if (status !== "AGREEMENT_PENDING") {
+    if (status !== nextStatus) {
       await tx.onboardingEvent.create({
-        data: { onboardingId: onboarding.id, fromStatus: status, toStatus: "AGREEMENT_PENDING" },
+        data: { onboardingId: onboarding.id, fromStatus: status, toStatus: nextStatus },
       });
     }
 
-    return { status: "AGREEMENT_PENDING", services: rows, ...totals(rows) };
+    return {
+      status: nextStatus,
+      quotePending,
+      services: rows,
+      ...totals(rows),
+    };
   });
 }

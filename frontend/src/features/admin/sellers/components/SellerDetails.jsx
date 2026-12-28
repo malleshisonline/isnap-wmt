@@ -4,7 +4,7 @@ import { SELLER_STATUSES } from "../schemas/sellerSchema";
 const date = (value) =>
   value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : null;
 const money = (value) =>
-  value == null || value === "" ? "-" : `₹${Number(value).toLocaleString("en-IN")}`;
+  value == null || value === "" ? "-" : `₹${(Number(value) / 100).toLocaleString("en-IN")}`;
 
 function Item({ label, children }) {
   return (
@@ -26,7 +26,7 @@ function Section({ title, children }) {
 
 const grid = "grid gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3";
 
-export default function SellerDetails({ seller, onClose }) {
+export default function SellerDetails({ seller, isAdmin, onClose }) {
   const p = seller.sellerProfile ?? {};
   const status = SELLER_STATUSES.find((s) => s.value === seller.accountStatus);
   const lead = p.lead;
@@ -64,6 +64,7 @@ export default function SellerDetails({ seller, onClose }) {
           <Item label="State">{p.state}</Item>
           <Item label="City">{p.city}</Item>
           <Item label="GST Number">{p.gstNumber}</Item>
+          {isAdmin && <Item label="Combined monthly sales">{money(p.combinedMonthlySales)}</Item>}
           <Item label="Referred By">{p.referredBy}</Item>
           <div className="sm:col-span-2"><Item label="Address">{p.address}</Item></div>
         </dl>
@@ -111,7 +112,7 @@ export default function SellerDetails({ seller, onClose }) {
                 {services.map((row) => (
                   <tr key={row.id ?? row.serviceId} className="border-t border-line text-muted">
                     <td className="px-4 py-3 text-ink">{row.service?.name ?? "-"}</td>
-                    <td className="px-4 py-3">{money(row.cost)}</td>
+                    <td className="px-4 py-3">{row.quotePending ? "Quote pending" : money(row.cost)}</td>
                     <td className="px-4 py-3">{row.duration}</td>
                     <td className="px-4 py-3">{row.noOfDays}</td>
                     <td className="px-4 py-3">{row.service?.team?.name ?? "-"}</td>

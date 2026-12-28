@@ -1,4 +1,5 @@
 import { prisma } from "../../../config/db.js"; // adjust to your path
+import { scopeFor } from "../../../core/scope.js";
 
 const SALES = process.env.SALES_DEPARTMENT_NAME || "SALES";
 
@@ -9,14 +10,22 @@ export class AppError extends Error {
   }
 }
 
-const isSalesManager = (employee) =>
-  employee?.user.role === "MANAGER" &&
-  employee.user.accountStatus === "ACTIVE" &&
-  employee.department.name === SALES;
+const isSalesManager = (employee) => {
+  const department = employee?.department?.name?.trim().toUpperCase();
+  const salesDepartment = SALES.trim().toUpperCase();
+
+  return (
+    employee?.user.role === "MANAGER" &&
+    employee.user.accountStatus === "ACTIVE" &&
+    Boolean(salesDepartment) &&
+    department?.startsWith(salesDepartment)
+  );
+};
 
 const withRelations = { user: true, department: true };
 
-export async function createSeller(input, actor) {
+export async function createSeller(input, access) {
+  const { user: actor, scope } = access;
   if (actor.role !== "ADMIN") {
     const me = await prisma.employee.findUnique({ where: { userId: actor.id }, include: withRelations });
     if (!isSalesManager(me)) throw new AppError(403, "Not allowed to create sellers");
@@ -29,16 +38,25 @@ export async function createSeller(input, actor) {
 
   try {
     return await prisma.$transaction(async (tx) => {
-      if (await tx.user.findUnique({ where: { email: input.email } })) {
-        throw new AppError(409, "A user with this email already exists");
+      const lead = await tx.lead.findFirst({
+        where: {
+          id: input.leadId,
+          status: "WON",
+          contactOutcome: "INTERESTED",
+          seller: { is: null },
+          ...scopeFor(actor, scope, {
+            ownerField: "assignedToId",
+            departmentField: "assignedTo.departmentId",
+          }),
+        },
+        select: { id: true },
+      });
+      if (!lead) {
+        throw new AppError(400, "Select an unlinked Won lead that you can access");
       }
 
-      if (input.leadId) {
-        const { count } = await tx.lead.updateMany({
-          where: { id: input.leadId, status: { notIn: ["WON", "LOST"] } },
-          data: { status: "WON", convertedAt: new Date() },
-        });
-        if (count !== 1) throw new AppError(400, "Lead not found or already closed");
+      if (await tx.user.findUnique({ where: { email: input.email } })) {
+        throw new AppError(409, "A user with this email already exists");
       }
 
       const user = await tx.user.create({

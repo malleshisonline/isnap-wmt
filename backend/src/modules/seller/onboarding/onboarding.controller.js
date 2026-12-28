@@ -2,6 +2,7 @@ import { businessSchema, emailSchema, tokenSchema, servicesSchema } from "./onbo
 import * as service from "./onboarding.service.js";
 import { exchangeToken, requestNewLink } from "./onboarding.service.js";
 import { processEmailOutbox } from "../../../jobs/email.worker.js"; // adjust to your path
+import { uploadFileService } from "../../admin/uploads/uploads.service.js";
 
 export async function startSession(req, res, next) {
   try {
@@ -37,7 +38,21 @@ export async function requestLink(req, res, next) {
 
 export function getMe(req, res) {
   const { status, sellerProfile } = req.onboarding;
-  res.json({ data: { status, profile: sellerProfile } });
+  const sellerView = (({ combinedMonthlySales, ...safe }) => safe)(sellerProfile);
+  res.json({ data: { status, profile: sellerView } });
+}
+
+export async function uploadBusinessLogo(req, res, next) {
+  try {
+    const data = await uploadFileService({ type: "business-logo", file: req.file });
+    res.status(201).json({
+      success: true,
+      message: "File uploaded successfully",
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function saveBusiness(req, res, next) {
@@ -69,7 +84,7 @@ export async function saveServices(req, res, next) {
     if (!parsed.success) {
       return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
     }
-    const data = await service.saveServices(req.onboarding, parsed.data.serviceIds);
+    const data = await service.saveServices(req.onboarding, parsed.data.selections);
     res.json({ data });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ message: err.message });

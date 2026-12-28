@@ -3,13 +3,33 @@ import {rateLimit} from "express-rate-limit";
 import * as c from "./onboarding.controller.js";
 import { requireOnboarding } from "./onboarding.service.js";
 import * as a from "./agreement.controller.js";
+import { uploadSingleFile } from "../../admin/uploads/uploads.middleware.js";
+import catalogRoutes from "../onboarding/catalog.routes.js"
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
+const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
 const router = Router();
 
 // Access (task 3) - public
 router.post("/session", limiter, c.startSession);
 router.post("/request-link", limiter, c.requestLink);
+
+router.post(
+  "/uploads/:type",
+  uploadLimiter,
+  requireOnboarding,
+  (req, res, next) => {
+    if (req.params.type !== "business-logo") {
+      return res.status(404).json({ message: "Unknown upload type" });
+    }
+    if (!["BUSINESS_INFO", "SERVICE_SELECTION"].includes(req.onboarding.status)) {
+      return res.status(409).json({ message: "Business logo cannot be changed at this step" });
+    }
+    return next();
+  },
+  uploadSingleFile,
+  c.uploadBusinessLogo,
+);
 
 router.use(requireOnboarding);
 router.get("/me", c.getMe);
@@ -20,6 +40,7 @@ router.put("/business", c.saveBusiness);        // draft or submit
 // Service selection (task 5)
 router.get("/services", c.listServices);        // price and timeline
 router.put("/services", c.saveServices);
+router.use("/services", catalogRoutes);
 
 // Agreement (task 6)
 router.get("/agreement", a.getAgreement);

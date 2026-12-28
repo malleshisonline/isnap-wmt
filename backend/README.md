@@ -12,10 +12,13 @@ npm install
 npx prisma generate
 npm run db:migrate
 npm run db:seed
+npm run db:seed:catalog
 npm run dev
 ```
 
 Set `DATABASE_URL` and replace the example `SESSION_SECRET` in `.env`. Set `FRONTEND_URL` to the web app origin. For invitation email delivery, configure the SMTP variables with your provider's values; never commit `.env` or paste credentials into Postman or chat.
+
+`npm run db:seed:catalog` safely re-runs to seed the service groups, marketplaces, services, and their pricing from `prisma/seed-catalog.js`. It creates missing service departments (`KAM` and `tech team`) and leaves existing department records untouched.
 
 The API listens on `http://localhost:5000` by default.
 
@@ -264,6 +267,16 @@ This route currently has **no authentication middleware**. Use only against a lo
 **GET** `/api/v1/seller/dashboard` — no body.
 
 This currently returns a static welcome message. Authentication is commented out in the route, so it is not a protected seller endpoint yet.
+
+## Service pricing behavior
+
+Admins configure each service as fixed, product-tiered, marketplace-priced, per-product, KAM sales-band, or custom quote. Prices and sales thresholds are stored in paise; marketplace prices are added for each selected marketplace.
+
+For a per-product service, the estimate is `unit price × product count × marketplace count`, plus `image price × configured images per product × product count` when image creation is selected. For KAM, Admin records combined monthly sales on the seller profile; the configured percentage for that inclusive sales band applies to the full monthly sales amount. Sellers see the calculated fee, not the underlying sales figure.
+
+Custom-quote selections remain in service selection until an Admin enters the final seller-specific price. The agreement is not generated while any selected quote is pending.
+
+The agreement source is `templates/agreement.html`. It is rendered with strict Handlebars and converted to A4 PDF by Puppeteer. To add it as a database version, set `AGREEMENT_TEMPLATE_VERSION` to an unused version in `.env` and run `node --env-file=.env scripts/seed-agreement-template.js`. The script creates an unpublished template and never overwrites an existing version. Obtain legal approval before publishing it in Prisma Studio; onboarding requires a published template. Publishing a newer version replaces an existing pending agreement with a voided historical version; signed agreements remain unchanged.
 
 ## Invitation/email troubleshooting
 

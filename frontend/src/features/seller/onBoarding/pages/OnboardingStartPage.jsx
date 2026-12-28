@@ -14,8 +14,8 @@ export default function OnboardingStartPage() {
 
   useEffect(() => {
     if (!data) return;
-    sessionStorage.setItem("onboardingToken", data.accessToken);
-    // replace: the token link doesn't stay in browser history
+    sessionStorage.removeItem("onboardingToken");
+    // The backend exchanged the one-time token for an HttpOnly onboarding session.
     navigate("/onboarding/business-info", { replace: true });
   }, [data, navigate]);
 

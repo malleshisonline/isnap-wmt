@@ -1,6 +1,6 @@
 import { ShieldAlert } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { permissionForPath } from "../../config/navigation";
+import { isSalesManager, permissionForPath } from "../../config/navigation";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { usePermissions } from "../../features/auth/hooks/usePermissions";
 import { getDashboardRoute } from "../../features/auth/utils/roleRoutes";
@@ -9,17 +9,24 @@ import { getDashboardRoute } from "../../features/auth/utils/roleRoutes";
 export default function PermissionGate() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const { can, loading } = usePermissions();
+  const { can, isAdmin, loading } = usePermissions();
 
   // pathname is /<role>/<path>; check the part after the role.
-  const permission = permissionForPath(pathname.split("/").slice(2).join("/"));
+  const pagePath = pathname.split("/").slice(2).join("/");
+  const permission = permissionForPath(pagePath);
   if (!permission) return <Outlet />;
 
   if (loading) {
     return <div className="h-40 animate-pulse rounded-xl bg-surface" aria-label="Checking access" />;
   }
 
-  if (can(permission)) return <Outlet />;
+  const isSellerCreationPage = pagePath.replace(/\/+$/, "") === "sellers/add-seller";
+  if (
+    can(permission) &&
+    (!isSellerCreationPage || isAdmin || isSalesManager(user))
+  ) {
+    return <Outlet />;
+  }
 
   return (
     <div className="grid place-items-center rounded-xl border border-line bg-surface px-6 py-20 text-center shadow-sm">

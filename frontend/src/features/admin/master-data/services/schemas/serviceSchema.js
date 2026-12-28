@@ -15,6 +15,18 @@ const tier = z.object({
   isCustomQuote: z.boolean(),
 });
 
+const marketplacePrice = z.object({
+  marketplaceId: z.string(),
+  price: amount,
+});
+
+const salesBand = z.object({
+  label: z.string(),
+  minSales: amount,
+  maxSales: amount,
+  commissionPercent: amount,
+});
+
 const duration = z.object({
   months: z.string().regex(/^[1-9]\d*$/, "Enter months."),
   label: z.string(),
@@ -30,18 +42,33 @@ export const serviceSchema = z.object({
   teamId: z.string().min(1, "Select a team."),
   description: z.string(),
   sortOrder: whole,
-  pricingModel: z.enum(["FIXED", "TIERED", "QUOTE"]),
+  pricingModel: z.enum(["FIXED", "TIERED", "QUOTE", "MARKETPLACE", "PER_PRODUCT", "SALES_BAND"]),
   fromPrice: amount,
   needsMarketplaces: z.boolean(),
   marketplaceIds: z.array(z.string()),
+  marketplacePrices: z.array(marketplacePrice),
   priceTiers: z.array(tier),
   durations: z.array(duration),
+  unitPrice: amount,
+  imagePricePerImage: amount,
+  imagesPerProduct: whole,
+  salesBands: z.array(salesBand),
 }).superRefine((v, ctx) => {
   const need = (bad, path, message) => bad && ctx.addIssue({ code: "custom", path, message });
 
   need(v.needsMarketplaces && !v.marketplaceIds.length, ["marketplaceIds"], "Choose at least one marketplace.");
   need(v.pricingModel === "QUOTE" && v.fromPrice === "", ["fromPrice"], "Enter the starting price.");
   need(v.pricingModel === "FIXED" && !v.priceTiers[0]?.basePrice, ["priceTiers", 0, "basePrice"], "Enter the price.");
+  if (v.pricingModel === "MARKETPLACE") {
+    v.marketplaceIds.forEach((id) => {
+      const index = v.marketplacePrices.findIndex((entry) => entry.marketplaceId === id);
+      need(index < 0 || v.marketplacePrices[index].price === "", ["marketplacePrices", Math.max(index, 0), "price"], "Enter a price for every selected marketplace.");
+    });
+  }
+  if (v.pricingModel === "PER_PRODUCT") {
+    need(v.unitPrice === "", ["unitPrice"], "Enter the price per product.");
+    need((v.imagePricePerImage === "") !== (v.imagesPerProduct === ""), ["imagesPerProduct"], "Enter both image fields, or leave both blank.");
+  }
   if (v.pricingModel === "TIERED") {
     need(!v.priceTiers.length, ["pricingModel"], "Add at least one price tier.");
     v.priceTiers.forEach((t, i) => {
@@ -50,11 +77,30 @@ export const serviceSchema = z.object({
       need(!t.isCustomQuote && t.basePrice === "", ["priceTiers", i, "basePrice"], "Enter a price.");
     });
   }
+  if (v.pricingModel === "SALES_BAND") {
+    need(!v.salesBands.length, ["salesBands"], "Add at least one monthly sales band.");
+    v.salesBands.forEach((band, i) => {
+      need(!band.label.trim(), ["salesBands", i, "label"], "Enter a band label.");
+      need(band.minSales === "", ["salesBands", i, "minSales"], "Enter the minimum sales amount.");
+      need(band.commissionPercent === "", ["salesBands", i, "commissionPercent"], "Enter the fee percentage.");
+    });
+  }
 });
 
 export const emptyTier = {
   label: "", minProducts: "", maxProducts: "", basePrice: "", extraMarketplacePrice: "", isCustomQuote: false,
 };
+
+export const emptySalesBand = {
+  label: "", minSales: "", maxSales: "", commissionPercent: "",
+};
+
+export const defaultSalesBands = [
+  { label: "Up to ₹10 lakh", minSales: "0", maxSales: "1000000", commissionPercent: "8" },
+  { label: "₹10 lakh–₹50 lakh", minSales: "1000000.01", maxSales: "5000000", commissionPercent: "6" },
+  { label: "₹50 lakh–₹3 crore", minSales: "5000000.01", maxSales: "30000000", commissionPercent: "4" },
+  { label: "Above ₹3 crore", minSales: "30000000.01", maxSales: "", commissionPercent: "2" },
+];
 
 export const emptyService = {
   name: "",
@@ -67,8 +113,13 @@ export const emptyService = {
   fromPrice: "",
   needsMarketplaces: false,
   marketplaceIds: [],
+  marketplacePrices: [],
   priceTiers: [emptyTier],
   durations: [],
+  unitPrice: "",
+  imagePricePerImage: "",
+  imagesPerProduct: "",
+  salesBands: [],
 };
 
 const str = (v) => (v == null ? "" : String(v));
@@ -90,6 +141,9 @@ export const serviceToPayload = (v) => {
       isCustomQuote: t.isCustomQuote,
       ...tierPrices(t),
     })),
+    MARKETPLACE: () => [],
+    PER_PRODUCT: () => [],
+    SALES_BAND: () => [],
   }[v.pricingModel]();
 
   return {
@@ -103,6 +157,12 @@ export const serviceToPayload = (v) => {
     fromPrice: v.pricingModel === "QUOTE" ? num(v.fromPrice) : null,
     needsMarketplaces: v.needsMarketplaces,
     marketplaceIds: v.needsMarketplaces ? v.marketplaceIds : [],
+    marketplacePrices: v.pricingModel === "MARKETPLACE"
+      ? v.marketplacePrices.filter((entry) => v.marketplaceIds.includes(entry.marketplaceId)).map((entry) => ({
+          marketplaceId: entry.marketplaceId,
+          price: num(entry.price),
+        }))
+      : [],
     priceTiers,
     durations: v.pricingModel === "QUOTE" ? [] : v.durations.map((d) => ({
       months: Number(d.months),
@@ -110,6 +170,15 @@ export const serviceToPayload = (v) => {
       priceFactor: Number(d.priceFactor),
       isDefault: d.isDefault,
     })),
+    unitPrice: v.pricingModel === "PER_PRODUCT" ? num(v.unitPrice) : null,
+    imagePricePerImage: v.pricingModel === "PER_PRODUCT" ? num(v.imagePricePerImage) : null,
+    imagesPerProduct: v.pricingModel === "PER_PRODUCT" ? num(v.imagesPerProduct) : null,
+    salesBands: v.pricingModel === "SALES_BAND" ? v.salesBands.map((band) => ({
+      label: band.label.trim(),
+      minSales: num(band.minSales),
+      maxSales: num(band.maxSales),
+      commissionPercent: Number(band.commissionPercent),
+    })) : [],
   };
 };
 
@@ -124,6 +193,7 @@ export const serviceToFormValues = (s) => ({
   fromPrice: str(s.fromPrice),
   needsMarketplaces: Boolean(s.needsMarketplaces),
   marketplaceIds: s.marketplaces?.map((m) => m.id) ?? [],
+  marketplacePrices: s.marketplaces?.map((m) => ({ marketplaceId: m.id, price: str(m.price) })) ?? [],
   priceTiers: s.priceTiers?.length
     ? s.priceTiers.map((t) => ({
         label: t.label ?? "",
@@ -136,6 +206,15 @@ export const serviceToFormValues = (s) => ({
     : [emptyTier],
   durations: s.durations?.map((d) => ({
     months: str(d.months), label: d.label, priceFactor: str(d.priceFactor), isDefault: d.isDefault,
+  })) ?? [],
+  unitPrice: str(s.unitPrice),
+  imagePricePerImage: str(s.imagePricePerImage),
+  imagesPerProduct: str(s.imagesPerProduct),
+  salesBands: s.salesBands?.map((band) => ({
+    label: band.label,
+    minSales: str(band.minSales),
+    maxSales: str(band.maxSales),
+    commissionPercent: str(band.commissionPercent),
   })) ?? [],
   // only used to keep inactive, already-linked choices visible while editing
   linkedGroup: s.group,

@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getLeads } from "../../leads/api/leadsApi";
+import { getEmployees } from "../../teams/employees/api/employeesApi";
 import * as api from "../api/sellersApi";
 
 export const useSellersQuery = (params) =>
@@ -8,18 +9,34 @@ export const useSellersQuery = (params) =>
 export const useSellerQuery = (id) =>
   useQuery({ queryKey: ["sellers", "detail", id], queryFn: () => api.getSeller(id) });
 
-// Only Won leads are ready to be converted to a seller.
+// Only interested Won leads can be converted to a seller.
 export const useConvertibleLeads = ({ enabled = true } = {}) =>
   useQuery({
     queryKey: ["leads", "convertible"],
     queryFn: async () => {
-      const { items } = await getLeads({
+      const { items = [] } = await getLeads({
         page: 1,
         limit: 100,
         status: "WON",
         contactOutcome: "INTERESTED",
       });
       return items;
+    },
+    enabled,
+  });
+
+export const useActiveSalesManagers = ({ enabled = true } = {}) =>
+  useQuery({
+    queryKey: ["employees", "active-sales-managers"],
+    queryFn: async () => {
+      const { employees } = await getEmployees({
+        designation: "Manager",
+        status: "ACTIVE",
+        limit: 100,
+      });
+      return employees.filter(
+        (employee) => employee.departmentName?.trim().toUpperCase().startsWith("SALES"),
+      );
     },
     enabled,
   });

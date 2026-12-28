@@ -16,12 +16,26 @@ const gst = z
   .trim()
   .toUpperCase()
   .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, "Enter a valid 15-character GST number.");
+const optionalAmount = z.preprocess(
+  (value) => value === "" || value == null ? undefined : value,
+  z.coerce.number().nonnegative("Enter an amount of 0 or more.").max(9999999999).optional(),
+);
 
 const serviceRow = z.object({
   serviceId: z.string().min(1, "Select a service."),
-  cost: z.string().trim().min(1, "Enter the amount.").pipe(z.coerce.number().nonnegative("Cost can't be negative.")),
-  duration: required("duration"),
-  noOfDays: z.string().trim().min(1, "Enter the days.").pipe(z.coerce.number().int().positive("Use 1 or more.")),
+  cost: z.preprocess(
+    (value) => value === "" || value == null ? null : value,
+    z.coerce.number().nonnegative("Cost can't be negative.").nullable(),
+  ),
+  quotePending: z.boolean(),
+  duration: z.string().trim(),
+  noOfDays: z.preprocess(
+    (value) => value === "" || value == null ? null : value,
+    z.coerce.number().int().positive("Use 1 or more.").nullable(),
+  ),
+}).refine((row) => row.quotePending || row.cost != null, {
+  message: "Enter the final price or mark this service as quote pending.",
+  path: ["cost"],
 });
 
 export const sellerFormSchema = z.object({
@@ -37,6 +51,7 @@ export const sellerFormSchema = z.object({
   gstNumber: gst,
   referredBy: z.string().trim(),
   address: z.string().trim(),
+  combinedMonthlySales: optionalAmount,
   services: z
     .array(serviceRow)
     .refine((rows) => new Set(rows.map((r) => r.serviceId)).size === rows.length, {
@@ -44,16 +59,23 @@ export const sellerFormSchema = z.object({
     }),
 });
 
+export const sellerCreateSchema = z.object({
+  leadId: required("lead"),
+  sellerName: required("seller name"),
+  email: z.string().trim().pipe(z.email("Enter a valid email address.")),
+  mobileNumber: mobile,
+  managerId: required("Sales Manager"),
+  combinedMonthlySales: optionalAmount,
+});
+
 // Email and lead can't change after creation.
 export const sellerEditSchema = sellerFormSchema.omit({ email: true, leadId: true });
 
 export const emptySeller = {
-  leadId: "", businessName: "", sellerName: "", mobileNumber: "", spocName: "",
-  spocMobileNumber: "", email: "", state: "", city: "", gstNumber: "",
-  referredBy: "", address: "", services: [],
+  leadId: "", sellerName: "", email: "", mobileNumber: "", managerId: "", combinedMonthlySales: "",
 };
 
-export const emptyServiceRow = { serviceId: "", cost: "", duration: "", noOfDays: "" };
+export const emptyServiceRow = { serviceId: "", cost: "", quotePending: false, duration: "", noOfDays: "" };
 
 // Seller from the API -> edit form values
 export const toFormValues = (seller) => {
@@ -69,9 +91,11 @@ export const toFormValues = (seller) => {
     gstNumber: p.gstNumber ?? "",
     referredBy: p.referredBy ?? "",
     address: p.address ?? "",
+    combinedMonthlySales: p.combinedMonthlySales == null ? "" : String(Number(p.combinedMonthlySales) / 100),
     services: (p.services ?? []).map((s) => ({
       serviceId: s.serviceId ?? s.service?.id ?? "",
-      cost: String(s.cost ?? ""),
+      cost: s.cost == null ? "" : String(Number(s.cost) / 100),
+      quotePending: Boolean(s.quotePending),
       duration: s.duration ?? "",
       noOfDays: String(s.noOfDays ?? ""),
     })),
@@ -79,12 +103,13 @@ export const toFormValues = (seller) => {
 };
 
 // The API takes multipart form data. Empty optional fields are left out.
-export const toFormData = (v, { logo, isCreate }) => {
+export const toFormData = (v, { logo, isCreate, isAdmin = false }) => {
   const fd = new FormData();
   const set = (key, value) => value !== "" && value != null && fd.append(key, value);
 
   ["businessName", "sellerName", "mobileNumber", "spocName", "spocMobileNumber",
    "state", "city", "gstNumber", "referredBy", "address"].forEach((k) => set(k, v[k]));
+  if (isAdmin) set("combinedMonthlySales", v.combinedMonthlySales);
 
   if (isCreate) {
     set("email", v.email);
@@ -94,8 +119,12 @@ export const toFormData = (v, { logo, isCreate }) => {
   fd.append(
     "services",
     JSON.stringify(
-      v.services.map(({ serviceId, cost, duration, noOfDays }) => ({
-        serviceId, cost: Number(cost), duration, noOfDays: Number(noOfDays),
+      v.services.map(({ serviceId, cost, quotePending, duration, noOfDays }) => ({
+        serviceId,
+        cost: cost == null ? null : Number(cost),
+        quotePending,
+        duration: duration || null,
+        noOfDays: noOfDays == null ? null : Number(noOfDays),
       }))
     )
   );

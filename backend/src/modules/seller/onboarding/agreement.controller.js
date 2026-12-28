@@ -34,5 +34,5 @@ export const signAgreement = handle(async (req, res) => {
 export const downloadAgreement = handle(async (req, res) => {
   const pdf = await service.getAgreementPdf(req.onboarding);
   res.type("application/pdf").attachment("isnap-agreement.pdf");
-  pdf.pipe(res);
+  res.send(pdf);
 });
