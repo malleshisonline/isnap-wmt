@@ -6,6 +6,7 @@ import { useUploadSignedAgreement } from "../hooks/useAgreement";
 import { onboardingErrorMessage } from "../hooks/useBusinessInfo";
 import { uploadFormSchema } from "../schemas/agreementSchema";
 import SignerFields from "./SignerFields";
+import { toastFormErrors } from "../../../../lib/toast";
 
 export default function UploadSignedForm({ agreement, download, onReload }) {
   const { register, handleSubmit, formState: { errors } } = useForm({
@@ -18,7 +19,7 @@ export default function UploadSignedForm({ agreement, download, onReload }) {
     upload.mutate({ agreementId: agreement.id, contentHash: agreement.contentHash, signerName, accepted, file: file[0] });
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="space-y-6">
       <div className="space-y-3 text-sm text-ink">
         <ol className="list-decimal space-y-1 pl-5">
           <li>Download and print the agreement.</li>

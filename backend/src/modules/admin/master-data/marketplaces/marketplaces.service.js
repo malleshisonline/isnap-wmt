@@ -1,16 +1,31 @@
 import { prisma } from "../../../../config/db.js";
 import { httpError, paginate } from "../catalogue.shared.js";
+import { assertLiveServicesReady } from "../services/services.readiness.js";
 
-const include = { _count: { select: { services: true } } };
+const include = {
+  segment: { select: { id: true, name: true, status: true } },
+  _count: { select: { services: true } },
+};
 const orderBy = [{ sortOrder: "asc" }, { name: "asc" }];
 
-export const createMarketplace = (data) =>
-  prisma.marketplace.create({ data, include });
+// A new choice must be an active segment; keeping the current one is always fine
+const assertSegment = async (segmentId) => {
+  const segment = await prisma.marketplaceSegment.findFirst({
+    where: { id: segmentId, status: "ACTIVE" },
+    select: { id: true },
+  });
+  if (!segment) throw httpError(400, "Select an active segment.");
+};
 
-export const listMarketplaces = async ({ page, limit, search, status, type }) => {
+export const createMarketplace = async (data) => {
+  await assertSegment(data.segmentId);
+  return prisma.marketplace.create({ data, include });
+};
+
+export const listMarketplaces = async ({ page, limit, search, status, segmentId }) => {
   const where = {
     ...(status && { status }),
-    ...(type && { type }),
+    ...(segmentId && { segmentId }),
     ...(search && {
       OR: [
         { name: { contains: search, mode: "insensitive" } },
@@ -32,8 +47,11 @@ export const listMarketplaces = async ({ page, limit, search, status, type }) =>
 export const listMarketplaceOptions = () =>
   prisma.marketplace.findMany({
     where: { status: "ACTIVE" },
-    orderBy,
-    select: { id: true, name: true, code: true, type: true, logoUrl: true },
+    orderBy: [{ segment: { sortOrder: "asc" } }, ...orderBy],
+    select: {
+      id: true, name: true, code: true, logoUrl: true,
+      segment: { select: { id: true, name: true, status: true } },
+    },
   });
 
 export const getMarketplaceById = async (id) => {
@@ -43,8 +61,18 @@ export const getMarketplaceById = async (id) => {
 };
 
 export const updateMarketplace = async (id, data) => {
-  await getMarketplaceById(id);
-  return prisma.marketplace.update({ where: { id }, data, include });
+  const current = await getMarketplaceById(id);
+  const moved = data.segmentId && data.segmentId !== current.segmentId;
+  if (moved) await assertSegment(data.segmentId);
+
+  return prisma.$transaction(async (tx) => {
+    const marketplace = await tx.marketplace.update({ where: { id }, data, include });
+    // A new segment or status can leave a live service offering something without a price
+    if (moved || (data.status && data.status !== current.status)) {
+      await assertLiveServicesReady(tx, { marketplaces: { some: { marketplaceId: id } } });
+    }
+    return marketplace;
+  });
 };
 
 export const deleteMarketplace = async (id) => {

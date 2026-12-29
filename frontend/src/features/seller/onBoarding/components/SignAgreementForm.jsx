@@ -6,6 +6,7 @@ import SignerFields from "./SignerFields";
 import { useSendCode, useSignAgreement } from "../hooks/useAgreement";
 import { onboardingErrorMessage } from "../hooks/useBusinessInfo";
 import { signFormSchema } from "../schemas/agreementSchema";
+import { toast, toastFormErrors } from "../../../../lib/toast";
 
 export default function SignAgreementForm({ agreement, onReload }) {
   const { register, handleSubmit, formState: { errors } } = useForm({
@@ -24,7 +25,10 @@ export default function SignAgreementForm({ agreement, onReload }) {
 
   const requestCode = () => {
     sign.reset();
-    code.mutate(undefined, { onSuccess: () => setSeconds(60) });
+    code.mutate(undefined, { onSuccess: () => {
+      setSeconds(60);
+      toast.success("Code sent. Check your email.");
+    } });
   };
 
   const onSubmit = ({ signerName, accepted, otp }) =>
@@ -33,7 +37,7 @@ export default function SignAgreementForm({ agreement, onReload }) {
   const error = sign.error || code.error;
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="space-y-6">
       <SignerFields register={register} errors={errors} />
 
       <div className="grid max-w-xl gap-3 sm:grid-cols-[minmax(0,18rem)_max-content] sm:items-end">
@@ -54,7 +58,6 @@ export default function SignAgreementForm({ agreement, onReload }) {
         </button>
       </div>
 
-      {code.isSuccess && <p role="status" className="text-sm text-green-700">Code sent. Check your email.</p>}
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {onboardingErrorMessage(error)}

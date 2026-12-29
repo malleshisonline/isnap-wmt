@@ -1,62 +1,20 @@
 import { z } from "zod";
 import {
-  text, code, nullable, money, sortOrder, listQueryShape, optionalQuery, requireFields,
+  text, code, nullable, paise, sortOrder, listQueryShape, optionalQuery, requireFields,
 } from "../catalogue.shared.js";
 
-const PRICING_MODELS = ["FIXED", "TIERED", "QUOTE", "MARKETPLACE", "PER_PRODUCT", "SALES_BAND"];
-const productCount = nullable(z.coerce.number().int().min(1));
-
-const tier = z
-  .object({
-    label: z.string().trim().optional(),
-    minProducts: productCount.optional(),
-    maxProducts: productCount.optional(),
-    basePrice: money.optional(),
-    extraMarketplacePrice: money.optional(),
-    isCustomQuote: z.boolean().default(false),
-  })
-  .strict();
-
-const marketplacePrice = z.object({
-  marketplaceId: text("Marketplace"),
-  price: money,
-}).strict();
-
-const salesBand = z.object({
-  label: text("Band label"),
-  minSales: money,
-  maxSales: money.optional(),
-  commissionPercent: z.coerce.number().min(0).max(100),
-}).strict();
-
-const duration = z
-  .object({
-    months: z.coerce.number().int().min(1).max(120),
-    label: z.string().trim().optional(),
-    priceFactor: z.coerce.number().positive().max(999).default(1),
-    isDefault: z.boolean().default(false),
-  })
-  .strict();
-
-// No defaults at this level, so a partial update never overwrites saved values
+// No defaults here, so a partial update never overwrites saved values
 const fields = {
   name: text("Service name"),
   serviceCode: code("Service code"),
   description: nullable(z.string().trim()).optional(),
+  conditions: nullable(z.string().trim()).optional(),
+  inclusions: z.array(text("Inclusion").max(200, "Keep each inclusion under 200 characters")).max(50).optional(),
+  turnaround: nullable(z.string().trim().max(200)).optional(),
+  gstRateBps: z.number().int().min(0).max(10_000, "GST must be between 0% and 100%").nullable().optional(),
   groupId: text("Service group"),
   departmentId: text("Department"),
   sortOrder: sortOrder.optional(),
-  pricingModel: z.enum(PRICING_MODELS),
-  fromPrice: money.optional(),
-  needsMarketplaces: z.boolean().optional(),
-  marketplaceIds: z.array(text("Marketplace")).optional(),
-  marketplacePrices: z.array(marketplacePrice).max(100).optional(),
-  priceTiers: z.array(tier).max(20).optional(),
-  durations: z.array(duration).max(12).optional(),
-  unitPrice: money.optional(),
-  imagePricePerImage: money.optional(),
-  imagesPerProduct: z.coerce.number().int().positive().max(100).nullable().optional(),
-  salesBands: z.array(salesBand).max(20).optional(),
 };
 
 export const createServiceSchema = z.object(fields).strict();
@@ -71,16 +29,61 @@ export const listServicesQuerySchema = z.object({
   ...listQueryShape,
   departmentId: optionalQuery(z.string()),
   groupId: optionalQuery(z.string()),
-  pricingModel: optionalQuery(z.enum(PRICING_MODELS)),
 });
+
+export const serviceMarketplacesSchema = z
+  .object({
+    needsMarketplaces: z.boolean(),
+    marketplaceIds: z.array(text("Marketplace")).max(500),
+  })
+  .strict();
 
 export const pricePreviewSchema = z
   .object({
-    tierId: z.string().trim().optional(),
-    marketplaceIds: z.array(text("Marketplace")).default([]),
-    durationMonths: z.coerce.number().int().positive().optional(),
-    productCount: z.coerce.number().int().positive().optional(),
-    imageCreation: z.boolean().default(false),
-    salesAmount: money.optional(),
+    pricingPlanId: text("Pricing plan"),
+    marketplaces: z
+      .array(
+        z.object({
+          marketplaceId: text("Marketplace"),
+          skuCount: z.number().int().min(1).max(100_000).optional(),
+        }).strict(),
+      )
+      .max(500)
+      .default([]),
   })
   .strict();
+
+// ---- Pricing plans ----
+
+const planFields = {
+  code: code("Plan code"),
+  name: text("Plan name"),
+  description: nullable(z.string().trim()).optional(),
+  basis: z.enum(["FLAT", "PER_MARKETPLACE", "PER_SKU", "GMV_COMMISSION"]),
+  billingCycle: z.enum(["ONE_TIME", "MONTHLY"]),
+  termMonths: z.number().int().min(1).max(120).nullable().optional(),
+  depositAmount: paise("Deposit").nullable().optional(),
+  sortOrder: sortOrder.optional(),
+  rates: z
+    .array(
+      z.object({
+        segmentId: text("Segment").nullable(), // null = default price for every other segment
+        unitAmount: paise("Price"),
+        turnaround: nullable(z.string().trim().max(200)).optional(),
+      }).strict(),
+    )
+    .max(100)
+    .optional(),
+  commissionSlabs: z
+    .array(
+      z.object({
+        minMonthlyGmv: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        commissionBps: z.number().int().min(0).max(10_000, "Commission must be between 0% and 100%"),
+      }).strict(),
+    )
+    .max(50)
+    .optional(),
+};
+
+// The whole plan is sent every time, so its prices are always checked together
+export const planSchema = z.object(planFields).strict();

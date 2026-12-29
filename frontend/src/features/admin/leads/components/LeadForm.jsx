@@ -7,6 +7,7 @@ import {
   LEAD_STATUSES,
   leadSchema,
 } from "../schemas/leadSchema";
+import { toastFormErrors } from "../../../../lib/toast";
 
 const GRID = { 2: "md:grid-cols-2", 3: "md:grid-cols-2 xl:grid-cols-3" };
 
@@ -52,7 +53,7 @@ export default function LeadForm({
     (status === "CONTACTED" && contactOutcome === "FOLLOW_UP_REQUIRED");
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col">
+    <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="flex min-h-full flex-col">
       <fieldset disabled={readOnly} className={`grid min-w-0 gap-x-8 gap-y-5 ${GRID[columns]}`}>
         <FormField id="phone" label="Customer Mobile Number" required error={errors.phone}>
           <Input id="phone" inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" {...register("phone")} />
@@ -60,7 +61,7 @@ export default function LeadForm({
         <FormField id="customerName" label="Customer Name" required error={errors.customerName}>
           <Input id="customerName" placeholder="Customer Name" {...register("customerName")} />
         </FormField>
-        <FormField id="email" label="Email ID" error={errors.email}>
+        <FormField id="email" label="Email ID" required error={errors.email}>
           <Input id="email" type="email" placeholder="Email ID" {...register("email")} />
         </FormField>
 

@@ -3,15 +3,7 @@ import { Calculator, Eye, SquarePen } from "lucide-react";
 const th = "whitespace-nowrap px-4 py-4 text-center text-xs font-semibold text-ink";
 const td = "px-4 py-4 text-center text-sm text-muted";
 const action = "grid size-9 cursor-pointer place-items-center rounded-lg transition hover:brightness-95";
-const MODELS = {
-  FIXED: "Fixed",
-  TIERED: "By products",
-  QUOTE: "Quote",
-  MARKETPLACE: "By marketplace",
-  PER_PRODUCT: "Per product",
-  SALES_BAND: "Sales percentage",
-};
-const HEADINGS = ["S.no", "Service", "Code", "Group", "Team", "Pricing", "From", "Status", "Action"];
+const HEADINGS = ["S.no", "Service", "Code", "Group", "Department", "Pricing plans", "Marketplaces", "Status", "Action"];
 
 export default function ServiceTable({ services, startIndex, loading, onView, onEdit, onPreview, onToggle }) {
   return (
@@ -32,8 +24,8 @@ export default function ServiceTable({ services, startIndex, loading, onView, on
               <td className={td}>{service.serviceCode}</td>
               <td className={td}>{service.group?.name ?? "-"}</td>
               <td className={td}>{service.department?.name ?? "-"}</td>
-              <td className={td}>{MODELS[service.pricingModel]}</td>
-              <td className={td}>{service.startingPrice == null ? "Quote" : `₹${service.startingPrice.toLocaleString("en-IN")}`}</td>
+              <td className={td}>{service.pricingPlans.filter((p) => p.status === "ACTIVE").map((p) => p.name).join(", ") || "-"}</td>
+              <td className={td}>{service.needsMarketplaces ? service.marketplaces.length : "Not needed"}</td>
               <td className={td}>
                 <button
                   type="button"
@@ -43,11 +35,16 @@ export default function ServiceTable({ services, startIndex, loading, onView, on
                 >
                   {service.status === "ACTIVE" ? "Active" : "Inactive"}
                 </button>
+                {service.missing.length > 0 && (
+                  <span className="mt-1 block text-xs text-red-600" title={service.missing.join(" ")}>Setup incomplete</span>
+                )}
               </td>
               <td className="px-4 py-3">
                 <div className="flex justify-center gap-2">
                   <button aria-label={`View ${service.name}`} onClick={() => onView(service)} className={`${action} bg-field text-ink`}><Eye size={16} /></button>
-                  <button aria-label={`Preview price for ${service.name}`} onClick={() => onPreview(service)} className={`${action} bg-green-50 text-green-700`}><Calculator size={16} /></button>
+                  {onPreview && (
+                    <button aria-label={`Preview price for ${service.name}`} onClick={() => onPreview(service)} className={`${action} bg-green-50 text-green-700`}><Calculator size={16} /></button>
+                  )}
                   {onEdit && (
                     <button aria-label={`Edit ${service.name}`} onClick={() => onEdit(service)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
                   )}

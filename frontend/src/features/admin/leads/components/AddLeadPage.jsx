@@ -4,6 +4,7 @@ import LeadForm from "./LeadForm";
 import { errorMessage, useCreateLead } from "../hooks/useLeads";
 import { emptyLead, toPayload } from "../schemas/leadSchema";
 import { useBasePath } from "../../../auth/hooks/useBasePath";
+import { toast } from "../../../../lib/toast";
 
 
 export default function AddLeadPage() {
@@ -25,8 +26,10 @@ export default function AddLeadPage() {
           onCancel={() => navigate(LIST)}
           onSubmit={(values) =>
             mutate(toPayload(values), {
-              onSuccess: () =>
-                navigate(LIST, { state: { notice: "Lead created." } }),
+              onSuccess: () => {
+                toast.success(`Lead for ${values.customerName} created. It is in New.`);
+                navigate(LIST);
+              },
             })
           }
         />

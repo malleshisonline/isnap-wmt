@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const httpError = (status, message) =>
-  Object.assign(new Error(message), { status });
+export const httpError = (status, message, details) =>
+  Object.assign(new Error(message), { status, details });
 
 // Wraps a controller so every module reports errors the same way
 export const handle = (fn) => async (req, res, next) => {
@@ -9,7 +9,10 @@ export const handle = (fn) => async (req, res, next) => {
     await fn(req, res);
   } catch (error) {
     if (error.status) {
-      return res.status(error.status).json({ message: error.message });
+      return res.status(error.status).json({
+        message: error.message,
+        ...(error.details && { details: error.details }),
+      });
     }
     if (error.code === "P2002") {
       return res.status(409).json({ message: "A record with this name or code already exists." });
@@ -38,7 +41,13 @@ export const code = (label) =>
     .toUpperCase()
     .regex(/^[A-Z0-9_-]{2,20}$/, `${label} must be 2-20 characters: letters, numbers, - or _`);
 
-export const money = nullable(z.coerce.number().nonnegative("Price must be 0 or more").max(9999999999));
+// Money is whole paise. The upper limit is what a Postgres integer column can hold.
+export const paise = (label) =>
+  z
+    .number(`${label} is required`)
+    .int(`${label} must be in whole paise`)
+    .min(1, `${label} must be more than 0`)
+    .max(2_147_483_647, `${label} is too large`);
 
 export const sortOrder = z.coerce.number().int().min(0);
 

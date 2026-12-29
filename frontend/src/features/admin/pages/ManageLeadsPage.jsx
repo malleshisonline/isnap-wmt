@@ -1,6 +1,6 @@
 import { CirclePlus, Download, RefreshCw, Search, Upload } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useState } from "react";
+import { useParams } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import Pagination from "../../../components/ui/Pagination";
 import EditLeadDrawer from "../leads/components/EditLeadDrawer";
@@ -14,6 +14,7 @@ import {
 import { LEAD_STATUSES } from "../leads/schemas/leadSchema";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useBasePath } from "../../auth/hooks/useBasePath";
+import { toast } from "../../../lib/toast";
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "" };
@@ -28,7 +29,6 @@ export default function ManageLeadsPage({ statusSlug }) {
   const { can, scopeOf } = usePermissions();
   const base = useBasePath();
 
-  const location = useLocation();
   const routeStatus = STATUS_BY_SLUG[statusSlug];
   const statusLabel = LEAD_STATUSES.find((status) => status.value === routeStatus)?.label;
   const [filters, setFilters] = useState(() => ({
@@ -41,16 +41,8 @@ export default function ManageLeadsPage({ statusSlug }) {
     status: routeStatus ?? "",
   }));
   const [drawer, setDrawer] = useState(null); // { lead, readOnly }
-  const [notice, setNotice] = useState(location.state?.notice ?? "");
-  // Kept apart from `notice`, which hides itself: this stays until the waiting leads are fetched.
+  // Not a toast: this stays until the waiting leads are fetched.
   const [moreWebsiteLeads, setMoreWebsiteLeads] = useState(false);
-
-  useEffect(() => {
-    if (!notice) return undefined;
-
-    const timeoutId = window.setTimeout(() => setNotice(""), 2500);
-    return () => window.clearTimeout(timeoutId);
-  }, [notice]);
 
   const { data, isPending, isError, error } = useLeadsQuery({
     ...filters,
@@ -71,7 +63,7 @@ export default function ManageLeadsPage({ statusSlug }) {
   };
   const handleDelete = (lead) => {
     if (!window.confirm(`Delete the lead for ${lead.customerName}?`)) return;
-    remove.mutate(lead.id, { onSuccess: () => setNotice("Lead deleted.") });
+    remove.mutate(lead.id, { onSuccess: () => toast.success(`Lead for ${lead.customerName} deleted.`) });
   };
   const handleFetchWebsiteLeads = () =>
     websiteLeads.mutate(undefined, {
@@ -82,9 +74,9 @@ export default function ManageLeadsPage({ statusSlug }) {
         setMoreWebsiteLeads(hasMore);
         setFilters((current) => ({ ...current, page: 1 })); // newest leads are on page 1
         if (receivedCount === 0) {
-          setNotice("No new leads from iSnap website.");
+          toast.success("No new leads from iSnap website.");
         } else if (savedCount > 0) {
-          setNotice(`${savedCount} ${savedCount === 1 ? "lead" : "leads"} synced from iSnap website.`);
+          toast.success(`${savedCount} ${savedCount === 1 ? "lead" : "leads"} added to New from iSnap website.`);
         }
       },
       onError: (err) => {
@@ -157,21 +149,6 @@ export default function ManageLeadsPage({ statusSlug }) {
         </button>
       </form>
 
-      {notice && (
-        <p
-          role="status"
-          className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700"
-        >
-          {notice}
-          <button
-            onClick={() => setNotice("")}
-            className="cursor-pointer"
-            aria-label="Dismiss"
-          >
-            ✕
-          </button>
-        </p>
-      )}
       {moreWebsiteLeads && (
         <div
           role="status"
@@ -275,10 +252,7 @@ export default function ManageLeadsPage({ statusSlug }) {
           lead={drawer.lead}
           readOnly={drawer.readOnly}
           onClose={() => setDrawer(null)}
-          onSaved={(message) => {
-            setDrawer(null);
-            setNotice(message);
-          }}
+          onSaved={() => setDrawer(null)}
         />
       )}
     </div>

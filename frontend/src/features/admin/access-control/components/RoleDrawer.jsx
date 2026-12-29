@@ -13,6 +13,7 @@ import {
 } from "../hooks/useAccess";
 import { ACCOUNT_TYPES, roleSchema } from "../schemas/accessSchemas";
 import PermissionGrid from "./PermissionGrid";
+import { toastFormErrors } from "../../../../lib/toast";
 
 const toGrants = (permissions = []) =>
   Object.fromEntries(permissions.map((p) => [p.key, p.scope]));
@@ -84,7 +85,7 @@ function RoleForm({ role, groups, onClose, onSaved }) {
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col gap-6">
+    <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="flex min-h-full flex-col gap-6">
       {isAdminRole && (
         <p className="rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
           Admins always have full access. This role can't be changed.

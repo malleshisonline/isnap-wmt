@@ -5,8 +5,9 @@ import { useForm, useWatch } from "react-hook-form";
 import { FormField, Input, Textarea } from "../../../../components/ui/FormField";
 import { uploadFile } from "../../../admin/teams/employees/api/uploadApi";
 import { onboardingClient } from "../api/onboardingClient";
-import { onboardingErrorMessage, useSaveDraft, useSubmitBusiness } from "../hooks/useBusinessInfo";
+import { onboardingErrorMessage, onboardingMeta, useSaveDraft, useSubmitBusiness } from "../hooks/useBusinessInfo";
 import { businessInfoSchema, profileToForm, toDraftPayload } from "../schemas/businessInfoSchema";
+import { toast, toastFormErrors } from "../../../../lib/toast";
 
 const LOGO_UPLOAD_PATH = "/seller-portal/onboarding/uploads";
 const LOGO_UPLOAD_TYPE = "business-logo";
@@ -43,9 +44,11 @@ export default function BusinessInfoForm({ profile }) {
   const submit = useSubmitBusiness();
   const logoUpload = useMutation({
     mutationFn: (file) => uploadFile(file, LOGO_UPLOAD_TYPE, LOGO_UPLOAD_PATH, onboardingClient),
+    meta: onboardingMeta,
     onSuccess: (response) => {
       setValue("businessLogoUrl", response.data.url, { shouldDirty: true, shouldValidate: true });
       setValue("businessLogoPublicId", response.data.publicId, { shouldDirty: true, shouldValidate: true });
+      toast.success("Logo uploaded.");
       setLogoFile(null);
       setLogoFileError("");
       if (logoInput.current) logoInput.current.value = "";
@@ -57,11 +60,11 @@ export default function BusinessInfoForm({ profile }) {
 
   const saveDraft = () => {
     submit.reset();
-    draft.mutate(toDraftPayload(getValues()));
+    draft.mutate(toDraftPayload(getValues()), { onSuccess: () => toast.success("Draft saved.") });
   };
   const onSubmit = (values) => {
     draft.reset();
-    submit.mutate(values);
+    submit.mutate(values, { onSuccess: () => toast.success("Business details submitted.") });
   };
   const onLogoChange = (event) => {
     const file = event.target.files?.[0] ?? null;
@@ -85,7 +88,7 @@ export default function BusinessInfoForm({ profile }) {
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+    <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="space-y-3">
       {SECTIONS.map(([title, fields]) => (
         <fieldset key={title} disabled={submit.isPending} className="rounded-xl border border-line bg-surface p-4 shadow-sm">
           <legend className="sr-only">{title}</legend>
@@ -135,7 +138,6 @@ export default function BusinessInfoForm({ profile }) {
                   )}
                 </div>
                 {logoError && <p role="alert" className="mt-1 text-xs text-red-600">{logoError}</p>}
-                {logoUpload.isSuccess && <p role="status" className="mt-1 text-xs text-green-700">Logo uploaded.</p>}
               </FormField>
             )}
           </div>
@@ -143,7 +145,9 @@ export default function BusinessInfoForm({ profile }) {
       ))}
 
       {error && <p role="alert" className="text-sm text-red-600">{onboardingErrorMessage(error)}</p>}
-      {draft.isSuccess && <p role="status" className="text-sm text-green-700">Draft saved.</p>}
+      {logoFile && !logoUpload.isPending && (
+        <p role="status" className="text-right text-sm text-muted">Upload the logo you chose to save or continue.</p>
+      )}
 
       <div className="flex flex-wrap justify-end gap-3">
         <button type="button" onClick={saveDraft} disabled={busy || Boolean(logoFile)} className="h-10 cursor-pointer rounded-md border border-line bg-surface px-5 text-sm text-ink disabled:opacity-60">

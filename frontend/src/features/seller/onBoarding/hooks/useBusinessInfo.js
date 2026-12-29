@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { errorMessage } from "../../../../lib/errorMessage";
 import { getOnboardingSession, saveBusinessDraft, submitBusiness } from "../api/businessInfoApi";
 
 
@@ -11,6 +12,7 @@ export const useSaveDraft = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: saveBusinessDraft,
+    meta: onboardingMeta,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ME }),
   });
 };
@@ -23,9 +25,16 @@ export const useSubmitBusiness = () => {
       await saveBusinessDraft(values);
       return submitBusiness();
     },
+    meta: onboardingMeta,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ME }),
   });
 };
 
-export const onboardingErrorMessage = (error) =>
-  error?.response?.data?.message ?? "Something went wrong. Try again.";
+// Sellers sign in with an invitation, so the staff wording for 401 and 403 doesn't fit them
+export const onboardingErrorMessage = (error, fallback) => {
+  const { status, data } = error?.response ?? {};
+  return [401, 403].includes(status) && data?.message ? data.message : errorMessage(error, fallback);
+};
+
+// For useMutation: the error toast uses the wording above
+export const onboardingMeta = { errorMessage: onboardingErrorMessage };

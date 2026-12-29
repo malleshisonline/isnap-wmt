@@ -26,7 +26,11 @@ export const errorMessage = (error, fallback) => {
   }
 
   const { status, data } = error.response;
-  const message = typeof data?.message === "string" ? data.message.trim() : "";
+  const serverText = typeof data?.message === "string" ? data.message.trim() : "";
+  // "Validation failed" alone doesn't help, so show the first problem the server listed.
+  const message = /^validation failed\.?$/i.test(serverText)
+    ? data.errors?.[0]?.message ?? "Some details are not valid. Check the form and try again."
+    : serverText;
 
   if (status === 401) return "Your session has expired. Please log in again.";
   if (status === 403) return "You don't have permission to do this.";

@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { FormField, Input, Select } from "../../../../../components/ui/FormField";
 import { stateSchema } from "../schemas/stateSchema";
+import { toastFormErrors } from "../../../../../lib/toast";
 
 export default function StateForm({
   defaultValues,
@@ -18,7 +19,7 @@ export default function StateForm({
   });
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col">
+    <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="flex min-h-full flex-col">
       <fieldset disabled={readOnly} className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2">
         <FormField id="name" label="State Name" required error={errors.name} className="md:col-span-full">
           <Input id="name" placeholder="Enter state name" {...register("name")} />

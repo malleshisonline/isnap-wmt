@@ -3,9 +3,10 @@ import { useMemo, useState } from "react";
 import PageHeader from "../../../../components/ui/PageHeader";
 import Pagination from "../../../../components/ui/Pagination";
 import { errorMessage } from "../../../../lib/errorMessage";
-import { ErrorBanner, Notice, Panel, TableRows, td, th } from "../components/Feedback";
+import { ErrorBanner, Panel, TableRows, td, th } from "../components/Feedback";
 import { useAccessUsers, useAssignUserRole, useRoles } from "../hooks/useAccess";
 import { ACCOUNT_TYPES, accountTypeLabel } from "../schemas/accessSchemas";
+import { toast } from "../../../../lib/toast";
 
 const LIMIT = 10;
 const HEADERS = ["S.no", "Name", "Email", "Account Type", "Department", "Role"];
@@ -15,7 +16,6 @@ const control =
 export default function UserRolesPage() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ search: "", accountType: "", page: 1 });
-  const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
 
   const params = { ...filters, accountType: filters.accountType || undefined, search: filters.search || undefined, limit: LIMIT };
@@ -36,7 +36,7 @@ export default function UserRolesPage() {
     assign.mutate(
       { userId: user.id, appRoleId: appRoleId || null },
       {
-        onSuccess: () => setNotice(`Role updated for ${user.name}.`),
+        onSuccess: () => toast.success(`Role updated for ${user.name}.`),
         onError: (e) => setActionError(errorMessage(e, "Couldn't change the role.")),
       },
     );
@@ -88,7 +88,6 @@ export default function UserRolesPage() {
         </button>
       </form>
 
-      <Notice message={notice} onDismiss={() => setNotice("")} />
       <ErrorBanner
         message={
           (users.error && errorMessage(users.error, "Couldn't load users.")) ||

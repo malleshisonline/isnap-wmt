@@ -7,6 +7,7 @@ import { emptySeller } from "../sellers/schemas/sellerSchema";
 import { useBasePath } from "../../auth/hooks/useBasePath";
 import { useAuth } from "../../auth/context/AuthContext";
 import { usePermissions } from "../../auth/hooks/usePermissions";
+import { toast } from "../../../lib/toast";
 
 
 export default function AddSellerPage() {
@@ -43,7 +44,10 @@ export default function AddSellerPage() {
               managerId: isAdmin ? values.managerId : currentManager?.id,
               combinedMonthlySales: isAdmin ? values.combinedMonthlySales : undefined,
             }, {
-              onSuccess: (data) => navigate(LIST, { state: { notice: data.message ?? "Seller created." } }),
+              onSuccess: (data) => {
+                toast.success(data.message ?? "Seller created.");
+                navigate(LIST);
+              },
             })
           }
         />

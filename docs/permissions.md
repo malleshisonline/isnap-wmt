@@ -57,7 +57,7 @@ const leads = await prisma.lead.findMany({ where });
 | `/teams/employees` GET, POST, PATCH; `PATCH /:id/status` | `teams.view` / `create` / `edit`; status = `teams.delete` | OWN = their own record; DEPARTMENT = their department. ID proofs are never returned to non-admins. Only Admin can set designation (Manager) or ID proofs. |
 | `/teams/departments` GET, POST, PATCH, DELETE | `teams.view` / `create` / `edit` / `delete` | OWN and DEPARTMENT both = their own department. Create and delete need ALL. Only Admin can change the manager. |
 | `/teams/department-options` | any staff account | id + name only, for dropdowns |
-| `/master-data/*` | GET = `master-data.view`, POST = `create`, PATCH = `edit`, DELETE = `delete` | none (global data) |
+| `/master-data/*` | GET = `master-data.view`, POST = `create`, PATCH and PUT = `edit`, DELETE = `delete` | none (global data) |
 | `POST /uploads/:type` | set per type in `uploads.config.js` (`permissions` / `adminOnly`) | n/a |
 | `/roles`, `/permissions`, `/access`, `/admin/*` | Admin only | n/a |
 

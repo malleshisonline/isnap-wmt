@@ -8,8 +8,8 @@ import EditServiceDrawer from "../components/EditServiceDrawer";
 import PricePreview from "../components/PricePreview";
 import ServiceTable from "../components/ServiceTable";
 import { serviceErrorMessage, useServiceOptions, useServiceStatus } from "../hooks/useServices";
-import { useDepartmentLookup } from "../../../teams/departments/hooks/useDepartments";
 import { usePermissions } from "../../../../auth/hooks/usePermissions";
+import { toast } from "../../../../../lib/toast";
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "", page: 1 };
@@ -22,17 +22,8 @@ export default function ManageServicesPage() {
   const [drawer, setDrawer] = useState(null);
   const [preview, setPreview] = useState(null);
   const [showAddService, setShowAddService] = useState(false);
-  const [notice, setNotice] = useState("");
   const { data, isPending, isError, error } = useServiceOptions({ ...filters, limit: LIMIT });
   const status = useServiceStatus();
-  const teamsQuery = useDepartmentLookup();
-  const teamProps = {
-    teams: teamsQuery.data ?? [],
-    teamsLoading: teamsQuery.isPending,
-    teamsError: teamsQuery.isError
-      ? serviceErrorMessage(teamsQuery.error, "Couldn't load teams.")
-      : "",
-  };
 
   const applySearch = (event) => {
     event.preventDefault();
@@ -83,12 +74,6 @@ export default function ManageServicesPage() {
         </button>
       </form>
 
-      {notice && (
-        <p role="status" className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-          {notice}
-          <button type="button" onClick={() => setNotice("")} className="cursor-pointer" aria-label="Dismiss">✕</button>
-        </p>
-      )}
       {(isError || status.isError) && (
         <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600">
           {serviceErrorMessage(error || status.error, "Couldn't load services.")}
@@ -99,7 +84,7 @@ export default function ManageServicesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-ink">Service directory</h2>
-            <p className="mt-1 text-xs text-muted">Manage services, pricing and durations.</p>
+            <p className="mt-1 text-xs text-muted">Manage services, marketplaces and pricing plans.</p>
           </div>
           <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-[#268b1a]">
             {data?.pagination?.total ?? 0} services
@@ -109,11 +94,16 @@ export default function ManageServicesPage() {
           services={data?.services ?? []}
           startIndex={(filters.page - 1) * LIMIT}
           loading={isPending}
-          onView={(service) => setDrawer({ service, readOnly: true })}
-          onEdit={can("master-data.edit") ? (service) => setDrawer({ service, readOnly: false }) : undefined}
-          onPreview={setPreview}
+          onView={(service) => setDrawer({ serviceId: service.id, readOnly: true })}
+          onEdit={can("master-data.edit") ? (service) => setDrawer({ serviceId: service.id, readOnly: false }) : undefined}
+          onPreview={can("master-data.create") ? setPreview : undefined}
           onToggle={can("master-data.edit")
-            ? (s) => status.mutate({ id: s.id, status: s.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" })
+            ? (s) => {
+                const next = s.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+                status.mutate({ id: s.id, status: next }, {
+                  onSuccess: () => toast.success(`${s.name} is now ${next === "ACTIVE" ? "live" : "inactive"}.`),
+                });
+              }
             : undefined}
         />
         <Pagination
@@ -125,12 +115,9 @@ export default function ManageServicesPage() {
 
       {drawer && (
         <EditServiceDrawer
-          key={drawer.service.id}
-          service={drawer.service}
-          readOnly={drawer.readOnly}
-          {...teamProps}
+          key={drawer.serviceId}
+          {...drawer}
           onClose={() => setDrawer(null)}
-          onSaved={(message) => { setDrawer(null); setNotice(message); }}
         />
       )}
       {preview && (
@@ -140,9 +127,13 @@ export default function ManageServicesPage() {
       )}
       {showAddService && (
         <AddServicePage
-          {...teamProps}
           onClose={() => setShowAddService(false)}
-          onCreated={(message) => { setShowAddService(false); setNotice(message); }}
+          onCreated={(service) => {
+            setShowAddService(false);
+            toast.success("Service created. Add its marketplaces and pricing plans to go live.");
+            // Editing needs its own permission
+            if (can("master-data.edit")) setDrawer({ serviceId: service.id, readOnly: false, initialTab: "marketplaces" });
+          }}
         />
       )}
     </div>

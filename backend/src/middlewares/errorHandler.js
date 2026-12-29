@@ -1,4 +1,11 @@
+import { ZodError } from "zod";
 import { env } from "../config/env.js";
+
+// "customerName" -> "Customer name"
+const fieldLabel = (path) => {
+  const words = path.join(" ").replace(/([A-Z])/g, " $1").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 export const notFound = (req, res) => {
   res.status(404).json({
@@ -10,6 +17,16 @@ export const notFound = (req, res) => {
 export const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || err.status || 500;
   let message = err.message;
+
+  let details = err.details;
+
+  // Request data that failed validation is the user's to fix, not a server error
+  if (err instanceof ZodError) {
+    const [{ path, message: problem }] = err.issues;
+    statusCode = 400;
+    message = path.length ? `${fieldLabel(path)}: ${problem}` : problem;
+    details = err.issues.map((issue) => ({ field: issue.path.join("."), message: issue.message }));
+  }
 
   // Prisma: unique constraint failed (e.g. duplicate email)
   if (err.code === "P2002") {
@@ -36,6 +53,6 @@ export const errorHandler = (err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message,
-    ...(err.details && { details: err.details }),
+    ...(details && { details }),
   });
 };

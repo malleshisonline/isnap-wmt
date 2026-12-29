@@ -5,6 +5,7 @@ import PageHeader from "../../../components/ui/PageHeader";
 import { errorMessage } from "../../../lib/errorMessage";
 import { useImportLeads } from "../leads/hooks/useLeads";
 import { useBasePath } from "../../auth/hooks/useBasePath";
+import { toast } from "../../../lib/toast";
 
 const MAX_FILE_SIZE_MB = 5;
 const ACCEPTED_EXTENSIONS = [".xlsx", ".csv"];
@@ -50,14 +51,16 @@ export default function ImportLeadsPage() {
   };
 
   const submit = () => {
-    if (!file) return;
+    if (!file) {
+      setFileError("Choose an Excel or CSV file first.");
+      return;
+    }
     importLeads.mutate(file, {
-      onSuccess: (response) =>
-        navigate(LIST, {
-          state: {
-            notice: response?.message ?? "Bulk lead upload completed.",
-          },
-        }),
+      onSuccess: (response) => {
+        const count = response?.data?.createdCount ?? 0;
+        toast.success(`${count} ${count === 1 ? "lead" : "leads"} imported to New.`);
+        navigate(LIST);
+      },
     });
   };
 
@@ -116,6 +119,16 @@ export default function ImportLeadsPage() {
               <p>{importErrorData.failedCount} row(s) could not be imported.</p>
             )}
 
+            {failedRows.length > 0 && (
+              <ul className="max-h-60 list-inside list-disc overflow-y-auto">
+                {failedRows.map(({ rowNumber, errors }) => (
+                  <li key={rowNumber}>
+                    Row {rowNumber}: {errors.map(({ field, message }) => (field ? `${field}: ${message}` : message)).join("; ")}
+                  </li>
+                ))}
+              </ul>
+            )}
+
             {existingEmails.length > 0 && (
               <div>
                 <h2 className="font-semibold">Emails already exist</h2>
@@ -133,7 +146,7 @@ export default function ImportLeadsPage() {
           <button
             type="button"
             onClick={submit}
-            disabled={!file || importLeads.isPending}
+            disabled={importLeads.isPending}
             className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-md bg-[#3fa535] px-5 text-sm text-white hover:bg-[#368f2d] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Upload size={16} />

@@ -60,7 +60,7 @@ function assertStatusRules({ status, contactOutcome, followUpAt, lostReason }) {
     throw new ApiError(400, "Only interested leads can be marked as won.");
   }
   if (status === "LOST" && !lostReason) {
-    throw new ApiError(400, "lostReason is required when status is LOST");
+    throw new ApiError(400, "Enter a reason for marking this lead as lost.");
   }
 }
 
@@ -321,7 +321,7 @@ export async function deleteLead(id, access) {
   if (lead.seller || lead.status === "WON") {
     throw new ApiError(
       409,
-      "Cannot delete a lead that was converted to a seller",
+      "Won leads can't be deleted.",
     );
   }
   await prisma.lead.delete({ where: { id } });

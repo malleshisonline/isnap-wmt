@@ -3,10 +3,11 @@ import { useState } from "react";
 import ConfirmDialog from "../../../../components/ui/ConfirmDialog";
 import PageHeader from "../../../../components/ui/PageHeader";
 import { errorMessage } from "../../../../lib/errorMessage";
-import { ErrorBanner, iconButton, Notice, Panel, TableRows, td, th } from "../components/Feedback";
+import { ErrorBanner, iconButton, Panel, TableRows, td, th } from "../components/Feedback";
 import RoleDrawer from "../components/RoleDrawer";
 import { useDeleteRole, useRoles, useUpdateRole } from "../hooks/useAccess";
 import { accountTypeLabel } from "../schemas/accessSchemas";
+import { toast } from "../../../../lib/toast";
 
 const HEADERS = ["S.no", "Role", "Account Type", "Users", "Permissions", "Status", "Action"];
 
@@ -16,7 +17,6 @@ export default function RolesPage() {
   const update = useUpdateRole();
   const [drawer, setDrawer] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
 
   const toggleStatus = (role) => {
@@ -25,7 +25,7 @@ export default function RolesPage() {
     update.mutate(
       { id: role.id, payload: { status } },
       {
-        onSuccess: () => setNotice(`${role.name} is now ${status === "ACTIVE" ? "active" : "inactive"}.`),
+        onSuccess: () => toast.success(`${role.name} is now ${status === "ACTIVE" ? "active" : "inactive"}.`),
         onError: (e) => setActionError(errorMessage(e, "Couldn't change the role status.")),
       },
     );
@@ -41,7 +41,6 @@ export default function RolesPage() {
     <div className="space-y-5">
       <PageHeader title="Roles" actionLabel="Add Role" actionOnClick={() => setDrawer({})} actionIcon={CirclePlus} />
 
-      <Notice message={notice} onDismiss={() => setNotice("")} />
       <ErrorBanner message={(error && errorMessage(error, "Couldn't load roles.")) || actionError} />
 
       <Panel
@@ -127,7 +126,7 @@ export default function RolesPage() {
             remove.mutate(deleting.id, {
               onSuccess: () => {
                 setDeleting(null);
-                setNotice("Role deleted.");
+                toast.success("Role deleted.");
               },
             })
           }
@@ -142,7 +141,7 @@ export default function RolesPage() {
           onClose={() => setDrawer(null)}
           onSaved={(message) => {
             setDrawer(null);
-            setNotice(message);
+            toast.success(message);
           }}
         />
       )}

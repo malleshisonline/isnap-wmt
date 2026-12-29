@@ -24,8 +24,13 @@ export const updateService = handle(async (req, res) => {
 });
 
 export const updateServiceStatus = handle(async (req, res) => {
-  const result = await serviceService.updateServiceStatus(req.params.id, req.validated.body.status);
-  res.json({ message: "Service status updated.", ...result });
+  const service = await serviceService.updateServiceStatus(req.params.id, req.validated.body.status);
+  res.json({ message: "Service status updated.", service });
+});
+
+export const setMarketplaces = handle(async (req, res) => {
+  const service = await serviceService.setServiceMarketplaces(req.params.id, req.validated.body);
+  res.json({ message: "Marketplaces saved.", service });
 });
 
 export const previewPrice = handle(async (req, res) => {

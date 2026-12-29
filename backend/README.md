@@ -270,11 +270,11 @@ This currently returns a static welcome message. Authentication is commented out
 
 ## Service pricing behavior
 
-Admins configure each service as fixed, product-tiered, marketplace-priced, per-product, KAM sales-band, or custom quote. Prices and sales thresholds are stored in paise; marketplace prices are added for each selected marketplace.
+Admins set up a service in three parts: its details (`/master-data/services`), the marketplaces it is offered on (`PUT /master-data/services/:id/marketplaces`), and its pricing plans (`POST /master-data/services/:id/plans`, `PATCH /master-data/plans/:id`). Marketplaces belong to segments (`/master-data/segments`). A plan is a flat fee, a price per marketplace, a price per SKU, or a commission on monthly sales. Prices are sent and stored in whole paise, and percentages in basis points (1800 = 18%).
 
-For a per-product service, the estimate is `unit price × product count × marketplace count`, plus `image price × configured images per product × product count` when image creation is selected. For KAM, Admin records combined monthly sales on the seller profile; the configured percentage for that inclusive sales band applies to the full monthly sales amount. Sellers see the calculated fee, not the underlying sales figure.
+A new service starts inactive. It can go live only with a GST rate, an active plan, and a price for every segment it offers; otherwise the API returns 409 with `details.missing`. A change that would leave a live service unsellable is rejected in the same way. Commission slabs start at ₹0, and "above ₹X" is stored as ₹X + 1 paisa.
 
-Custom-quote selections remain in service selection until an Admin enters the final seller-specific price. The agreement is not generated while any selected quote is pending.
+Saved orders keep their own copy of names, prices, and slabs, so price changes affect only new selections. Once a plan is used in an order, its pricing type and billing cycle are locked.
 
 The agreement source is `templates/agreement.html`. It is rendered with strict Handlebars and converted to A4 PDF by Puppeteer. To add it as a database version, set `AGREEMENT_TEMPLATE_VERSION` to an unused version in `.env` and run `node --env-file=.env scripts/seed-agreement-template.js`. The script creates an unpublished template and never overwrites an existing version. Obtain legal approval before publishing it in Prisma Studio; onboarding requires a published template. Publishing a newer version replaces an existing pending agreement with a voided historical version; signed agreements remain unchanged.
 

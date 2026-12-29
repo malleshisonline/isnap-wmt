@@ -1,5 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createService, getServices, getTeams, updateService, updateServiceStatus } from "../api/servicesApi";
+import { refreshCatalogue } from "../../catalogue-shared/resource";
+import {
+  createService, getService, getServices, previewServicePrice, savePlan,
+  saveServiceMarketplaces, updatePlanStatus, updateService, updateServiceStatus,
+} from "../api/servicesApi";
 
 export const useServiceOptions = (params) =>
   useQuery({
@@ -8,23 +12,28 @@ export const useServiceOptions = (params) =>
     placeholderData: keepPreviousData,
   });
 
-export const useTeamsQuery = () =>
+export const useService = (id) =>
   useQuery({
-    queryKey: ["teams"],
-    queryFn: getTeams,
+    queryKey: ["services", "detail", id],
+    queryFn: () => getService(id),
   });
 
 function useServiceMutation(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["services"] }),
+    onSuccess: () => refreshCatalogue(queryClient),
   });
 }
 
 export const useCreateService = () => useServiceMutation(createService);
 export const useUpdateService = () => useServiceMutation(updateService);
 export const useServiceStatus = () => useServiceMutation(updateServiceStatus);
+export const useSaveMarketplaces = () => useServiceMutation(saveServiceMarketplaces);
+export const useSavePlan = () => useServiceMutation(savePlan);
+export const usePlanStatus = () => useServiceMutation(updatePlanStatus);
 
-export const serviceErrorMessage = (error, fallback = "Something went wrong. Try again.") =>
-  error?.response?.data?.message ?? fallback;
+// Only calculates a price, so nothing needs refreshing
+export const usePricePreview = () => useMutation({ mutationFn: previewServicePrice });
+
+export { errorMessage as serviceErrorMessage } from "../../../../../lib/errorMessage";

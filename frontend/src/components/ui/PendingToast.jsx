@@ -1,17 +1,30 @@
 import { useMutationState } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CircleAlert, CircleCheck, Loader2, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { dismissToast, getToasts, subscribeToToasts } from "../../lib/toast";
 
+const OFFLINE_MESSAGE = "You're offline. This will be sent when your connection is back.";
 const DEFAULT_MESSAGE = "Saving details, this may take some time…";
 // Wait a little before showing, so quick saves don't flash a popup
 const SHOW_AFTER_MS = 800;
 
-// Small popup shown while any save (mutation) is taking longer than usual.
-// A mutation can set meta.pendingMessage to show a more specific message.
+const box =
+  "pointer-events-auto flex w-full items-start gap-3 rounded-xl border border-line border-l-4 bg-surface px-4 py-3 text-sm text-ink shadow-lg";
+const STYLES = {
+  success: { Icon: CircleCheck, border: "border-l-[#3fa535]", color: "text-[#3fa535]" },
+  error: { Icon: CircleAlert, border: "border-l-red-500", color: "text-red-500" },
+};
+
+// The app's one toast area. It shows:
+// - "Saving…" while any mutation takes longer than usual (meta.pendingMessage changes the text)
+// - success and error messages sent with toast.success() / toast.error()
+// It is at the top so it never covers the Save buttons at the bottom of drawers.
 export default function PendingToast() {
+  const toasts = useSyncExternalStore(subscribeToToasts, getToasts);
   const pendingMessages = useMutationState({
     filters: { status: "pending" },
-    select: (mutation) => mutation.options.meta?.pendingMessage ?? null,
+    // A mutation is paused while the browser has no connection
+    select: ({ state, options }) => (state.isPaused ? OFFLINE_MESSAGE : options.meta?.pendingMessage ?? null),
   });
   const isPending = pendingMessages.length > 0;
   const [delayPassed, setDelayPassed] = useState(false);
@@ -25,18 +38,30 @@ export default function PendingToast() {
     };
   }, [isPending]);
 
-  if (!isPending || !delayPassed) return null;
-
-  const message = pendingMessages.find(Boolean) ?? DEFAULT_MESSAGE;
-
+  // The container is always on the page, so screen readers announce what is added to it
   return (
     <div
-      role="status"
       aria-live="polite"
-      className="fixed bottom-4 right-4 left-4 z-50 flex items-center gap-3 rounded-xl border border-line border-l-4 border-l-[#3fa535] bg-surface px-4 py-3 text-sm text-ink shadow-lg sm:left-auto sm:max-w-sm"
+      className="pointer-events-none fixed inset-x-4 top-4 z-50 mx-auto flex max-w-md flex-col items-center gap-2"
     >
-      <Loader2 size={18} className="shrink-0 animate-spin text-[#3fa535]" aria-hidden="true" />
-      <span>{message}</span>
+      {isPending && delayPassed && (
+        <div role="status" className={`${box} border-l-[#3fa535]`}>
+          <Loader2 size={18} className="shrink-0 animate-spin text-[#3fa535]" aria-hidden="true" />
+          <span>{pendingMessages.find(Boolean) ?? DEFAULT_MESSAGE}</span>
+        </div>
+      )}
+      {toasts.map(({ id, type, message }) => {
+        const { Icon, border, color } = STYLES[type];
+        return (
+          <div key={id} role={type === "error" ? "alert" : "status"} className={`${box} ${border}`}>
+            <Icon size={18} className={`mt-px shrink-0 ${color}`} aria-hidden="true" />
+            <span className="min-w-0 flex-1 break-words">{message}</span>
+            <button type="button" onClick={() => dismissToast(id)} aria-label="Dismiss message" className="shrink-0 cursor-pointer text-muted">
+              <X size={16} />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

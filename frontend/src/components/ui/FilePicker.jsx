@@ -2,29 +2,41 @@ import { FileText, Upload } from "lucide-react";
 import { useState } from "react";
 
 const allowed = (file, accept) =>
-  accept.split(",").some((t) => (t.endsWith("/*") ? file.type.startsWith(t.slice(0, -1)) : file.type === t));
+  accept.split(",").some((type) => {
+    const t = type.trim().toLowerCase();
+    if (t.startsWith(".")) return file.name.toLowerCase().endsWith(t);
+    if (t.endsWith("/*")) return file.type.startsWith(t.slice(0, -1));
+    return file.type === t;
+  });
 
 /**
  * currentUrl:  link to the file that is already saved (edit mode)
  * currentKind: "image" shows a thumbnail, "document" shows a "View current file" link
+ * error:       validation message from the parent form
  */
 export default function FilePicker({
   id,
   label,
+  required,
   accept,
+  allowedLabel,
   maxMb,
   file,
   onChange,
   currentUrl,
   currentKind = "document",
+  error: formError,
 }) {
-  const [error, setError] = useState("");
+  const [pickError, setPickError] = useState("");
+  const error = pickError || formError;
 
   const pick = (picked) => {
-    setError("");
+    setPickError("");
     if (!picked) return onChange(null);
-    if (!allowed(picked, accept)) return setError("This file type isn't allowed.");
-    if (picked.size > maxMb * 1024 * 1024) return setError(`The file must be ${maxMb} MB or smaller.`);
+    if (!allowed(picked, accept)) {
+      return setPickError(allowedLabel ? `Choose ${allowedLabel}.` : "This file type isn't allowed.");
+    }
+    if (picked.size > maxMb * 1024 * 1024) return setPickError(`The file must be ${maxMb} MB or smaller.`);
     onChange(picked);
   };
 
@@ -36,7 +48,10 @@ export default function FilePicker({
 
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-sm text-ink">{label}</label>
+      <label htmlFor={id} className="mb-2 block text-sm text-ink">
+        {label}
+        {required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
+      </label>
       <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-field px-4 text-sm text-muted">
         <Upload size={16} />
         <span className="truncate">{file ? file.name : currentUrl ? "Replace file" : "Choose file"}</span>

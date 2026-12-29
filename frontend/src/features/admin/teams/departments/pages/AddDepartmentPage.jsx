@@ -5,6 +5,7 @@ import DepartmentForm from "../components/DepartmentForm";
 import { useCreateDepartment } from "../hooks/useDepartments";
 import { emptyDepartment,toPayload } from "../schemas/departmentsSchema";
 import { useBasePath } from "../../../../auth/hooks/useBasePath";
+import { toast } from "../../../../../lib/toast";
 
 
 export default function AddDepartmentPage() {
@@ -24,7 +25,10 @@ export default function AddDepartmentPage() {
           onCancel={() => navigate(LIST)}
           onSubmit={(values) =>
             mutate(toPayload(values), {
-              onSuccess: () => navigate(LIST, { state: { notice: "Department created." } }),
+              onSuccess: () => {
+                toast.success("Department created.");
+                navigate(LIST);
+              },
             })
           }
         />

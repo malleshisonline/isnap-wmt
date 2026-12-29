@@ -10,6 +10,7 @@ import {
   sellerEditSchema,
 } from "../schemas/sellerSchema";
 import { useStatesQuery } from "../../master-data/states/hooks/useStates";
+import { toastFormErrors } from "../../../../lib/toast";
 
 export default function SellerForm({
   mode = "create",
@@ -79,7 +80,7 @@ export default function SellerForm({
   return (
     <form
       noValidate
-      onSubmit={handleSubmit((values) => onSubmit(values, logo))}
+      onSubmit={handleSubmit((values) => onSubmit(values, logo), toastFormErrors)}
       className="flex min-h-full flex-col"
     >
       <fieldset
@@ -164,11 +165,11 @@ export default function SellerForm({
                 </FormField>
               </>
             )}
-            {isAdmin && (
-              <FormField id="combinedMonthlySales" label="Combined monthly sales (₹)" error={errors.combinedMonthlySales}>
-                <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="For reference" {...register("combinedMonthlySales")} />
-              </FormField>
-            )}
+            {/* {isAdmin && ( */}
+              {/* // <FormField id="combinedMonthlySales" label="Combined monthly sales (₹)" error={errors.combinedMonthlySales}> */}
+                {/* // <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="For reference" {...register("combinedMonthlySales")} /> */}
+              {/* // </FormField> */}
+            {/* // )} */}
           </>
         ) : (
           <>

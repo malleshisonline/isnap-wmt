@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { FormField,Input,Select } from "../../../../../components/ui/FormField";
 import FilePicker from "../../../../../components/ui/FilePicker";
 import { CATEGORY_STATUSES, CSV_MAX_MB, categorySchema } from "../schemas/categorySchema";
+import { toastFormErrors } from "../../../../../lib/toast";
 
 export default function CategoryForm({
   defaultValues,
@@ -29,7 +30,7 @@ export default function CategoryForm({
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit(submit)} className="flex min-h-full flex-col">
+    <form noValidate onSubmit={handleSubmit(submit, toastFormErrors)} className="flex min-h-full flex-col">
       <div className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2">
         <FormField id="name" label="Category Name" required error={errors.name}>
           <Input id="name" placeholder="Category Name" {...register("name")} />
