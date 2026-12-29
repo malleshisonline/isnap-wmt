@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getCatalog, saveServices } from "../api/servicesApi";
+import { getServices, saveServices } from "../api/servicesApi";
 
-export const useCatalog = () =>
-  useQuery({ queryKey: ["onboarding-catalog"], queryFn: getCatalog });
+export const useServices = () =>
+  useQuery({ queryKey: ["onboarding-services"], queryFn: getServices });
 
 export const useSaveServices = () => {
   const queryClient = useQueryClient();

@@ -32,11 +32,11 @@ const uploaders = new Map(
 
 // Must run BEFORE the controller. Picks the right multer for :type and
 // turns multer errors into clean 4xx errors.
-export const uploadSingleFile = (req, res, next) => {
-    const config = getUploadType(req.params.type);
+export const uploadSingleFileOf = (type) => (req, res, next) => {
+    const config = getUploadType(type);
     if (!config) return next(httpError(404, 'Unknown upload type'));
 
-    return uploaders.get(req.params.type)(req, res, (err) => {
+    return uploaders.get(type)(req, res, (err) => {
         if (!err) return next();
 
         if (err instanceof multer.MulterError) {
@@ -51,3 +51,5 @@ export const uploadSingleFile = (req, res, next) => {
         return next(err);
     });
 };
+
+export const uploadSingleFile = (req, res, next) => uploadSingleFileOf(req.params.type)(req, res, next);

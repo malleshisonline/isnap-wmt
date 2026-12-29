@@ -1,5 +1,6 @@
 import { LEAD_SOURCES, LEAD_STATUSES } from "../../leads/schemas/leadSchema";
 import { SELLER_STATUSES } from "../schemas/sellerSchema";
+import SellerOrder from "./SellerOrder";
 
 const date = (value) =>
   value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : null;
@@ -32,7 +33,6 @@ export default function SellerDetails({ seller, isAdmin, onClose }) {
   const lead = p.lead;
   const leadStatus = LEAD_STATUSES.find((s) => s.value === lead?.status);
   const leadSource = LEAD_SOURCES.find((s) => s.value === lead?.source);
-  const services = p.services ?? [];
 
   return (
     <div className="flex min-h-full flex-col">
@@ -95,33 +95,10 @@ export default function SellerDetails({ seller, isAdmin, onClose }) {
         </Section>
       )}
 
-      <Section title={`Services (${services.length})`}>
-        {services.length === 0 ? (
-          <p className="text-sm text-muted">No services added.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-md border border-line">
-            <table className="w-full min-w-[520px] text-sm">
-              <thead className="bg-thead">
-                <tr>
-                  {["Service", "Cost", "Duration", "No. of Days", "Team"].map((h) => (
-                    <th key={h} scope="col" className="px-4 py-3 text-left font-semibold text-ink">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {services.map((row) => (
-                  <tr key={row.id ?? row.serviceId} className="border-t border-line text-muted">
-                    <td className="px-4 py-3 text-ink">{row.service?.name ?? "-"}</td>
-                    <td className="px-4 py-3">{row.quotePending ? "Quote pending" : money(row.cost)}</td>
-                    <td className="px-4 py-3">{row.duration}</td>
-                    <td className="px-4 py-3">{row.noOfDays}</td>
-                    <td className="px-4 py-3">{row.service?.team?.name ?? "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <Section title="Services">
+        {p.serviceOrder
+          ? <SellerOrder order={p.serviceOrder} />
+          : <p className="text-sm text-muted">The seller has not selected services yet.</p>}
       </Section>
 
       <div className="mt-auto flex justify-end pt-10">

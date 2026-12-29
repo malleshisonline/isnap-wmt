@@ -1,4 +1,4 @@
-import { signSchema } from "./onboarding.validation.js";
+import { signSchema, uploadSignedSchema } from "./onboarding.validation.js";
 import * as service from "./agreement.service.js";
 
 const handle = (fn) => async (req, res, next) => {
@@ -25,6 +25,19 @@ export const signAgreement = handle(async (req, res) => {
     return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
   }
   const data = await service.signAgreement(req.onboarding, parsed.data, {
+    ip: req.ip,
+    userAgent: req.get("user-agent"),
+  });
+  res.json({ data });
+});
+
+// multipart/form-data: the PDF in "file", plus the fields of uploadSignedSchema
+export const uploadSignedAgreement = handle(async (req, res) => {
+  const parsed = uploadSignedSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ message: "Validation failed", errors: parsed.error.issues });
+  }
+  const data = await service.uploadSignedAgreement(req.onboarding, parsed.data, req.file, {
     ip: req.ip,
     userAgent: req.get("user-agent"),
   });

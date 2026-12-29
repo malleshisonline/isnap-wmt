@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { FormField, Input } from "../../../../components/ui/FormField";
+import SignerFields from "./SignerFields";
 import { useSendCode, useSignAgreement } from "../hooks/useAgreement";
 import { onboardingErrorMessage } from "../hooks/useBusinessInfo";
 import { signFormSchema } from "../schemas/agreementSchema";
@@ -32,20 +33,8 @@ export default function SignAgreementForm({ agreement, onReload }) {
   const error = sign.error || code.error;
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="mx-auto w-full max-w-3xl space-y-6 rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-7">
-      <h2 className="text-xl font-semibold text-ink">Sign the agreement</h2>
-
-      <FormField id="signerName" label="Your full name" required error={errors.signerName} className="max-w-xl">
-        <Input id="signerName" autoComplete="name" {...register("signerName")} />
-      </FormField>
-
-      <div>
-        <label className="flex max-w-xl items-start gap-3 text-sm leading-6 text-ink">
-          <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[#14461a]" {...register("accepted")} />
-          I have read the agreement and I am authorised to accept it for my business.
-        </label>
-        {errors.accepted && <p role="alert" className="mt-1 text-sm text-red-600">{errors.accepted.message}</p>}
-      </div>
+    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <SignerFields register={register} errors={errors} />
 
       <div className="grid max-w-xl gap-3 sm:grid-cols-[minmax(0,18rem)_max-content] sm:items-end">
         <div className="w-full">

@@ -3,8 +3,7 @@ import {rateLimit} from "express-rate-limit";
 import * as c from "./onboarding.controller.js";
 import { requireOnboarding } from "./onboarding.service.js";
 import * as a from "./agreement.controller.js";
-import { uploadSingleFile } from "../../admin/uploads/uploads.middleware.js";
-import catalogRoutes from "../onboarding/catalog.routes.js"
+import { uploadSingleFile, uploadSingleFileOf } from "../../admin/uploads/uploads.middleware.js";
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
 const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
@@ -38,15 +37,15 @@ router.get("/me", c.getMe);
 router.put("/business", c.saveBusiness);        // draft or submit
 
 // Service selection (task 5)
-router.get("/services", c.listServices);        // price and timeline
+router.get("/services", c.listServices);        // groups, marketplaces and pricing plans
 router.put("/services", c.saveServices);
-router.use("/services", catalogRoutes);
 
 // Agreement (task 6)
 router.get("/agreement", a.getAgreement);
 router.get("/agreement/download", a.downloadAgreement);
 router.post("/agreement/otp", limiter, a.sendOtp);
-router.post("/agreement/sign", limiter, a.signAgreement);
+router.post("/agreement/sign", limiter, a.signAgreement);   // sign online with the code
+router.post("/agreement/upload", uploadLimiter, uploadSingleFileOf("signed-agreement"), a.uploadSignedAgreement); // signed on paper
 
 // Payment (task 7)
 // router.post("/payment", c.createPayment);

@@ -40,6 +40,7 @@ import OnboardingGuard from "../../features/seller/onBoarding/components/Onboard
 import BusinessInfoPage from "../../features/seller/onBoarding/pages/BusinessInfoPage";
 import SelectServicesPage from "../../features/seller/onBoarding/pages/SelectServicesPage";
 import ContractPage from "../../features/seller/onBoarding/pages/ContractPage";
+import PaymentPage from "../../features/seller/onBoarding/pages/PaymentPage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
@@ -69,7 +70,7 @@ export default function AppRouter() {
         <Route path="business-info" element={<BusinessInfoPage />} />
         <Route path="services" element={<SelectServicesPage />} />
         <Route path="contract" element={<ContractPage />} />
-        <Route path="payment" element={<p>Payment (coming next)</p>} />
+        <Route path="payment" element={<PaymentPage />} />
         <Route path="completion" element={<p>Onboarding complete</p>} />
       </Route>
 

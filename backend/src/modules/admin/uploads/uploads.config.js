@@ -49,6 +49,21 @@ export const UPLOAD_TYPES = {
             transformation: [{ width: 512, height: 512, crop: 'limit' }],
         },
     },
+    // Sellers upload this through their onboarding route, not POST /uploads/:type
+    'signed-agreement': {
+        adminOnly: true,
+        maxMb: 10,
+        mimeTypes: ['application/pdf'],
+        extensions: ['.pdf'],
+        allowedLabel: 'PDF',
+        isPrivate: true,
+        cloudinary: {
+            folder: 'isnap/sellers/agreements',
+            resource_type: 'image', // Cloudinary stores PDFs as "image"
+            type: 'authenticated',
+            allowed_formats: ['pdf'],
+        },
+    },
     'category-csv': {
         permissions: ['master-data.create', 'master-data.edit'],
         maxMb: 10,

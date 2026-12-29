@@ -23,15 +23,19 @@ const uploadBuffer = (buffer, options) =>
  * Upload one file for the given type ("profile-photo", "address-proof", ...).
  * Public types return a CDN url. Private types return NO url, only the
  * reference (publicId + format + resourceType) to store in the database.
+ * publicId: optional fixed name. Uploading to the same name again replaces the file.
  */
-export const uploadFileService = async ({ type, file }) => {
+export const uploadFileService = async ({ type, file, publicId }) => {
     const config = getUploadType(type);
     if (!config) throw httpError(404, 'Unknown upload type');
     if (!file) throw httpError(400, 'No file uploaded. Send it in the "file" form field');
 
     let result;
     try {
-        result = await uploadBuffer(file.buffer, config.cloudinary);
+        result = await uploadBuffer(file.buffer, {
+            ...config.cloudinary,
+            ...(publicId && { public_id: publicId }),
+        });
     } catch (err) {
         // Cloudinary rejects files whose real content does not match the allowed formats
         if (err?.http_code === 400) {
@@ -68,6 +72,15 @@ export const getPrivateFileUrl = ({
         type: 'authenticated',
         expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds,
     });
+
+/** Reads a PRIVATE file on the server, so its link never reaches the browser. */
+export const readPrivateFile = async (reference) => {
+    const res = await fetch(getPrivateFileUrl({ ...reference, expiresInSeconds: 60 }), {
+        signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw httpError(502, 'The file could not be loaded. Try again');
+    return Buffer.from(await res.arrayBuffer());
+};
 
 /**
  * Delete a file (for example when a photo is replaced or an employee is removed).

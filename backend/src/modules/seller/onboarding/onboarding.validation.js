@@ -40,20 +40,27 @@ export const REQUIRED_BUSINESS_FIELDS = [
 
 
 // ---- Task 5: service selection ----
+const isUnique = (rows, key) => new Set(rows.map((row) => row[key])).size === rows.length;
+
 export const servicesSchema = z
   .object({
     selections: z
       .array(z.object({
         serviceId: z.string().min(1),
-        tierId: z.string().optional(),
-        durationMonths: z.number().int().positive().optional(),
-        marketplaceIds: z.array(z.string().min(1)).default([]),
-        productCount: z.number().int().positive().optional(),
-        imageCreation: z.boolean().default(false),
+        pricingPlanId: z.string().min(1),
+        marketplaces: z
+          .array(z.object({
+            marketplaceId: z.string().min(1),
+            // Only for plans priced per SKU
+            skuCount: z.number().int().positive().max(100_000).optional(),
+          }).strict())
+          .max(100)
+          .refine((rows) => isUnique(rows, "marketplaceId"), "Duplicate marketplaces")
+          .default([]),
       }).strict())
       .min(1, "Select at least one service")
       .max(50)
-      .refine((rows) => new Set(rows.map((row) => row.serviceId)).size === rows.length, "Duplicate services"),
+      .refine((rows) => isUnique(rows, "serviceId"), "Duplicate services"),
   })
   .strict();
 
@@ -68,3 +75,8 @@ export const signSchema = z
     otp: z.string().regex(/^\d{6}$/),
   })
   .strict();
+
+// Form fields sent with the uploaded file, so every value is text
+export const uploadSignedSchema = signSchema
+  .omit({ otp: true })
+  .extend({ accepted: z.literal("true") });

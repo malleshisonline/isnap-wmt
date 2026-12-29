@@ -9,14 +9,12 @@ import {
   sellerCreateSchema,
   sellerEditSchema,
 } from "../schemas/sellerSchema";
-import ServiceRows from "./ServiceRows";
 import { useStatesQuery } from "../../master-data/states/hooks/useStates";
 
 export default function SellerForm({
   mode = "create",
   defaultValues,
   seller, // edit/view only
-  serviceOptions = [],
   managerOptions = [],
   currentManagerId,
   isAdmin = false,
@@ -168,7 +166,7 @@ export default function SellerForm({
             )}
             {isAdmin && (
               <FormField id="combinedMonthlySales" label="Combined monthly sales (₹)" error={errors.combinedMonthlySales}>
-                <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="Used for KAM fee calculation" {...register("combinedMonthlySales")} />
+                <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="For reference" {...register("combinedMonthlySales")} />
               </FormField>
             )}
           </>
@@ -214,7 +212,7 @@ export default function SellerForm({
             </FormField>
             {isAdmin && (
               <FormField id="combinedMonthlySales" label="Combined monthly sales (₹)" error={errors.combinedMonthlySales}>
-                <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="Used for KAM fee calculation" {...register("combinedMonthlySales")} />
+                <Input id="combinedMonthlySales" type="number" min="0" step="0.01" placeholder="For reference" {...register("combinedMonthlySales")} />
               </FormField>
             )}
             <FormField id="referredBy" label="Referred by">
@@ -236,7 +234,6 @@ export default function SellerForm({
               </div>
               {logoError && <p role="alert" className="mt-1 text-xs text-red-600">{logoError}</p>}
             </FormField>
-            <ServiceRows form={form} services={serviceOptions} readOnly={readOnly} />
           </>
         )}
       </fieldset>

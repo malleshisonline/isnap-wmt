@@ -21,23 +21,6 @@ const optionalAmount = z.preprocess(
   z.coerce.number().nonnegative("Enter an amount of 0 or more.").max(9999999999).optional(),
 );
 
-const serviceRow = z.object({
-  serviceId: z.string().min(1, "Select a service."),
-  cost: z.preprocess(
-    (value) => value === "" || value == null ? null : value,
-    z.coerce.number().nonnegative("Cost can't be negative.").nullable(),
-  ),
-  quotePending: z.boolean(),
-  duration: z.string().trim(),
-  noOfDays: z.preprocess(
-    (value) => value === "" || value == null ? null : value,
-    z.coerce.number().int().positive("Use 1 or more.").nullable(),
-  ),
-}).refine((row) => row.quotePending || row.cost != null, {
-  message: "Enter the final price or mark this service as quote pending.",
-  path: ["cost"],
-});
-
 export const sellerFormSchema = z.object({
   leadId: z.string(),
   businessName: required("business name"),
@@ -52,11 +35,6 @@ export const sellerFormSchema = z.object({
   referredBy: z.string().trim(),
   address: z.string().trim(),
   combinedMonthlySales: optionalAmount,
-  services: z
-    .array(serviceRow)
-    .refine((rows) => new Set(rows.map((r) => r.serviceId)).size === rows.length, {
-      message: "Each service can be added only once.",
-    }),
 });
 
 export const sellerCreateSchema = z.object({
@@ -75,8 +53,6 @@ export const emptySeller = {
   leadId: "", sellerName: "", email: "", mobileNumber: "", managerId: "", combinedMonthlySales: "",
 };
 
-export const emptyServiceRow = { serviceId: "", cost: "", quotePending: false, duration: "", noOfDays: "" };
-
 // Seller from the API -> edit form values
 export const toFormValues = (seller) => {
   const p = seller.sellerProfile ?? {};
@@ -92,13 +68,6 @@ export const toFormValues = (seller) => {
     referredBy: p.referredBy ?? "",
     address: p.address ?? "",
     combinedMonthlySales: p.combinedMonthlySales == null ? "" : String(Number(p.combinedMonthlySales) / 100),
-    services: (p.services ?? []).map((s) => ({
-      serviceId: s.serviceId ?? s.service?.id ?? "",
-      cost: s.cost == null ? "" : String(Number(s.cost) / 100),
-      quotePending: Boolean(s.quotePending),
-      duration: s.duration ?? "",
-      noOfDays: String(s.noOfDays ?? ""),
-    })),
   };
 };
 
@@ -116,18 +85,6 @@ export const toFormData = (v, { logo, isCreate, isAdmin = false }) => {
     set("leadId", v.leadId);
   }
 
-  fd.append(
-    "services",
-    JSON.stringify(
-      v.services.map(({ serviceId, cost, quotePending, duration, noOfDays }) => ({
-        serviceId,
-        cost: cost == null ? null : Number(cost),
-        quotePending,
-        duration: duration || null,
-        noOfDays: noOfDays == null ? null : Number(noOfDays),
-      }))
-    )
-  );
   if (logo) fd.append(LOGO_FIELD, logo);
   return fd;
 };
