@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema } from '../schemas/authSchemas'
 import { Eye, EyeOff, Mail, LockKeyhole } from "lucide-react";
 import { Link } from 'react-router-dom'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { getDashboardRoute } from '../utils/roleRoutes'
 
@@ -12,6 +12,8 @@ const LoginPage = () => {
     const [showPassword,setShowPassword]=useState(false)
     const [serverError, setServerError]=useState("")
     const navigate=useNavigate();
+    // Sent by pages that finish here, for example after setting a password
+    const {state}=useLocation();
     const {login}=useAuth();
 
     const schema=loginSchema;
@@ -23,7 +25,7 @@ const LoginPage = () => {
 
     }=useForm({
         resolver:zodResolver(schema),
-        defaultValues:{email:"",password:""}
+        defaultValues:{email:state?.email ?? "",password:""}
 
     })
 
@@ -38,7 +40,10 @@ const LoginPage = () => {
                 password:values.password
             })
             reset()
-            navigate(getDashboardRoute(authenticatedUser.role) ||"/login",{
+            // Back to the page they asked for (for example from a bill reminder email), if it is theirs
+            const wanted=state?.from?.pathname
+            const own=wanted?.startsWith(`/${authenticatedUser.role.toLowerCase()}/`)
+            navigate(own ? wanted : getDashboardRoute(authenticatedUser.role),{
               replace:true
             })
 
@@ -92,6 +97,15 @@ const LoginPage = () => {
               iSnap Work Management System
             </h1>
           </header>
+
+          {state?.notice && (
+            <p
+              role="status"
+              className="mb-4 rounded-md bg-green-50 px-3 py-2 text-center text-sm text-green-800"
+            >
+              {state.notice}
+            </p>
+          )}
 
           <form onSubmit={handleSubmit(onSubmit)} noValidate>
             {/* Email */}

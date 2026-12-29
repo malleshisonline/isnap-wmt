@@ -76,7 +76,7 @@ export async function requireOnboarding(req, res, next) {
       id &&
       (await prisma.sellerOnboarding.findUnique({
         where: { id },
-        include: { sellerProfile: true },
+        include: { sellerProfile: { include: { user: { select: { email: true } } } } },
       }));
     if (!onboarding || CLOSED.includes(onboarding.status)) {
       return res.status(401).json({ message: "Onboarding session expired" });

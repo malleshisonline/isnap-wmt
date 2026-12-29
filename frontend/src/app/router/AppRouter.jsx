@@ -41,6 +41,8 @@ import BusinessInfoPage from "../../features/seller/onBoarding/pages/BusinessInf
 import SelectServicesPage from "../../features/seller/onBoarding/pages/SelectServicesPage";
 import ContractPage from "../../features/seller/onBoarding/pages/ContractPage";
 import PaymentPage from "../../features/seller/onBoarding/pages/PaymentPage";
+import BillsPage from "../../features/seller/bills/pages/BillsPage";
+import SetPasswordPage from "../../features/seller/onBoarding/pages/SetPasswordPage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
@@ -71,7 +73,7 @@ export default function AppRouter() {
         <Route path="services" element={<SelectServicesPage />} />
         <Route path="contract" element={<ContractPage />} />
         <Route path="payment" element={<PaymentPage />} />
-        <Route path="completion" element={<p>Onboarding complete</p>} />
+        <Route path="password" element={<SetPasswordPage />} />
       </Route>
 
       {Object.keys(ROLE_ROUTES).map((role) => (
@@ -149,6 +151,7 @@ export default function AppRouter() {
                   </Route>
                 </>
               )}
+              {role === "SELLER" && <Route path="bills" element={<BillsPage />} />}
               {/* Access control manages access itself, so it stays Admin-only. */}
               {role === "ADMIN" && (
                 <>

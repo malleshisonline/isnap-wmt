@@ -1,4 +1,4 @@
-import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound, ShieldCheck } from "lucide-react";
+import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound, ReceiptIndianRupee, ShieldCheck } from "lucide-react";
 
 // `permission`: the user needs it to see the item and open its pages.
 // `adminOnly`: only Admin sees it (access control, and reports until they get a permission).
@@ -16,6 +16,8 @@ const sellers = { label: "Sellers", icon: Users, path: "sellers", permission: "s
 const teams = { label: "Teams", icon: FileText, children: ["Departments", "Employees"], permission: "teams.view" };
 const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", "Add Task"], permission: "tasks.view" };
 const invoices = { label: "Invoices", icon: FileText, children: ["All Invoices"], permission: "billing.view" };
+// A seller's own monthly subscription bills. Not GST invoices, so not under "Invoices".
+const bills = { label: "Monthly Bills", icon: ReceiptIndianRupee, path: "bills", permission: "billing.view" };
 const reports = { label: "Reports", icon: LayoutGrid, children: ["Task Report", "Lead Report"], adminOnly: true };
 const products = { label: "Products", icon: FileText, children: ["All Products"], permission: "catalog.view" };
 const notifications = { label: "Notifications", icon: Bell, path: "notifications" };
@@ -32,7 +34,7 @@ const accessControl = {
 // One menu for all staff (Admin, Manager, Employee, custom roles): what each person sees is
 // decided by their permissions, never by their role name (CLAUDE.md §11).
 const STAFF = [dashboard, master, leads, sellers, teams, tasks, invoices, reports, products, accessControl, notifications, password];
-const SELLER = [dashboard, products, tasks, password];
+const SELLER = [dashboard, products, tasks, bills, password];
 
 export const navigationFor = (accountType) => (accountType === "SELLER" ? SELLER : STAFF);
 
@@ -49,7 +51,7 @@ export const childLink = (child) =>
   typeof child === "string" ? { label: child, path: slug(child) } : child;
 
 const SECTION_PERMISSIONS = Object.fromEntries(
-  [master, leads, sellers, teams, tasks, invoices, products].map((item) => [sectionOf(item), item.permission]),
+  [master, leads, sellers, teams, tasks, invoices, bills, products].map((item) => [sectionOf(item), item.permission]),
 );
 
 // Pages that create something need the create permission, not just view.

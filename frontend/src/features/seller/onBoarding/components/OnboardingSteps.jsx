@@ -1,11 +1,11 @@
-import { Check, CreditCard, FileText } from "lucide-react";
+import { Check, CreditCard, FileText, LockKeyhole } from "lucide-react";
 
 export const STEPS = [
   ["business-info", "Business Information"],
   ["services", "Select Services"],
   ["contract", "Review & Sign Contract", FileText],
   ["payment", "Payment", CreditCard],
-  ["completion", "Completion", Check],
+  ["password", "Set Password", LockKeyhole],
 ];
 
 // current: the page being shown. reached: the step the backend status points to.

@@ -3,10 +3,14 @@ import {rateLimit} from "express-rate-limit";
 import * as c from "./onboarding.controller.js";
 import { requireOnboarding } from "./onboarding.service.js";
 import * as a from "./agreement.controller.js";
+import * as p from "./payment.controller.js";
+import { setPassword } from "./password.controller.js";
 import { uploadSingleFile, uploadSingleFileOf } from "../../admin/uploads/uploads.middleware.js";
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
 const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
+const paymentLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 });
+const passwordLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
 const router = Router();
 
 // Access (task 3) - public
@@ -48,10 +52,11 @@ router.post("/agreement/sign", limiter, a.signAgreement);   // sign online with 
 router.post("/agreement/upload", uploadLimiter, uploadSingleFileOf("signed-agreement"), a.uploadSignedAgreement); // signed on paper
 
 // Payment (task 7)
-// router.post("/payment", c.createPayment);
-// router.post("/payment/verify", c.verifyPayment);
+router.get("/payment", p.getPayment);
+router.post("/payment", paymentLimiter, p.createPayment);          // safe to repeat: returns the same order
+router.post("/payment/verify", paymentLimiter, p.verifyPayment);
 
 // Password (task 9)
-// router.post("/password", c.setPassword);
+router.post("/password", passwordLimiter, setPassword);   // activates the account and ends onboarding
 
 export default router;

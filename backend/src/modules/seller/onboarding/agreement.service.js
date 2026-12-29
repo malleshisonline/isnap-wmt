@@ -196,12 +196,14 @@ async function findForSigning(onboarding, { agreementId, contentHash }) {
   return agreement;
 }
 
-// Marks the agreement signed, locks the order and moves the seller to payment, all or nothing
+// Marks the agreement signed, locks the order and moves the seller on, all or nothing.
+// With nothing to pay now (for example only a monthly plan), the payment step is skipped.
 function completeSigning(onboarding, agreement, signature) {
+  const nextStatus = agreement.totalAmount > 0 ? "PAYMENT_PENDING" : "PASSWORD_PENDING";
   return prisma.$transaction(async (tx) => {
     const moved = await tx.sellerOnboarding.updateMany({
       where: { id: onboarding.id, status: "AGREEMENT_PENDING" },
-      data: { status: "PAYMENT_PENDING", lastActivityAt: new Date() },
+      data: { status: nextStatus, lastActivityAt: new Date() },
     });
     const signed = await tx.agreement.updateMany({
       where: { id: agreement.id, status: "PENDING" },
@@ -224,14 +226,19 @@ function completeSigning(onboarding, agreement, signature) {
       throw new AppError(409, CHANGED);
     }
 
+    // Admin and managers see the seller as contracted from this moment
+    await tx.sellerProfile.update({
+      where: { id: onboarding.sellerProfileId },
+      data: { isContracted: true, contractedAt: new Date() },
+    });
     await tx.onboardingEvent.create({
       data: {
         onboardingId: onboarding.id,
         fromStatus: "AGREEMENT_PENDING",
-        toStatus: "PAYMENT_PENDING",
+        toStatus: nextStatus,
       },
     });
-    return { status: "PAYMENT_PENDING" };
+    return { status: nextStatus };
   });
 }
 

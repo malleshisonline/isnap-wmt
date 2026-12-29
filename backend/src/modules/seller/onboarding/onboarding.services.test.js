@@ -328,6 +328,8 @@ describe("PUT /onboarding/services", () => {
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe("PAYMENT_PENDING");
       expect(await saved()).toMatchObject({ status: "SIGNED", signatureMethod: "OTP", pdfPublicId: null });
+      const profile = await prisma.sellerProfile.findUnique({ where: { userId: ids.user } });
+      expect(profile).toMatchObject({ isContracted: true, contractedAt: expect.any(Date) });
       expect((await orders())[0].status).toBe("AGREED");
       expect((await load()).body.data).toMatchObject({ status: "SIGNED", totalAmount: 4788000 });
       expect((await save([pick(launch, [amazon])])).status).toBe(409);

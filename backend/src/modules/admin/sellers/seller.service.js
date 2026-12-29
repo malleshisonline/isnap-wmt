@@ -1,3 +1,4 @@
+import { presentBill } from "../../seller/bills/billing.service.js";
 import crypto from "crypto";
 import { prisma } from "../../../config/db.js";
 import {
@@ -44,6 +45,7 @@ const sellerSelect = {
         take: 1,
         include: ORDER_DETAILS,
       },
+      monthlyBills: { orderBy: { periodStart: "desc" } },
     },
   },
 };
@@ -72,7 +74,7 @@ const sellerListSelect = {
 
 const presentSeller = (seller) => {
   if (!seller.sellerProfile) return seller;
-  const { serviceOrders, combinedMonthlySales, ...profile } = seller.sellerProfile;
+  const { serviceOrders, monthlyBills = [], combinedMonthlySales, ...profile } = seller.sellerProfile;
   return {
     ...seller,
     sellerProfile: {
@@ -80,6 +82,7 @@ const presentSeller = (seller) => {
       combinedMonthlySales: combinedMonthlySales == null ? null : Number(combinedMonthlySales),
       // Read-only here: only the seller chooses services, during onboarding
       serviceOrder: serviceOrders[0] ? presentOrder(serviceOrders[0]) : null,
+      monthlyBills: monthlyBills.map((bill) => presentBill(bill)),
     },
   };
 };

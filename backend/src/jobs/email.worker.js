@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { prisma } from "../config/db.js"
 import sendInvitationEmail from "../services/email.service.js";
+import { sendAdminOverdueEmail, sendBillReminder } from "../modules/seller/bills/bill.emails.js";
 
 export async function createInviteLink(userId) {
   const token = crypto.randomBytes(32).toString("base64url");
@@ -17,16 +18,24 @@ export async function createInviteLink(userId) {
   return `${process.env.FRONTEND_URL}/onboarding/start#token=${token}`;
 }
 
+const SENDERS = {
+  SELLER_INVITE: async (job) => {
+    const link = await createInviteLink(job.data.userId);
+    await sendInvitationEmail({ email: job.to, name: "Seller", invitationUrl: link });
+  },
+  BILL_REMINDER: sendBillReminder,
+  BILL_OVERDUE_ADMIN: sendAdminOverdueEmail,
+};
+
 export async function sendPending() {
   const jobs = await prisma.emailOutbox.findMany({
-    where: { sentAt: null, attempts: { lt: 5 }, template: "SELLER_INVITE" },
+    where: { sentAt: null, attempts: { lt: 5 }, template: { in: Object.keys(SENDERS) } },
     orderBy: { createdAt: "asc" },
     take: 10,
   });
   for (const job of jobs) {
     try {
-      const link = await createInviteLink(job.data.userId);
-      await sendInvitationEmail({ email: job.to, name: "Seller", invitationUrl: link });
+      await SENDERS[job.template](job);
       await prisma.emailOutbox.update({ where: { id: job.id }, data: { sentAt: new Date(), lastError: null } });
     } catch (err) {
       await prisma.emailOutbox.update({

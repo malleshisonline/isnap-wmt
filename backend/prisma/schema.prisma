@@ -77,6 +77,7 @@ model SellerProfile {
   businessLogoPublicId String?
   combinedMonthlySales BigInt?
   serviceOrders        ServiceOrder[]
+  monthlyBills         MonthlyBill[]
 
   // Contract tracking
   isContracted Boolean   @default(false)
@@ -449,6 +450,7 @@ model ServiceOrder {
   sellerProfile SellerProfile      @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
   items         ServiceOrderItem[]
   agreements    Agreement[]
+  monthlyBills  MonthlyBill[]
 
   @@index([sellerProfileId, status])
 }
@@ -682,10 +684,43 @@ model Agreement {
   @@index([orderId])
 }
 
+enum MonthlyBillStatus {
+  DUE // overdue is worked out from dueDate, not stored
+  PAID
+  CANCELLED
+}
+
+// One month of a seller's subscription. The lines are the order's frozen MONTHLY charges.
+model MonthlyBill {
+  id              String            @id @default(cuid())
+  sellerProfileId String
+  orderId         String
+  number          Int // 1 = first month of the term
+  periodStart     DateTime          @db.Date
+  periodEnd       DateTime          @db.Date
+  dueDate         DateTime          @db.Date
+  amount          Int // paise, before GST
+  gstAmount       Int
+  totalAmount     Int
+  status          MonthlyBillStatus @default(DUE)
+  paidAt          DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
+  order         ServiceOrder  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payments      Payment[]
+
+  @@unique([orderId, number]) // a month can never be billed twice
+  @@index([sellerProfileId])
+  @@index([status, dueDate])
+}
+
 model Payment {
   id               String        @id @default(cuid())
   agreementId      String
-  amount           Decimal       @db.Decimal(12, 2)
+  billId           String? // null = the onboarding payment
+  amount           Int // paise
   currency         String        @default("INR")
   status           PaymentStatus @default(CREATED)
   gatewayOrderId   String        @unique
@@ -697,11 +732,16 @@ model Payment {
   refundReference  String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
+  // Set to billId (or agreementId for onboarding) while the payment is live, null when REJECTED or REFUNDED.
+  // This allows only one live payment for each thing to pay.
+  activeKey        String?       @unique
 
-  agreement  Agreement @relation(fields: [agreementId], references: [id], onDelete: Restrict)
+  agreement  Agreement    @relation(fields: [agreementId], references: [id], onDelete: Restrict)
+  bill       MonthlyBill? @relation(fields: [billId], references: [id], onDelete: Restrict)
   reviewedBy User?     @relation("PaymentReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
 
   @@index([agreementId])
+  @@index([billId])
   @@index([status])
 }
 
@@ -721,6 +761,7 @@ model EmailOutbox {
   attempts  Int       @default(0)
   lastError String?
   sentAt    DateTime?
+  dedupeKey String?   @unique // set when the same email must never be queued twice
   createdAt DateTime  @default(now())
 
   @@index([sentAt])

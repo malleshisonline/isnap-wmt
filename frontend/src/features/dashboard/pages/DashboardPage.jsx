@@ -1,4 +1,5 @@
 import { useAuth } from "../../auth/context/AuthContext";
+import DueBills from "../../seller/bills/components/DueBills";
 
 
 export default function DashboardPage() {
@@ -7,6 +8,7 @@ export default function DashboardPage() {
     <div className="space-y-3">
 
       <h1>Welcome {user.name} {user.role}</h1>
+      {user.role === "SELLER" && <DueBills />}
 
 
     </div>

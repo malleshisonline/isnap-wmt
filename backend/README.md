@@ -278,6 +278,20 @@ Custom-quote selections remain in service selection until an Admin enters the fi
 
 The agreement source is `templates/agreement.html`. It is rendered with strict Handlebars and converted to A4 PDF by Puppeteer. To add it as a database version, set `AGREEMENT_TEMPLATE_VERSION` to an unused version in `.env` and run `node --env-file=.env scripts/seed-agreement-template.js`. The script creates an unpublished template and never overwrites an existing version. Obtain legal approval before publishing it in Prisma Studio; onboarding requires a published template. Publishing a newer version replaces an existing pending agreement with a voided historical version; signed agreements remain unchanged.
 
+## Razorpay payments
+
+Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in `.env`. In the Razorpay dashboard, add a webhook for `https://<api-host>/api/v1/webhooks/razorpay` with the same secret and the events `payment.captured`, `payment.failed` and `refund.processed`. Turn on automatic capture.
+
+Razorpay cannot reach `localhost`, so use a tunnel to test webhooks locally. Without one, the recovery job still finds paid orders: it runs at startup and every 15 minutes, for orders used in the last 3 days. Run it in one server process only.
+
+A second payment for the same agreement is written to the audit log as `payment.duplicate`. Refund it in the Razorpay dashboard.
+
+## Monthly bills
+
+Sellers with a monthly plan get one bill per month for the agreed term, starting the day they finish onboarding. Each bill is due 7 days after it is issued. `src/jobs/billing.worker.js` runs hourly from 09:00 IST and is safe to run twice. It emails the seller when the bill is issued, 3 days before it is due, on the due date and every day after that; Admins get one email when a bill becomes overdue. Suspended sellers are not billed or reminded.
+
+Sellers pay under `/seller/bills` (`GET /api/v1/seller-portal/bills`, `POST /:id/pay`, `POST /:id/verify`).
+
 ## Invitation/email troubleshooting
 
 - Check the backend terminal for `Invitation email failed: ...` if the response has `"invitationEmailSent": false`.

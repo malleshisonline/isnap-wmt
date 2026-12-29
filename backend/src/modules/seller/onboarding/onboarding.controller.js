@@ -38,8 +38,9 @@ export async function requestLink(req, res, next) {
 
 export function getMe(req, res) {
   const { status, sellerProfile } = req.onboarding;
-  const sellerView = (({ combinedMonthlySales, ...safe }) => safe)(sellerProfile);
-  res.json({ data: { status, profile: sellerView } });
+  const { combinedMonthlySales, user, ...sellerView } = sellerProfile;
+  // The login email can differ from the contact email in the profile
+  res.json({ data: { status, loginEmail: user.email, profile: sellerView } });
 }
 
 export async function uploadBusinessLogo(req, res, next) {

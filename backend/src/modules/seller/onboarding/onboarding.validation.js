@@ -80,3 +80,17 @@ export const signSchema = z
 export const uploadSignedSchema = signSchema
   .omit({ otp: true })
   .extend({ accepted: z.literal("true") });
+
+// ---- Task 7: payment ----
+// The three values Razorpay Checkout returns after a payment
+export const verifyPaymentSchema = z
+  .object({
+    razorpay_order_id: z.string().regex(/^order_\w{1,50}$/),
+    razorpay_payment_id: z.string().regex(/^pay_\w{1,50}$/),
+    razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+
+// ---- Task 9: password ----
+// Same rule as staff invitations
+export const passwordSchema = z.object({ password: z.string().min(12).max(128) }).strict();
