@@ -5,6 +5,7 @@ import CategoryForm from "../components/CategoryForm";
 import { useCreateCategory } from "../hooks/useCategories";
 import { emptyCategory,toPayload } from "../schemas/categorySchema";
 import { useBasePath } from "../../../../auth/hooks/useBasePath";
+import { toast } from "../../../../../lib/toast";
 
 
 export default function AddCategoryPage() {
@@ -24,7 +25,10 @@ export default function AddCategoryPage() {
           onCancel={() => navigate(LIST)}
           onSubmit={(values, file) =>
             mutate({ payload: toPayload(values), file }, {
-              onSuccess: () => navigate(LIST, { state: { notice: "Category created." } }),
+              onSuccess: () => {
+                toast.success("Category created.");
+                navigate(LIST);
+              },
             })
           }
         />

@@ -6,6 +6,8 @@ import categoriesRoutes from "../../admin/master-data/categories/categories.rout
 import marketplaceRoutes from "../master-data/marketplaces/marketplaces.routes.js"
 import serviceRoutes from "../master-data/services/services.routes.js"
 import serviceGroupRoutes from "../master-data/service-groups/service-groups.routes.js"
+import segmentRoutes from "../master-data/segments/segments.routes.js"
+import planRoutes from "../master-data/plans/plans.routes.js"
 
 const router = Router();
 
@@ -33,6 +35,8 @@ router.use("/states", statesRoutes);
 router.use("/categories", categoriesRoutes);
 router.use("/marketplaces", marketplaceRoutes);
 router.use("/service-groups", serviceGroupRoutes);
+router.use("/segments", segmentRoutes);
 router.use("/services", serviceRoutes);
+router.use("/plans", planRoutes);
 
 export default router;

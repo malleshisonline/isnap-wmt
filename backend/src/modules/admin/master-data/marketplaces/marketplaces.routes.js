@@ -14,7 +14,6 @@ const id = validate(idParamSchema, "params");
 router.post("/", validate(createMarketplaceSchema), controller.create);
 router.get("/", validate(listMarketplacesQuerySchema, "query"), controller.list);
 router.get("/options", controller.options);
-router.get("/types", controller.types);
 router.get("/:id", id, controller.get);
 router.patch("/:id", id, validate(updateMarketplaceSchema), controller.update);
 router.patch("/:id/status", id, validate(statusSchema), controller.updateStatus);

@@ -21,6 +21,7 @@ import FilePicker from "../../../../../components/ui/FilePicker";
 import { uploadFile } from "../api/uploadApi";
 import { toEmployeePayload } from "../schemas/employeesSchema";
 import { usePermissions } from "../../../../auth/hooks/usePermissions";
+import { toast, toastFormErrors } from "../../../../../lib/toast";
 
 export default function EmployeeForm({
   mode = "create",
@@ -69,6 +70,7 @@ export default function EmployeeForm({
 
     if (proof && !values.addressProofType) {
       setFormError("Select the address proof type.");
+      toast.error("Not saved. Select the address proof type.");
       return;
     }
 
@@ -93,7 +95,11 @@ export default function EmployeeForm({
             ? [`${uploads[index].label} upload failed: ${errorMessage(result.reason, result.reason?.message ?? "Please try again.")}`]
             : [],
         );
-        if (failures.length) throw new Error(failures.join(" "));
+        if (failures.length) {
+          toast.error(failures.join(" "));
+          // userMessage: errorMessage() shows this text as it is
+          throw Object.assign(new Error("Upload failed"), { userMessage: failures.join(" ") });
+        }
 
         uploads.forEach((upload, index) => {
           uploadedFiles[upload.key] = results[index].value;
@@ -129,7 +135,7 @@ export default function EmployeeForm({
   return (
     <form
       noValidate
-      onSubmit={handleSubmit(handleFormSubmit)}
+      onSubmit={handleSubmit(handleFormSubmit, toastFormErrors)}
       className="flex min-h-full flex-col"
     >
       <fieldset disabled={busy} className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-3">

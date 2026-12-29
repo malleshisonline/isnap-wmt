@@ -20,5 +20,4 @@ export const useCreateState = () => useStateMutation(createState);
 export const useUpdateState = () => useStateMutation(updateState);
 export const useDeleteState = () => useStateMutation(deleteState);
 
-export const stateErrorMessage = (error, fallback = "Something went wrong. Try again.") =>
-  error?.response?.data?.message ?? fallback;
+export { errorMessage as stateErrorMessage } from "../../../../../lib/errorMessage";

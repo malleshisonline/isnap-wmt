@@ -1,13 +1,3 @@
-export function Notice({ message, onDismiss }) {
-  if (!message) return null;
-  return (
-    <p role="status" className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-900/30 dark:text-green-300">
-      {message}
-      <button onClick={onDismiss} className="cursor-pointer" aria-label="Dismiss">✕</button>
-    </p>
-  );
-}
-
 export function ErrorBanner({ message }) {
   if (!message) return null;
   return (

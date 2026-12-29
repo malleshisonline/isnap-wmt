@@ -8,6 +8,7 @@ import { useSaveServices, useServices } from "../hooks/useServiceSelection";
 import {
   formatPaise, isSelected, linesFor, problemWith, readChoice, toPayload, totalsOf,
 } from "../schemas/serviceSelectionSchema";
+import { toast } from "../../../../lib/toast";
 
 export default function SelectServicesPage() {
   const { profile } = useOutletContext();
@@ -72,7 +73,10 @@ export default function SelectServicesPage() {
     setFormError("");
     return save.mutate(toPayload(selected), {
       // Needed when the seller came back to edit: the status is unchanged, so the guard does not move them
-      onSuccess: () => navigate("/onboarding/contract", { replace: true }),
+      onSuccess: () => {
+        toast.success("Services saved. Review your agreement.");
+        navigate("/onboarding/contract", { replace: true });
+      },
     });
   };
 

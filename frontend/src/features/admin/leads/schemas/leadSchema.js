@@ -24,9 +24,9 @@ export const LEAD_SOURCES = [
 ];
 
 export const leadSchema = z.object({
-  customerName: z.string().trim().min(1, "Enter the customer name."),
+  customerName: z.string().trim().min(2, "Enter the customer name (at least 2 characters).").max(100, "Use 100 characters or fewer for the customer name."),
   phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number."),
-  email: z.union([z.literal(""), z.email("Enter a valid email address.")]),
+  email: z.email("Enter a valid email address."),
   businessName: z.string().trim(),
   businessType: z.string().trim(),
   source: z.string(),
@@ -34,7 +34,7 @@ export const leadSchema = z.object({
   followUpDate: z.string(),
   followUpTime: z.string(),
   status: z.enum(LEAD_STATUSES.map((s) => s.value)).optional(),
-  contactOutcome: z.enum(LEAD_CONTACT_OUTCOMES.map((s) => s.value)).nullable().optional(),
+  contactOutcome: z.enum(["", ...LEAD_CONTACT_OUTCOMES.map((s) => s.value)]).nullable().optional(),
   lostReason: z.string().trim().max(500, "Use 500 characters or fewer.").optional(),
   details: z.string().trim().min(1, "Enter the lead details."),
 }).superRefine((values, context) => {
@@ -72,7 +72,7 @@ export const leadSchema = z.object({
   }
   if (
     values.status === "LOST" &&
-    values.contactOutcome != null &&
+    values.contactOutcome &&
     values.contactOutcome !== "NOT_INTERESTED"
   ) {
     context.addIssue({
@@ -82,6 +82,14 @@ export const leadSchema = z.object({
     });
   }
 });
+
+const statusLabel = (value) => LEAD_STATUSES.find((s) => s.value === value)?.label ?? value;
+
+// Says where the lead is now, because it may disappear from a list filtered by status
+export const leadSavedMessage = (previous, saved) =>
+  previous.status === saved.status
+    ? `Lead for ${saved.customerName} updated. It is still in ${statusLabel(saved.status)}.`
+    : `Lead for ${saved.customerName} moved from ${statusLabel(previous.status)} to ${statusLabel(saved.status)}.`;
 
 export const emptyLead = {
   customerName: "", phone: "", email: "", businessName: "", businessType: "",
@@ -93,10 +101,10 @@ export const emptyLead = {
 export const toPayload = (v, { includeStatus = false } = {}) => ({
   customerName: v.customerName,
   phone: `+91${v.phone}`,
-  email: v.email || null,
+  email: v.email,
   businessName: v.businessName || null,
   businessType: v.businessType || null,
-  source: v.source || null,
+  ...(v.source ? { source: v.source } : {}), // left out, the API keeps the current source
   referredBy: v.source === "REFERRAL" ? v.referredBy || null : null,
   details: v.details,
   followUpAt: v.followUpDate

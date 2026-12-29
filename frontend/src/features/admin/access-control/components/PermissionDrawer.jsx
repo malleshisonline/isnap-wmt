@@ -5,6 +5,7 @@ import { FormField, Input, Textarea } from "../../../../components/ui/FormField"
 import { errorMessage } from "../../../../lib/errorMessage";
 import { useCreatePermission, useUpdatePermission } from "../hooks/useAccess";
 import { permissionSchema } from "../schemas/accessSchemas";
+import { toastFormErrors } from "../../../../lib/toast";
 
 const editSchema = permissionSchema.pick({ label: true, description: true });
 
@@ -38,7 +39,7 @@ export default function PermissionDrawer({ permission, onClose, onSaved }) {
 
   return (
     <Drawer title={isEdit ? "Edit Permission" : "Add Permission"} onClose={onClose}>
-      <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col gap-6">
+      <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="flex min-h-full flex-col gap-6">
         <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800">
           A new permission can be given to roles straight away, but it only controls a screen or
           action once a developer checks it in the code. The key can't be changed later.

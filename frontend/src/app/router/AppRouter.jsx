@@ -35,6 +35,7 @@ import UserRolesPage from "../../features/admin/access-control/pages/UserRolesPa
 import DepartmentModulesPage from "../../features/admin/access-control/pages/DepartmentModulesPage";
 import ManageMarketplacesPage from "../../features/admin/master-data/marketplaces/pages/ManageMarketplacesPage";
 import ManageServiceGroupsPage from "../../features/admin/master-data/service-groups/pages/ManageServiceGroupsPage";
+import ManageSegmentsPage from "../../features/admin/master-data/segments/pages/ManageSegmentsPage";
 import OnboardingStartPage from "../../features/seller/onBoarding/pages/OnboardingStartPage";
 import OnboardingGuard from "../../features/seller/onBoarding/components/OnboardingGuard";
 import BusinessInfoPage from "../../features/seller/onBoarding/pages/BusinessInfoPage";
@@ -122,6 +123,7 @@ export default function AppRouter() {
                       path="categories/add"
                       element={<AddCategoryPage />}
                     />
+                    <Route path="segments" element={<ManageSegmentsPage />} />
                     <Route
                       path="marketplaces"
                       element={<ManageMarketplacesPage />}

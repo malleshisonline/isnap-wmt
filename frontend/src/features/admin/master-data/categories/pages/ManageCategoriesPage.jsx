@@ -1,6 +1,5 @@
 import { CirclePlus, RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import ConfirmDialog from "../../../../../components/ui/ConfirmDialog";
 import PageHeader from "../../../../../components/ui/PageHeader";
 import Pagination from "../../../../../components/ui/Pagination";
@@ -12,6 +11,7 @@ import { useCategoriesQuery,useDeleteCategory,useEditCategory } from "../hooks/u
 import { CATEGORY_STATUSES } from "../schemas/categorySchema";
 import { usePermissions } from "../../../../auth/hooks/usePermissions";
 import { useBasePath } from "../../../../auth/hooks/useBasePath";
+import { toast } from "../../../../../lib/toast";
 
 const LIMIT = 10;
 const EMPTY = { search: "", status: "" };
@@ -19,13 +19,11 @@ const EMPTY = { search: "", status: "" };
 export default function ManageCategoriesPage() {
   const { can } = usePermissions();
   const base = useBasePath();
-  const location = useLocation();
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
   const [draft, setDraft] = useState(EMPTY);
   const [drawer, setDrawer] = useState(null); // { category, readOnly }
   const [deleting, setDeleting] = useState(null);
   const [csvPreview, setCsvPreview] = useState(null);
-  const [notice, setNotice] = useState(location.state?.notice ?? "");
 
   const { data, isPending, isError, error } = useCategoriesQuery({ ...filters, limit: LIMIT });
   const remove = useDeleteCategory();
@@ -39,7 +37,7 @@ export default function ManageCategoriesPage() {
     remove.mutate(deleting.id, {
       onSuccess: () => {
         setDeleting(null);
-        setNotice("Category deleted.");
+        toast.success("Category deleted.");
       },
     });
 
@@ -49,7 +47,7 @@ export default function ManageCategoriesPage() {
     return [{
       label: next === "ACTIVE" ? "Activate" : "Deactivate",
       onClick: () => toggle.mutate({ id: category.id, payload: { status: next } }, {
-        onSuccess: () => setNotice(next === "ACTIVE" ? "Category activated." : "Category deactivated."),
+        onSuccess: () => toast.success(`${category.name} is now ${next === "ACTIVE" ? "active" : "inactive"}.`),
       }),
     }];
   };
@@ -74,11 +72,6 @@ export default function ManageCategoriesPage() {
         <button type="button" aria-label="Reset filters" onClick={() => { setDraft(EMPTY); setFilters({ ...EMPTY, page: 1 }); }} className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg border border-line bg-field text-muted transition hover:bg-gray-100"><RefreshCw size={18} /></button>
       </form>
 
-      {notice && (
-        <p role="status" className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-          {notice}<button type="button" onClick={() => setNotice("")} className="cursor-pointer" aria-label="Dismiss">✕</button>
-        </p>
-      )}
       {toggle.isError && <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600">{errorMessage(toggle.error)}</p>}
       {isError && <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600">{errorMessage(error, "Couldn't load categories.")}</p>}
 
@@ -124,7 +117,7 @@ export default function ManageCategoriesPage() {
           category={drawer.category}
           readOnly={drawer.readOnly}
           onClose={() => setDrawer(null)}
-          onSaved={(message) => { setDrawer(null); setNotice(message); }}
+          onSaved={(message) => { setDrawer(null); toast.success(message); }}
           onPreview={setCsvPreview}
         />
       )}

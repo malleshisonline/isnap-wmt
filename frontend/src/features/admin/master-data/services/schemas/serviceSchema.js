@@ -1,222 +1,192 @@
+// Form rules for the service screens. Forms hold rupees and percentages as text;
+// the API uses whole paise and basis points (1800 = 18%).
 import { z } from "zod";
 
-const amount = z.string().trim().refine(
-  (v) => v === "" || (Number.isFinite(Number(v)) && Number(v) >= 0),
-  "Enter an amount of 0 or more.",
-);
+const MAX_RUPEES = 21_474_836; // the API's limit for one price
+const DECIMAL = /^\d+(\.\d{1,2})?$/;
+
+const code = z.string().trim().regex(/^[a-zA-Z0-9_-]{2,20}$/, "Use 2-20 letters, numbers, - or _.");
 const whole = z.string().trim().regex(/^\d*$/, "Enter a whole number.");
+const percent = z.string().trim().refine(
+  (v) => v === "" || (DECIMAL.test(v) && Number(v) <= 100),
+  "Enter 0 to 100, with up to 2 decimals.",
+);
+const price = z.string().trim().refine(
+  (v) => v === "" || (DECIMAL.test(v) && Number(v) > 0 && Number(v) <= MAX_RUPEES),
+  "Enter an amount above 0, with up to 2 decimals.",
+);
 
-const tier = z.object({
-  label: z.string(),
-  minProducts: whole,
-  maxProducts: whole,
-  basePrice: amount,
-  extraMarketplacePrice: amount,
-  isCustomQuote: z.boolean(),
-});
+const toHundredths = (v) => (v === "" ? null : Math.round(Number(v) * 100));
+const fromHundredths = (v) => (v == null ? "" : String(v / 100));
+const orNull = (v) => v.trim() || null;
 
-const marketplacePrice = z.object({
-  marketplaceId: z.string(),
-  price: amount,
-});
-
-const salesBand = z.object({
-  label: z.string(),
-  minSales: amount,
-  maxSales: amount,
-  commissionPercent: amount,
-});
-
-const duration = z.object({
-  months: z.string().regex(/^[1-9]\d*$/, "Enter months."),
-  label: z.string(),
-  priceFactor: z.string().refine((v) => Number(v) > 0, "Must be above 0."),
-  isDefault: z.boolean(),
-});
+// ---- Details tab ----
 
 export const serviceSchema = z.object({
   name: z.string().trim().min(1, "Enter the service name."),
-  serviceCode: z.string().trim()
-    .regex(/^[a-zA-Z0-9_-]{2,20}$/, "2-20 letters, numbers, - or _."),
+  serviceCode: code,
   groupId: z.string().min(1, "Select a group."),
-  teamId: z.string().min(1, "Select a team."),
-  description: z.string(),
+  departmentId: z.string().min(1, "Select a department."),
+  gst: percent,
   sortOrder: whole,
-  pricingModel: z.enum(["FIXED", "TIERED", "QUOTE", "MARKETPLACE", "PER_PRODUCT", "SALES_BAND"]),
-  fromPrice: amount,
-  needsMarketplaces: z.boolean(),
-  marketplaceIds: z.array(z.string()),
-  marketplacePrices: z.array(marketplacePrice),
-  priceTiers: z.array(tier),
-  durations: z.array(duration),
-  unitPrice: amount,
-  imagePricePerImage: amount,
-  imagesPerProduct: whole,
-  salesBands: z.array(salesBand),
-}).superRefine((v, ctx) => {
-  const need = (bad, path, message) => bad && ctx.addIssue({ code: "custom", path, message });
-
-  need(v.needsMarketplaces && !v.marketplaceIds.length, ["marketplaceIds"], "Choose at least one marketplace.");
-  need(v.pricingModel === "QUOTE" && v.fromPrice === "", ["fromPrice"], "Enter the starting price.");
-  need(v.pricingModel === "FIXED" && !v.priceTiers[0]?.basePrice, ["priceTiers", 0, "basePrice"], "Enter the price.");
-  if (v.pricingModel === "MARKETPLACE") {
-    v.marketplaceIds.forEach((id) => {
-      const index = v.marketplacePrices.findIndex((entry) => entry.marketplaceId === id);
-      need(index < 0 || v.marketplacePrices[index].price === "", ["marketplacePrices", Math.max(index, 0), "price"], "Enter a price for every selected marketplace.");
-    });
-  }
-  if (v.pricingModel === "PER_PRODUCT") {
-    need(v.unitPrice === "", ["unitPrice"], "Enter the price per product.");
-    need((v.imagePricePerImage === "") !== (v.imagesPerProduct === ""), ["imagesPerProduct"], "Enter both image fields, or leave both blank.");
-  }
-  if (v.pricingModel === "TIERED") {
-    need(!v.priceTiers.length, ["pricingModel"], "Add at least one price tier.");
-    v.priceTiers.forEach((t, i) => {
-      need(!t.label.trim(), ["priceTiers", i, "label"], "Enter a label.");
-      need(t.minProducts === "", ["priceTiers", i, "minProducts"], "Required.");
-      need(!t.isCustomQuote && t.basePrice === "", ["priceTiers", i, "basePrice"], "Enter a price.");
-    });
-  }
-  if (v.pricingModel === "SALES_BAND") {
-    need(!v.salesBands.length, ["salesBands"], "Add at least one monthly sales band.");
-    v.salesBands.forEach((band, i) => {
-      need(!band.label.trim(), ["salesBands", i, "label"], "Enter a band label.");
-      need(band.minSales === "", ["salesBands", i, "minSales"], "Enter the minimum sales amount.");
-      need(band.commissionPercent === "", ["salesBands", i, "commissionPercent"], "Enter the fee percentage.");
-    });
-  }
+  turnaround: z.string().max(200, "Keep this under 200 characters."),
+  description: z.string(),
+  inclusions: z.string(),
 });
 
-export const emptyTier = {
-  label: "", minProducts: "", maxProducts: "", basePrice: "", extraMarketplacePrice: "", isCustomQuote: false,
-};
-
-export const emptySalesBand = {
-  label: "", minSales: "", maxSales: "", commissionPercent: "",
-};
-
-export const defaultSalesBands = [
-  { label: "Up to ₹10 lakh", minSales: "0", maxSales: "1000000", commissionPercent: "8" },
-  { label: "₹10 lakh–₹50 lakh", minSales: "1000000.01", maxSales: "5000000", commissionPercent: "6" },
-  { label: "₹50 lakh–₹3 crore", minSales: "5000000.01", maxSales: "30000000", commissionPercent: "4" },
-  { label: "Above ₹3 crore", minSales: "30000000.01", maxSales: "", commissionPercent: "2" },
-];
-
 export const emptyService = {
-  name: "",
-  serviceCode: "",
-  groupId: "",
-  teamId: "",
-  description: "",
-  sortOrder: "0",
-  pricingModel: "FIXED",
-  fromPrice: "",
-  needsMarketplaces: false,
-  marketplaceIds: [],
-  marketplacePrices: [],
-  priceTiers: [emptyTier],
-  durations: [],
-  unitPrice: "",
-  imagePricePerImage: "",
-  imagesPerProduct: "",
-  salesBands: [],
-};
-
-const str = (v) => (v == null ? "" : String(v));
-const num = (v) => (v === "" ? null : Number(v));
-
-export const serviceToPayload = (v) => {
-  const tierPrices = (t) => ({
-    basePrice: num(t.basePrice),
-    extraMarketplacePrice: v.needsMarketplaces ? num(t.extraMarketplacePrice) : null,
-  });
-
-  const priceTiers = {
-    QUOTE: () => [],
-    FIXED: () => [tierPrices(v.priceTiers[0])],
-    TIERED: () => v.priceTiers.map((t) => ({
-      label: t.label.trim(),
-      minProducts: num(t.minProducts),
-      maxProducts: num(t.maxProducts),
-      isCustomQuote: t.isCustomQuote,
-      ...tierPrices(t),
-    })),
-    MARKETPLACE: () => [],
-    PER_PRODUCT: () => [],
-    SALES_BAND: () => [],
-  }[v.pricingModel]();
-
-  return {
-    name: v.name.trim(),
-    serviceCode: v.serviceCode.trim().toUpperCase(),
-    groupId: v.groupId,
-    departmentId: v.teamId,
-    description: v.description.trim() || null,
-    sortOrder: Number(v.sortOrder || 0),
-    pricingModel: v.pricingModel,
-    fromPrice: v.pricingModel === "QUOTE" ? num(v.fromPrice) : null,
-    needsMarketplaces: v.needsMarketplaces,
-    marketplaceIds: v.needsMarketplaces ? v.marketplaceIds : [],
-    marketplacePrices: v.pricingModel === "MARKETPLACE"
-      ? v.marketplacePrices.filter((entry) => v.marketplaceIds.includes(entry.marketplaceId)).map((entry) => ({
-          marketplaceId: entry.marketplaceId,
-          price: num(entry.price),
-        }))
-      : [],
-    priceTiers,
-    durations: v.pricingModel === "QUOTE" ? [] : v.durations.map((d) => ({
-      months: Number(d.months),
-      label: d.label.trim(),
-      priceFactor: Number(d.priceFactor),
-      isDefault: d.isDefault,
-    })),
-    unitPrice: v.pricingModel === "PER_PRODUCT" ? num(v.unitPrice) : null,
-    imagePricePerImage: v.pricingModel === "PER_PRODUCT" ? num(v.imagePricePerImage) : null,
-    imagesPerProduct: v.pricingModel === "PER_PRODUCT" ? num(v.imagesPerProduct) : null,
-    salesBands: v.pricingModel === "SALES_BAND" ? v.salesBands.map((band) => ({
-      label: band.label.trim(),
-      minSales: num(band.minSales),
-      maxSales: num(band.maxSales),
-      commissionPercent: Number(band.commissionPercent),
-    })) : [],
-  };
+  name: "", serviceCode: "", groupId: "", departmentId: "", gst: "18", sortOrder: "0",
+  turnaround: "", description: "", inclusions: "",
 };
 
 export const serviceToFormValues = (s) => ({
-  name: s.name ?? "",
-  serviceCode: s.serviceCode ?? "",
-  groupId: s.group?.id ?? "",
-  teamId: s.department?.id ?? "",
+  name: s.name,
+  serviceCode: s.serviceCode,
+  groupId: s.group.id,
+  departmentId: s.department.id,
+  gst: fromHundredths(s.gstRateBps),
+  sortOrder: String(s.sortOrder),
+  turnaround: s.turnaround ?? "",
   description: s.description ?? "",
-  sortOrder: str(s.sortOrder ?? 0),
-  pricingModel: s.pricingModel ?? "FIXED",
-  fromPrice: str(s.fromPrice),
-  needsMarketplaces: Boolean(s.needsMarketplaces),
-  marketplaceIds: s.marketplaces?.map((m) => m.id) ?? [],
-  marketplacePrices: s.marketplaces?.map((m) => ({ marketplaceId: m.id, price: str(m.price) })) ?? [],
-  priceTiers: s.priceTiers?.length
-    ? s.priceTiers.map((t) => ({
-        label: t.label ?? "",
-        minProducts: str(t.minProducts),
-        maxProducts: str(t.maxProducts),
-        basePrice: str(t.basePrice),
-        extraMarketplacePrice: str(t.extraMarketplacePrice),
-        isCustomQuote: Boolean(t.isCustomQuote),
-      }))
-    : [emptyTier],
-  durations: s.durations?.map((d) => ({
-    months: str(d.months), label: d.label, priceFactor: str(d.priceFactor), isDefault: d.isDefault,
-  })) ?? [],
-  unitPrice: str(s.unitPrice),
-  imagePricePerImage: str(s.imagePricePerImage),
-  imagesPerProduct: str(s.imagesPerProduct),
-  salesBands: s.salesBands?.map((band) => ({
-    label: band.label,
-    minSales: str(band.minSales),
-    maxSales: str(band.maxSales),
-    commissionPercent: str(band.commissionPercent),
-  })) ?? [],
-  // only used to keep inactive, already-linked choices visible while editing
-  linkedGroup: s.group,
-  linkedMarketplaces: s.marketplaces ?? [],
+  inclusions: s.inclusions.join("\n"),
 });
+
+export const serviceToPayload = (v) => ({
+  name: v.name.trim(),
+  serviceCode: v.serviceCode.trim().toUpperCase(),
+  groupId: v.groupId,
+  departmentId: v.departmentId,
+  gstRateBps: toHundredths(v.gst),
+  sortOrder: Number(v.sortOrder || 0),
+  turnaround: orNull(v.turnaround),
+  description: orNull(v.description),
+  inclusions: v.inclusions.split("\n").map((line) => line.trim()).filter(Boolean),
+});
+
+// ---- Pricing plans tab ----
+
+export const BASIS_LABELS = {
+  FLAT: "Flat fee",
+  PER_MARKETPLACE: "Price per marketplace",
+  PER_SKU: "Price per SKU, per marketplace",
+  GMV_COMMISSION: "Commission on monthly sales",
+};
+
+export const BILLING_LABELS = { ONE_TIME: "One-time", MONTHLY: "Monthly" };
+
+// "above ₹3 crore" is stored as ₹3 crore + 1 paisa, so exactly ₹3 crore stays in the slab before
+const slabStart = ({ mode, amount }) => Number(amount) * 100 + (mode === "above" ? 1 : 0);
+
+export const planSchema = z.object({
+  name: z.string().trim().min(1, "Enter the plan name."),
+  code,
+  description: z.string(),
+  basis: z.enum(["FLAT", "PER_MARKETPLACE", "PER_SKU", "GMV_COMMISSION"]),
+  billingCycle: z.enum(["ONE_TIME", "MONTHLY"]),
+  termMonths: whole,
+  deposit: price,
+  sortOrder: whole,
+  rates: z.array(z.object({
+    segmentId: z.string().nullable(),
+    label: z.string(),
+    price: z.string().trim(),
+    turnaround: z.string(),
+  })),
+  slabs: z.array(z.object({
+    mode: z.enum(["from", "above"]),
+    amount: z.string().trim(),
+    percent: z.string().trim(),
+  })),
+// Prices and slabs are checked below, and only the ones the chosen pricing type shows:
+// a mistake in a hidden field must not block saving
+}).superRefine((v, ctx) => {
+  const need = (bad, path, message) => bad && ctx.addIssue({ code: "custom", path, message });
+  const months = Number(v.termMonths);
+
+  need(v.billingCycle === "MONTHLY" && !(months >= 1 && months <= 120), ["termMonths"], "Enter 1 to 120 months.");
+
+  if (v.basis !== "GMV_COMMISSION") {
+    const rows = ratesInUse(v);
+    need(rows.every((rate) => !rate.price), ["rates", 0, "price"], "Enter at least one price.");
+    v.rates.forEach((rate, i) => {
+      if (!rows.includes(rate)) return;
+      need(!price.safeParse(rate.price).success, ["rates", i, "price"], "Enter an amount above 0, with up to 2 decimals.");
+      need(!rate.price && rate.turnaround.trim(), ["rates", i, "price"], "Enter the price too.");
+      need(rate.turnaround.trim().length > 200, ["rates", i, "turnaround"], "Keep this under 200 characters.");
+    });
+    return;
+  }
+
+  need(!v.slabs.length, ["slabs"], "Add at least one commission slab.");
+  need(v.slabs.length && !v.slabs.some((s) => s.mode === "from" && Number(s.amount) === 0 && s.amount !== ""),
+    ["slabs"], "One slab must start from ₹0.");
+  const seen = new Set();
+  v.slabs.forEach((slab, i) => {
+    need(!/^\d{1,13}$/.test(slab.amount), ["slabs", i, "amount"], "Enter whole rupees.");
+    need(slab.percent === "" || !percent.safeParse(slab.percent).success, ["slabs", i, "percent"], "Enter 0 to 100, with up to 2 decimals.");
+    const amount = Number(slab.amount);
+    need(slab.amount !== "" && seen.has(amount), ["slabs", i, "amount"], "Another slab starts at this amount.");
+    seen.add(amount);
+  });
+});
+
+// A flat fee uses only the default row; the segment rows are ignored
+export const ratesInUse = ({ basis, rates }) =>
+  basis === "FLAT" ? rates.filter((rate) => rate.segmentId === null) : rates;
+
+export const emptySlab = { mode: "from", amount: "", percent: "" };
+
+// One row for the default price, then one per segment the service offers
+const rateRows = (service, plan) => {
+  const segments = new Map(service.marketplaces.map(({ segment }) => [segment.id, segment.name]));
+  for (const { segmentId } of plan?.rates ?? []) {
+    // Priced before, but its marketplaces are no longer ticked
+    if (segmentId && !segments.has(segmentId)) segments.set(segmentId, "Segment no longer offered");
+  }
+  return [[null, "Default price"], ...segments].map(([segmentId, label]) => {
+    const rate = plan?.rates.find((item) => item.segmentId === segmentId);
+    return { segmentId, label, price: fromHundredths(rate?.unitAmount), turnaround: rate?.turnaround ?? "" };
+  });
+};
+
+export const planToFormValues = (service, plan) => ({
+  name: plan?.name ?? "",
+  code: plan?.code ?? "",
+  description: plan?.description ?? "",
+  basis: plan?.basis ?? (service.needsMarketplaces ? "PER_MARKETPLACE" : "FLAT"),
+  billingCycle: plan?.billingCycle ?? "ONE_TIME",
+  termMonths: plan?.termMonths ? String(plan.termMonths) : "",
+  deposit: fromHundredths(plan?.depositAmount),
+  sortOrder: String(plan?.sortOrder ?? service.pricingPlans.length),
+  rates: rateRows(service, plan),
+  slabs: plan?.commissionSlabs.length
+    ? plan.commissionSlabs.map(({ minMonthlyGmv, commissionBps }) => ({
+        mode: minMonthlyGmv % 100 === 1 ? "above" : "from",
+        amount: String(Math.floor(minMonthlyGmv / 100)),
+        percent: fromHundredths(commissionBps),
+      }))
+    : [{ mode: "from", amount: "0", percent: "" }],
+});
+
+export const planToPayload = (v) => {
+  const commission = v.basis === "GMV_COMMISSION";
+  return {
+    name: v.name.trim(),
+    code: v.code.trim().toUpperCase(),
+    description: orNull(v.description),
+    basis: v.basis,
+    billingCycle: v.billingCycle,
+    termMonths: v.billingCycle === "MONTHLY" ? Number(v.termMonths) : null,
+    depositAmount: toHundredths(v.deposit),
+    sortOrder: Number(v.sortOrder || 0),
+    rates: commission ? [] : ratesInUse(v).filter((rate) => rate.price).map((rate) => ({
+      segmentId: rate.segmentId,
+      unitAmount: toHundredths(rate.price),
+      turnaround: orNull(rate.turnaround),
+    })),
+    commissionSlabs: commission ? v.slabs.map((slab) => ({
+      minMonthlyGmv: slabStart(slab),
+      commissionBps: toHundredths(slab.percent),
+    })) : [],
+  };
+};

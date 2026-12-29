@@ -3,9 +3,10 @@ import { useState } from "react";
 import ConfirmDialog from "../../../../components/ui/ConfirmDialog";
 import PageHeader from "../../../../components/ui/PageHeader";
 import { errorMessage } from "../../../../lib/errorMessage";
-import { ErrorBanner, iconButton, Notice, Panel, TableRows, td, th } from "../components/Feedback";
+import { ErrorBanner, iconButton, Panel, TableRows, td, th } from "../components/Feedback";
 import PermissionDrawer from "../components/PermissionDrawer";
 import { useDeletePermission, usePermissionGroups } from "../hooks/useAccess";
+import { toast } from "../../../../lib/toast";
 
 const HEADERS = ["Key", "Label", "Description", "Roles", "Action"];
 
@@ -14,7 +15,6 @@ export default function PermissionsPage() {
   const remove = useDeletePermission();
   const [drawer, setDrawer] = useState(null);
   const [deleting, setDeleting] = useState(null);
-  const [notice, setNotice] = useState("");
 
   const total = groups.reduce((n, g) => n + g.permissions.length, 0);
 
@@ -28,7 +28,6 @@ export default function PermissionsPage() {
     <div className="space-y-5">
       <PageHeader title="Permissions" actionLabel="Add Permission" actionOnClick={() => setDrawer({})} actionIcon={CirclePlus} />
 
-      <Notice message={notice} onDismiss={() => setNotice("")} />
       <ErrorBanner message={error && errorMessage(error, "Couldn't load permissions.")} />
 
       <Panel title="Permission list" subtitle="Grouped by module. Locked permissions come from the code." badge={`${total} permissions`}>
@@ -99,7 +98,7 @@ export default function PermissionsPage() {
             remove.mutate(deleting.id, {
               onSuccess: () => {
                 setDeleting(null);
-                setNotice("Permission deleted.");
+                toast.success("Permission deleted.");
               },
             })
           }
@@ -114,7 +113,7 @@ export default function PermissionsPage() {
           onClose={() => setDrawer(null)}
           onSaved={(message) => {
             setDrawer(null);
-            setNotice(message);
+            toast.success(message);
           }}
         />
       )}

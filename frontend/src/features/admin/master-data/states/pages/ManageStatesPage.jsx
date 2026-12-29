@@ -7,6 +7,7 @@ import EditStateDrawer from "../components/EditStateDrawer";
 import StateTable from "../components/StateTable";
 import { stateErrorMessage, useDeleteState, useStatesQuery } from "../hooks/useStates";
 import { usePermissions } from "../../../../auth/hooks/usePermissions";
+import { toast } from "../../../../../lib/toast";
 
 const LIMIT = 10;
 
@@ -17,7 +18,6 @@ export default function ManageStatesPage() {
   const [draftStatus, setDraftStatus] = useState("");
   const [drawer, setDrawer] = useState(null);
   const [showAddState, setShowAddState] = useState(false);
-  const [notice, setNotice] = useState("");
   const remove = useDeleteState();
   const queryParams = {
     ...filters,
@@ -45,7 +45,7 @@ export default function ManageStatesPage() {
     remove.mutate(state.id, {
       onSuccess: () => {
         setFilters((current) => ({ ...current, page: 1 }));
-        setNotice("State deleted.");
+        toast.success("State deleted.");
       },
     });
   };
@@ -89,12 +89,6 @@ export default function ManageStatesPage() {
         </button>
       </form>
 
-      {notice && (
-        <p role="status" className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-          {notice}
-          <button type="button" onClick={() => setNotice("")} className="cursor-pointer" aria-label="Dismiss">✕</button>
-        </p>
-      )}
       {isError && (
         <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600">
           {stateErrorMessage(error, "Couldn't load states.")}
@@ -139,7 +133,7 @@ export default function ManageStatesPage() {
           onClose={() => setDrawer(null)}
           onSaved={(message) => {
             setDrawer(null);
-            setNotice(message);
+            toast.success(message);
           }}
         />
       )}
@@ -148,7 +142,7 @@ export default function ManageStatesPage() {
           onClose={() => setShowAddState(false)}
           onCreated={(message) => {
             setShowAddState(false);
-            setNotice(message);
+            toast.success(message);
           }}
         />
       )}

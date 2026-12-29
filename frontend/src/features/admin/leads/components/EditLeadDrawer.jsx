@@ -18,7 +18,7 @@ export default function EditLeadDrawer({ lead, readOnly, onClose, onSaved }) {
         serverError={error && errorMessage(error)}
         onCancel={onClose}
         onSubmit={(values) =>
-          mutate({ id: lead.id, payload: toPayload(values, { includeStatus: true }) }, { onSuccess: () => onSaved("Lead updated.") })
+          mutate({ id: lead.id, previous: lead, payload: toPayload(values, { includeStatus: true }) }, { onSuccess: onSaved })
         }
       />
     </Drawer>

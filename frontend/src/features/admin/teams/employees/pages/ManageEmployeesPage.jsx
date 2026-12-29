@@ -1,6 +1,5 @@
 import { CirclePlus, RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import ConfirmDialog from "../../../../../components/ui/ConfirmDialog";
 import PageHeader from "../../../../../components/ui/PageHeader";
 import Pagination from "../../../../../components/ui/Pagination";
@@ -11,6 +10,7 @@ import { useDeleteEmployee,useEmployeesQuery } from "../hooks/useemployees";
 import { DESIGNATIONS } from "../schemas/employeesSchema";
 import { usePermissions } from "../../../../auth/hooks/usePermissions";
 import { useBasePath } from "../../../../auth/hooks/useBasePath";
+import { toast } from "../../../../../lib/toast";
 
 const LIMIT = 10;
 const EMPTY = { search: "", designation: "" };
@@ -18,12 +18,10 @@ const EMPTY = { search: "", designation: "" };
 export default function ManageEmployeesPage() {
   const { can } = usePermissions();
   const base = useBasePath();
-  const location = useLocation();
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
   const [draft, setDraft] = useState(EMPTY);
   const [drawer, setDrawer] = useState(null); // { employeeId, readOnly }
   const [deleting, setDeleting] = useState(null);
-  const [notice, setNotice] = useState(location.state?.notice ?? "");
 
   const { data, isPending, isError, error } = useEmployeesQuery({ ...filters, limit: LIMIT });
   const remove = useDeleteEmployee();
@@ -36,7 +34,7 @@ export default function ManageEmployeesPage() {
     remove.mutate(deleting.id, {
       onSuccess: () => {
         setDeleting(null);
-        setNotice("Employee deleted.");
+        toast.success("Employee deleted.");
       },
     });
 
@@ -62,11 +60,6 @@ export default function ManageEmployeesPage() {
         <button type="button" aria-label="Reset filters" onClick={() => { setDraft(EMPTY); setFilters({ ...EMPTY, page: 1 }); }} className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg border border-line bg-field text-muted transition hover:bg-gray-100"><RefreshCw size={18} /></button>
       </form>
 
-      {notice && (
-        <p role="status" className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-900/30 dark:text-green-300">
-          {notice}<button onClick={() => setNotice("")} className="cursor-pointer" aria-label="Dismiss">✕</button>
-        </p>
-      )}
       {isError && <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40">{errorMessage(error, "Couldn't load employees.")}</p>}
 
       <section className="min-h-[28rem] overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
@@ -109,7 +102,7 @@ export default function ManageEmployeesPage() {
           employeeId={drawer.employeeId}
           readOnly={drawer.readOnly}
           onClose={() => setDrawer(null)}
-          onSaved={(message) => { setDrawer(null); setNotice(message); }}
+          onSaved={(message) => { setDrawer(null); toast.success(message); }}
         />
       )}
     </div>

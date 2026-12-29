@@ -1,6 +1,5 @@
 import { CirclePlus, RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
-import { useLocation } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import Pagination from "../../../components/ui/Pagination";
 import { errorMessage } from "../../../lib/errorMessage";
@@ -12,6 +11,7 @@ import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useBasePath } from "../../auth/hooks/useBasePath";
 import { useAuth } from "../../auth/context/AuthContext";
 import { canCreateSeller } from "../../../config/navigation";
+import { toast } from "../../../lib/toast";
 
 
 const LIMIT = 10;
@@ -21,11 +21,9 @@ export default function ManageSellersPage() {
   const { can, isAdmin } = usePermissions();
   const { user } = useAuth();
   const base = useBasePath();
-  const location = useLocation();
   const [filters, setFilters] = useState({ ...EMPTY, page: 1 });
   const [draft, setDraft] = useState(EMPTY);
   const [drawer, setDrawer] = useState(null); // { sellerId, readOnly }
-  const [notice, setNotice] = useState(location.state?.notice ?? "");
 
   const { data, isPending, isError, error } = useSellersQuery({ ...filters, limit: LIMIT });
   const remove = useDeleteSeller();
@@ -36,8 +34,8 @@ export default function ManageSellersPage() {
   const canEditSellers = can("sellers.edit");
 
   const handleDelete = (seller) => {
-    if (!window.confirm(`Delete ${seller.sellerProfile?.businessName ?? seller.name}? The linked lead returns to Follow Up.`)) return;
-    remove.mutate(seller.id, { onSuccess: () => setNotice("Seller deleted.") });
+    if (!window.confirm(`Delete ${seller.sellerProfile?.businessName ?? seller.name}? The linked lead moves back to Contacted.`)) return;
+    remove.mutate(seller.id, { onSuccess: () => toast.success("Seller deleted. The linked lead moved back to Contacted.") });
   };
 
   const menuItems = (seller) => {
@@ -48,7 +46,7 @@ export default function ManageSellersPage() {
         label: "Resend onboarding link",
         onClick: () =>
           resend.mutate(seller.email, {
-            onSuccess: (d) => setNotice(d?.message ?? "If onboarding is pending, a new link was queued."),
+            onSuccess: (d) => toast.success(d?.message ?? "If onboarding is pending, a new link was queued."),
           }),
       });
     }
@@ -59,7 +57,7 @@ export default function ManageSellersPage() {
           window.confirm("Suspend this seller? They won't be able to log in.") &&
           setStatus.mutate(
             { id, accountStatus: "SUSPENDED" },
-            { onSuccess: () => setNotice("Seller suspended.") },
+            { onSuccess: () => toast.success(`${seller.name} is now suspended.`) },
           ),
       });
     }
@@ -69,7 +67,7 @@ export default function ManageSellersPage() {
         onClick: () =>
           setStatus.mutate(
             { id, accountStatus: "ACTIVE" },
-            { onSuccess: () => setNotice("Seller activated.") },
+            { onSuccess: () => toast.success(`${seller.name} is now active.`) },
           ),
       });
     }
@@ -93,11 +91,6 @@ export default function ManageSellersPage() {
         <button type="button" aria-label="Reset filters" onClick={() => { setDraft(EMPTY); setFilters({ ...EMPTY, page: 1 }); }} className="grid h-12 w-14 cursor-pointer place-items-center rounded-lg border border-line bg-field text-muted transition hover:bg-gray-100"><RefreshCw size={18} /></button>
       </form>
 
-      {notice && (
-        <p role="status" className="flex justify-between rounded-md bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-900/30 dark:text-green-300">
-          {notice}<button onClick={() => setNotice("")} className="cursor-pointer" aria-label="Dismiss">✕</button>
-        </p>
-      )}
       {actionError && <p role="alert" className={banner}>{errorMessage(actionError)}</p>}
       {isError && <p role="alert" className={banner}>{errorMessage(error, "Couldn't load sellers.")}</p>}
 
@@ -124,7 +117,7 @@ export default function ManageSellersPage() {
       </section>
 
       {drawer && (
-        <SellerDrawer key={drawer.sellerId} sellerId={drawer.sellerId} readOnly={drawer.readOnly} isAdmin={isAdmin} onClose={() => setDrawer(null)} onSaved={(m) => { setDrawer(null); setNotice(m); }} />
+        <SellerDrawer key={drawer.sellerId} sellerId={drawer.sellerId} readOnly={drawer.readOnly} isAdmin={isAdmin} onClose={() => setDrawer(null)} onSaved={(m) => { setDrawer(null); toast.success(m); }} />
       )}
     </div>
   );

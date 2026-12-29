@@ -4,6 +4,7 @@ import { FormField,Input,Select,Textarea } from "../../../../../components/ui/Fo
 import MultiSelect from "../../../../../components/ui/MultiSelect";
 import { useDepartmentOptions } from "../hooks/useDepartments";
 import { departmentSchema } from "../schemas/departmentsSchema";
+import { toastFormErrors } from "../../../../../lib/toast";
 
 const Detail = ({ label, children }) => (
   <div className="rounded-md border border-line bg-field/50 p-4">
@@ -116,7 +117,7 @@ export default function DepartmentForm({
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col">
+    <form noValidate onSubmit={handleSubmit(onSubmit, toastFormErrors)} className="flex min-h-full flex-col">
       <fieldset disabled={readOnly} className="grid min-w-0 gap-x-8 gap-y-5 md:grid-cols-2">
         <FormField id="name" label="Department Name" required error={errors.name}>
           <Input id="name" placeholder="Department Name" {...register("name")} />

@@ -4,6 +4,7 @@ import EmployeeForm from "../components/EmployeeForm";
 import { useCreateEmployee } from "../hooks/useemployees";
 import { emptyEmployee } from "../schemas/employeesSchema";
 import { useBasePath } from "../../../../auth/hooks/useBasePath";
+import { toast } from "../../../../../lib/toast";
 
 
 export default function AddEmployeePage() {
@@ -26,11 +27,8 @@ export default function AddEmployeePage() {
           onCancel={() => navigate(LIST)}
           onSubmit={async (payload) => {
             const data = await mutateAsync(payload);
-            navigate(LIST, {
-              state: {
-                notice: data?.message ?? "Employee created.",
-              },
-            });
+            toast.success(data?.message ?? "Employee created.");
+            navigate(LIST);
           }}
         />
       </section>

@@ -7,6 +7,7 @@ import PageHeader from "../../../../components/ui/PageHeader";
 import Pagination from "../../../../components/ui/Pagination";
 import { usePermissions } from "../../../auth/hooks/usePermissions";
 import { errorMessage } from "./resource";
+import { toast, toastFormErrors } from "../../../../lib/toast";
 
 const LIMIT = 10;
 const control = "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-[#3fa535]";
@@ -22,12 +23,12 @@ function RecordForm({ record, config, onClose, onSaved }) {
   const submit = (values) =>
     mutate(
       { id: record?.id, payload: config.toPayload(values) },
-      { onSuccess: () => onSaved(`${config.noun} saved.`) },
+      { onSuccess: () => onSaved(`${config.noun} "${values.name}" saved.`) },
     );
 
   return (
-    <form noValidate onSubmit={handleSubmit(submit)} className="flex min-h-full flex-col">
-      <div className="grid gap-5 md:grid-cols-2">{config.renderFields(register, errors)}</div>
+    <form noValidate onSubmit={handleSubmit(submit, toastFormErrors)} className="flex min-h-full flex-col">
+      <div className="grid gap-5 md:grid-cols-2">{config.renderFields(register, errors, record)}</div>
       {error && <p role="alert" className="mt-4 text-sm text-red-600">{errorMessage(error)}</p>}
       <div className="mt-auto flex justify-end gap-3 pt-10">
         <button type="button" onClick={onClose} className="h-12 min-w-28 cursor-pointer rounded-md border border-line bg-field px-6 text-sm text-ink">Cancel</button>
@@ -44,11 +45,16 @@ export default function CatalogueListPage({ config }) {
   const canEdit = can("master-data.edit");
   const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
   const [drawer, setDrawer] = useState(null); // { record } or null
-  const [notice, setNotice] = useState("");
   const { data, isPending, error } = config.resource.useList({ ...filters, limit: LIMIT });
   const status = config.resource.useStatus();
   const rows = data?.[config.itemsKey] ?? [];
   const span = config.columns.length + 2;
+  const toggleStatus = (row) => {
+    const next = row.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+    status.mutate({ id: row.id, status: next }, {
+      onSuccess: () => toast.success(`${row.name} is now ${next === "ACTIVE" ? "active" : "inactive"}.`),
+    });
+  };
 
   return (
     <div className="space-y-5">
@@ -80,7 +86,6 @@ export default function CatalogueListPage({ config }) {
         </select>
       </div>
 
-      {notice && <p role="status" className="rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">{notice}</p>}
       {(error || status.error) && (
         <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-600">{errorMessage(error || status.error)}</p>
       )}
@@ -108,7 +113,7 @@ export default function CatalogueListPage({ config }) {
                       type="button"
                       disabled={!canEdit || status.isPending}
                       title={canEdit ? "Change status" : undefined}
-                      onClick={() => status.mutate({ id: row.id, status: row.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" })}
+                      onClick={() => toggleStatus(row)}
                       className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium disabled:cursor-default ${row.status === "ACTIVE" ? "bg-green-50 text-green-700" : "bg-field text-muted"}`}
                     >
                       {row.status === "ACTIVE" ? "Active" : "Inactive"}
@@ -135,7 +140,7 @@ export default function CatalogueListPage({ config }) {
             record={drawer.record}
             config={config}
             onClose={() => setDrawer(null)}
-            onSaved={(message) => { setDrawer(null); setNotice(message); }}
+            onSaved={(message) => { setDrawer(null); toast.success(message); }}
           />
         </Drawer>
       )}

@@ -1,72 +1,85 @@
 import { describe, expect, it } from "vitest";
-import { calculatePrice } from "./services.pricing.js";
+import { previewSelection } from "./services.pricing.js";
+import { checkPlan, missingForSale } from "./services.rules.js";
 
-describe("calculatePrice", () => {
-  it("adds the configured price for each selected marketplace", () => {
-    const service = {
-      pricingModel: "MARKETPLACE",
-      needsMarketplaces: true,
-      marketplaces: [
-        { marketplaceId: "amazon", price: 500000 },
-        { marketplaceId: "quick-commerce", price: 1100000 },
-      ],
-      priceTiers: [],
-      durations: [],
-    };
+const segment = (id, status = "ACTIVE") => ({ id, name: id, status });
+const link = (id, segmentId, status = "ACTIVE", segmentStatus = "ACTIVE") => ({
+  marketplace: { id, name: id, status, segment: segment(segmentId, segmentStatus) },
+});
+const plan = (data = {}) => ({
+  id: "p1", name: "Standard", status: "ACTIVE", basis: "PER_MARKETPLACE", billingCycle: "ONE_TIME",
+  termMonths: null, depositAmount: null, rates: [{ segmentId: null, unitAmount: 500000 }], commissionSlabs: [], ...data,
+});
+const service = (data = {}) => ({
+  name: "Launch", gstRateBps: 1800, needsMarketplaces: true,
+  marketplaces: [link("amazon", "national"), link("blinkit", "quick")], pricingPlans: [plan()], ...data,
+});
 
-    expect(calculatePrice(service, {
-      marketplaceIds: ["amazon", "quick-commerce"],
-    })).toEqual({ price: 1600000, needsQuote: false });
+describe("missingForSale", () => {
+  it("is empty when GST, a plan and every segment's price are set", () => {
+    expect(missingForSale(service())).toEqual([]);
+    expect(missingForSale(service({ gstRateBps: 0 }))).toEqual([]);
   });
 
-  it("prices product listings per SKU and marketplace, with image creation per SKU", () => {
-    const service = {
-      pricingModel: "PER_PRODUCT",
-      needsMarketplaces: true,
-      unitPrice: 25000,
-      imagePricePerImage: 5000,
-      imagesPerProduct: 4,
-      marketplaces: [{ marketplaceId: "amazon" }],
-      priceTiers: [],
-      durations: [],
-    };
-
-    expect(calculatePrice(service, {
-      marketplaceIds: ["amazon"],
-      productCount: 1,
-      imageCreation: true,
-    })).toEqual({ price: 45000, needsQuote: false });
+  it("lists everything missing from a new service", () => {
+    expect(missingForSale(service({ gstRateBps: null, marketplaces: [], pricingPlans: [] }))).toHaveLength(3);
   });
 
-  it("applies the selected KAM band percentage to the full monthly sales", () => {
-    const service = {
-      pricingModel: "SALES_BAND",
-      salesBands: [
-        { minSales: 0n, maxSales: 100000000n, commissionBps: 800 },
-        { minSales: 100000001n, maxSales: 500000000n, commissionBps: 600 },
-        { minSales: 500000001n, maxSales: 3000000000n, commissionBps: 400 },
-        { minSales: 3000000001n, maxSales: null, commissionBps: 200 },
-      ],
-    };
-
-    expect(calculatePrice(service, { salesAmount: 100000001n })).toEqual({
-      price: 6000000,
-      needsQuote: false,
-    });
-    expect(calculatePrice(service, { salesAmount: 35000000000n })).toEqual({
-      price: 700000000,
-      needsQuote: false,
-    });
-    expect(calculatePrice(service, { salesAmount: undefined })).toEqual({
-      price: null,
-      needsQuote: true,
-    });
+  it("names the segments without a price, ignoring inactive ones", () => {
+    const pricingPlans = [plan({ rates: [{ segmentId: "national", unitAmount: 1 }] })];
+    expect(missingForSale(service({ pricingPlans }))).toEqual(["Standard: enter a price for quick."]);
+    const marketplaces = [link("amazon", "national"), link("blinkit", "quick", "INACTIVE"), link("ebay", "world", "ACTIVE", "INACTIVE")];
+    expect(missingForSale(service({ pricingPlans, marketplaces }))).toEqual([]);
   });
 
-  it("keeps custom quotes out of the calculated total", () => {
-    expect(calculatePrice({ pricingModel: "QUOTE" }, {})).toEqual({
-      price: null,
-      needsQuote: true,
+  it("does not count an inactive plan", () => {
+    expect(missingForSale(service({ pricingPlans: [plan({ status: "INACTIVE" })] }))).toEqual(["Add an active pricing plan."]);
+  });
+
+  it("rejects per-marketplace prices when the service has no marketplaces", () => {
+    expect(missingForSale(service({ needsMarketplaces: false, marketplaces: [] }))).toHaveLength(1);
+  });
+});
+
+describe("checkPlan", () => {
+  const commission = (commissionSlabs, data = {}) =>
+    ({ basis: "GMV_COMMISSION", billingCycle: "MONTHLY", termMonths: 36, commissionSlabs, ...data });
+  const slab = (minMonthlyGmv, commissionBps = 100) => ({ minMonthlyGmv, commissionBps });
+
+  it("sorts slabs and keeps the extra paisa of an 'above' slab", () => {
+    expect(checkPlan(commission([slab(30_000_000_01), slab(0)])).commissionSlabs.map((s) => s.minMonthlyGmv))
+      .toEqual([0, 30_000_000_01]);
+  });
+
+  it.each([
+    ["no slabs", commission([])],
+    ["a first slab above ₹0", commission([slab(100)])],
+    ["duplicate starts", commission([slab(0), slab(1000), slab(1000)])],
+    ["'from' and 'above' the same amount", commission([slab(0), slab(1000), slab(1001)])],
+    ["a slab starting part-way through a rupee", commission([slab(0), slab(1050)])],
+    ["one-time commission", commission([slab(0)], { billingCycle: "ONE_TIME" })],
+    ["a monthly plan without a term", { basis: "FLAT", billingCycle: "MONTHLY", rates: [{ segmentId: null, unitAmount: 1 }] }],
+    ["no price", { basis: "PER_SKU", billingCycle: "ONE_TIME", rates: [] }],
+    ["a flat fee per segment", { basis: "FLAT", billingCycle: "ONE_TIME", rates: [{ segmentId: "a", unitAmount: 1 }] }],
+    ["two prices for a segment", { basis: "PER_SKU", billingCycle: "ONE_TIME", rates: [{ segmentId: "a", unitAmount: 1 }, { segmentId: "a", unitAmount: 2 }] }],
+  ])("rejects %s", (_, input) => {
+    expect(() => checkPlan(input)).toThrow(expect.objectContaining({ status: 400 }));
+  });
+});
+
+describe("previewSelection", () => {
+  it("uses the segment price, then the default, and adds GST", () => {
+    const priced = service({ pricingPlans: [plan({ rates: [
+      { segmentId: null, unitAmount: 500000 }, { segmentId: "quick", unitAmount: 1100000 },
+    ] })] });
+    const { summary } = previewSelection(priced, {
+      pricingPlanId: "p1", marketplaces: [{ marketplaceId: "amazon" }, { marketplaceId: "blinkit" }],
     });
+    expect(summary.oneTime).toEqual({ amount: 1600000, gst: 288000, total: 1888000 });
+  });
+
+  it("rejects a marketplace the service does not offer", () => {
+    expect(() => previewSelection(service(), { pricingPlanId: "p1", marketplaces: [{ marketplaceId: "etsy" }] }))
+      .toThrow("not offered");
   });
 });

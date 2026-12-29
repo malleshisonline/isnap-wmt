@@ -2,8 +2,9 @@ import { useState } from "react";
 import PageHeader from "../../../../components/ui/PageHeader";
 import { errorMessage } from "../../../../lib/errorMessage";
 import { useDepartmentLookup } from "../../teams/departments/hooks/useDepartments";
-import { ErrorBanner, Notice, Panel } from "../components/Feedback";
+import { ErrorBanner, Panel } from "../components/Feedback";
 import { useDepartmentModules, useSetDepartmentModules } from "../hooks/useAccess";
+import { toast } from "../../../../lib/toast";
 
 export default function DepartmentModulesPage() {
   const departments = useDepartmentLookup();
@@ -12,7 +13,6 @@ export default function DepartmentModulesPage() {
   const modules = useDepartmentModules(departmentId);
   const save = useSetDepartmentModules();
   const [edits, setEdits] = useState({});
-  const [notice, setNotice] = useState("");
 
   const isOn = (m) => edits[m.module] ?? m.enabled;
   const changed = (modules.data?.modules ?? []).filter((m) => isOn(m) !== m.enabled);
@@ -23,7 +23,7 @@ export default function DepartmentModulesPage() {
       {
         onSuccess: () => {
           setEdits({});
-          setNotice(`Modules saved for ${modules.data.department.name}.`);
+          toast.success(`Modules saved for ${modules.data.department.name}.`);
         },
       },
     );
@@ -32,7 +32,6 @@ export default function DepartmentModulesPage() {
     <div className="space-y-5">
       <PageHeader title="Department Modules" />
 
-      <Notice message={notice} onDismiss={() => setNotice("")} />
       <ErrorBanner
         message={
           (departments.error && errorMessage(departments.error, "Couldn't load departments.")) ||
@@ -50,7 +49,7 @@ export default function DepartmentModulesPage() {
             <span className="mb-2 block">Department</span>
             <select
               value={departmentId}
-              onChange={(e) => { setNotice(""); setEdits({}); save.reset(); setPicked(e.target.value); }}
+              onChange={(e) => { setEdits({}); save.reset(); setPicked(e.target.value); }}
               className="h-12 w-full cursor-pointer rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none transition focus:ring-2 focus:ring-[#3fa535]"
             >
               {(departments.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -75,7 +74,8 @@ export default function DepartmentModulesPage() {
             </div>
           )}
 
-          <div className="flex justify-stretch sm:justify-end">
+          <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+            {modules.data && !changed.length && <p className="text-sm text-muted">Switch a module on or off to save.</p>}
             <button
               type="button"
               disabled={!changed.length || save.isPending}

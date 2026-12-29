@@ -1,7 +1,28 @@
 import { FormField, Input, Select } from "../../../../../components/ui/FormField";
 import CatalogueListPage from "../../catalogue-shared/CatalogueListPage";
-import { marketplaceResource } from "../../catalogue-shared/resource";
+import { marketplaceResource, segmentResource } from "../../catalogue-shared/resource";
 import { marketplaceSchema } from "../schemas/marketplaceSchema";
+
+// Only active segments can be chosen, but the current one always stays visible
+function SegmentField({ register, error, current }) {
+  const { data, isError } = segmentResource.useOptions();
+  const active = data?.segments ?? [];
+  const segments = current && !active.some((s) => s.id === current.id) ? [current, ...active] : active;
+
+  return (
+    <FormField
+      id="segmentId"
+      label="Segment"
+      required
+      error={error ?? (isError ? { message: "Couldn't load the segments." } : undefined)}
+    >
+      <Select id="segmentId" {...register("segmentId")}>
+        <option value="">Select segment</option>
+        {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </Select>
+    </FormField>
+  );
+}
 
 const config = {
   title: "Marketplaces",
@@ -9,11 +30,11 @@ const config = {
   itemsKey: "marketplaces",
   resource: marketplaceResource,
   schema: marketplaceSchema,
-  empty: { name: "", code: "", type: "ECOMMERCE", logoUrl: "", sortOrder: "0" },
+  empty: { name: "", code: "", segmentId: "", logoUrl: "", sortOrder: "0" },
   toForm: (r) => ({
     name: r.name,
     code: r.code,
-    type: r.type,
+    segmentId: r.segmentId,
     logoUrl: r.logoUrl ?? "",
     sortOrder: String(r.sortOrder),
   }),
@@ -26,13 +47,10 @@ const config = {
   columns: [
     { label: "Name", render: (r) => r.name },
     { label: "Code", render: (r) => r.code },
-    {
-      label: "Type",
-      render: (r) => r.type === "QUICK_COMMERCE" ? "Quick Commerce" : "Ecommerce",
-    },
+    { label: "Segment", render: (r) => r.segment?.name ?? "-" },
     { label: "Sort order", render: (r) => r.sortOrder },
   ],
-  renderFields: (register, errors) => (
+  renderFields: (register, errors, record) => (
     <>
       <FormField id="name" label="Name" required error={errors.name}>
         <Input id="name" placeholder="e.g. Amazon" {...register("name")} />
@@ -40,12 +58,7 @@ const config = {
       <FormField id="code" label="Code" required error={errors.code}>
         <Input id="code" placeholder="e.g. AMAZON" {...register("code")} />
       </FormField>
-      <FormField id="type" label="Type" required error={errors.type}>
-        <Select id="type" {...register("type")}>
-          <option value="ECOMMERCE">Ecommerce</option>
-          <option value="QUICK_COMMERCE">Quick Commerce</option>
-        </Select>
-      </FormField>
+      <SegmentField register={register} error={errors.segmentId} current={record?.segment} />
       <FormField id="sortOrder" label="Sort order" error={errors.sortOrder}>
         <Input id="sortOrder" type="number" min="0" {...register("sortOrder")} />
       </FormField>

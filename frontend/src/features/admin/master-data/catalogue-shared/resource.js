@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../../../lib/axios";
+import { errorMessage } from "../../../../lib/errorMessage";
 
-const errorMessage = (error) =>
-  error?.response?.data?.message ?? "Something went wrong. Try again.";
+// These lists show each other's names, counts and statuses, so they are refreshed together
+const CATALOGUE_KEYS = ["service-groups", "segments", "marketplaces", "services"];
+
+export const refreshCatalogue = (queryClient) =>
+  Promise.all(CATALOGUE_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
 
 const createResource = (path, queryKey) => {
   const url = `/master-data/${path}`;
@@ -25,7 +29,7 @@ const createResource = (path, queryKey) => {
       return useMutation({
         mutationFn: ({ id, payload }) =>
           id ? api.patch(`${url}/${id}`, payload) : api.post(url, payload),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKey] }),
+        onSuccess: () => refreshCatalogue(queryClient),
       });
     },
 
@@ -33,7 +37,7 @@ const createResource = (path, queryKey) => {
       const queryClient = useQueryClient();
       return useMutation({
         mutationFn: ({ id, status }) => api.patch(`${url}/${id}/status`, { status }),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKey] }),
+        onSuccess: () => refreshCatalogue(queryClient),
       });
     },
   };
@@ -43,3 +47,4 @@ export { errorMessage };
 
 export const groupResource = createResource("service-groups", "service-groups");
 export const marketplaceResource = createResource("marketplaces", "marketplaces");
+export const segmentResource = createResource("segments", "segments");

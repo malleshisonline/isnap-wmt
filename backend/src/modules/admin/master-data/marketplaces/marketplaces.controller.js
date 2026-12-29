@@ -1,5 +1,4 @@
 import * as service from "./marketplaces.service.js";
-import { MARKETPLACE_TYPES } from "./marketplaces.validation.js";
 import { handle } from "../catalogue.shared.js";
 
 export const create = handle(async (req, res) => {
@@ -14,8 +13,6 @@ export const list = handle(async (req, res) => {
 export const options = handle(async (req, res) => {
   res.json({ marketplaces: await service.listMarketplaceOptions() });
 });
-
-export const types = (req, res) => res.json({ types: MARKETPLACE_TYPES });
 
 export const get = handle(async (req, res) => {
   res.json({ marketplace: await service.getMarketplaceById(req.params.id) });
