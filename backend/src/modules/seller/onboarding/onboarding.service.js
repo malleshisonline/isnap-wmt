@@ -2,8 +2,7 @@ import crypto from "node:crypto";
 import { prisma } from "../../../config/db.js"; // same import as your working task 2 service
 import AppError from "../../../utils/ApiError.js";
 import { REQUIRED_BUSINESS_FIELDS } from "./onboarding.validation.js";
-import { calculatePrice } from "../../admin/master-data/services/services.pricing.js";
-import { presentService } from "../../admin/master-data/services/services.service.js";
+import { priceSelection, summarise } from "./service-order.pricing.js";
 
 const CLOSED = ["COMPLETED", "CANCELLED"];
 
@@ -148,10 +147,7 @@ export async function saveBusiness(onboarding, { submit, ...fields }) {
 }
 
 // ---- Task 5: service selection ----
-// Task 6 must also void any agreement when services change
 const SERVICES_EDITABLE = ["SERVICE_SELECTION", "AGREEMENT_PENDING"];
-
-const SELLABLE = { status: "ACTIVE" };
 
 function assertServicesStep(status) {
   if (!SERVICES_EDITABLE.includes(status)) {
@@ -159,138 +155,255 @@ function assertServicesStep(status) {
   }
 }
 
-// Add in paise to avoid decimal rounding errors
-function totals(rows) {
-  let subtotal = 0;
-  let tax = 0;
-  for (const row of rows) {
-    if (row.cost == null) continue;
-    subtotal += row.cost;
-    tax += Math.round((row.cost * Number(row.taxRate ?? 0)) / 100);
+// A service can be chosen once it is active, has a GST rate and has an active pricing plan
+const CHOOSABLE = {
+  status: "ACTIVE",
+  gstRateBps: { not: null },
+  pricingPlans: { some: { status: "ACTIVE" } },
+};
+
+// Groups a service's marketplaces under their segment, in display order
+function groupBySegment(links) {
+  const segments = new Map();
+  for (const { marketplace } of links) {
+    const { segment, ...details } = marketplace;
+    if (!segments.has(segment.id)) segments.set(segment.id, { ...segment, marketplaces: [] });
+    segments.get(segment.id).marketplaces.push(details);
   }
-  return { subtotal: subtotal / 100, tax: tax / 100, total: (subtotal + tax) / 100 };
+  return [...segments.values()]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(({ sortOrder, ...segment }) => segment);
 }
 
-export async function listServices(onboarding) {
-  assertServicesStep(onboarding.status);
+// One rate per offered segment, so the frontend never has to apply the default-rate rule itself
+function ratesFor(plan, segments, needsMarketplaces) {
+  const defaultRate = plan.rates.find((rate) => rate.segmentId === null);
+  const view = (segmentId, rate) => ({
+    segmentId,
+    unitAmount: rate.unitAmount,
+    turnaround: rate.turnaround,
+  });
 
-  const [services, selected] = await Promise.all([
-    prisma.service.findMany({
-      where: SELLABLE,
-      orderBy: { name: "asc" },
-      include: {
-        priceTiers: { orderBy: { sortOrder: "asc" } },
-        durations: { orderBy: { months: "asc" } },
-        salesBands: { orderBy: { sortOrder: "asc" } },
-        marketplaces: {
-          include: {
-            marketplace: { select: { id: true, name: true, type: true, logoUrl: true, status: true } },
-          },
-        },
-      },
-    }),
-    prisma.sellerService.findMany({
-      where: { sellerProfileId: onboarding.sellerProfile.id },
-      select: { serviceId: true },
-    }),
-  ]);
-
-  const chosen = new Set(selected.map((row) => row.serviceId));
-  return services.map((service) => {
-    const sellerView = presentService(service);
-    delete sellerView.salesBands;
-    const estimate = service.pricingModel === "SALES_BAND"
-      ? calculatePrice(service, { salesAmount: onboarding.sellerProfile.combinedMonthlySales ?? undefined })
-      : null;
-    return {
-      ...sellerView,
-      selected: chosen.has(service.id),
-      estimatedPrice: estimate?.price == null ? null : estimate.price / 100,
-      needsQuote: service.pricingModel === "QUOTE" || Boolean(estimate?.needsQuote),
-    };
+  if (!needsMarketplaces) return defaultRate ? [view(null, defaultRate)] : [];
+  return segments.flatMap(({ id }) => {
+    const rate = plan.rates.find((item) => item.segmentId === id) ?? defaultRate;
+    return rate ? [view(id, rate)] : [];
   });
 }
 
+// Everything the seller can choose from. Money is in paise, before GST.
+export async function listServices(onboarding) {
+  assertServicesStep(onboarding.status);
+
+  const bySort = [{ sortOrder: "asc" }, { name: "asc" }];
+  const groups = await prisma.serviceGroup.findMany({
+    where: { status: "ACTIVE", services: { some: CHOOSABLE } },
+    orderBy: bySort,
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      services: {
+        where: CHOOSABLE,
+        orderBy: bySort,
+        select: {
+          id: true,
+          serviceCode: true,
+          name: true,
+          description: true,
+          inclusions: true,
+          turnaround: true,
+          gstRateBps: true,
+          needsMarketplaces: true,
+          marketplaces: {
+            where: { marketplace: { status: "ACTIVE", segment: { status: "ACTIVE" } } },
+            orderBy: [{ marketplace: { sortOrder: "asc" } }, { marketplace: { name: "asc" } }],
+            select: {
+              marketplace: {
+                select: {
+                  id: true,
+                  code: true,
+                  name: true,
+                  logoUrl: true,
+                  segment: { select: { id: true, code: true, name: true, sortOrder: true } },
+                },
+              },
+            },
+          },
+          pricingPlans: {
+            where: { status: "ACTIVE" },
+            orderBy: bySort,
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              description: true,
+              basis: true,
+              billingCycle: true,
+              termMonths: true,
+              depositAmount: true,
+              rates: { select: { segmentId: true, unitAmount: true, turnaround: true } },
+              commissionSlabs: {
+                orderBy: { minMonthlyGmv: "asc" },
+                select: { minMonthlyGmv: true, commissionBps: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return {
+    groups: groups.map((group) => ({
+      ...group,
+      services: group.services.map(({ marketplaces, pricingPlans, ...service }) => {
+        const segments = groupBySegment(marketplaces);
+        return {
+          ...service,
+          segments,
+          pricingPlans: pricingPlans.map((plan) => ({
+            ...plan,
+            rates: ratesFor(plan, segments, service.needsMarketplaces),
+            // BigInt cannot be sent as JSON
+            commissionSlabs: plan.commissionSlabs.map((slab) => ({
+              ...slab,
+              minMonthlyGmv: Number(slab.minMonthlyGmv),
+            })),
+          })),
+        };
+      }),
+    })),
+  };
+}
+
+const PLAN_DETAILS = {
+  where: { status: "ACTIVE" },
+  include: { rates: true, commissionSlabs: { orderBy: { minMonthlyGmv: "asc" } } },
+};
+
+// Checks one selection against the live catalogue and prices it
+function priceItem(selection, service) {
+  const plan = service.pricingPlans.find((item) => item.id === selection.pricingPlanId);
+  if (!plan) throw new AppError(400, `${service.name}: choose a valid pricing plan.`);
+
+  const offered = new Map(service.marketplaces.map(({ marketplace }) => [marketplace.id, marketplace]));
+  const marketplaces = selection.marketplaces.map(({ marketplaceId, skuCount }) => {
+    const marketplace = offered.get(marketplaceId);
+    if (!marketplace) throw new AppError(400, `${service.name}: a selected marketplace is not available.`);
+    return { ...marketplace, skuCount };
+  });
+
+  return {
+    serviceId: service.id,
+    planId: plan.id,
+    serviceName: service.name,
+    planName: plan.name,
+    termMonths: plan.termMonths,
+    marketplaces,
+    ...priceSelection(service, plan, marketplaces),
+  };
+}
+
+// Freezes the names, prices and slabs, so later catalogue changes never affect this order
+async function saveOrderItem(tx, orderId, { marketplaces, charges, commissionSlabs, ...item }) {
+  const saved = await tx.serviceOrderItem.create({
+    data: {
+      ...item,
+      orderId,
+      marketplaces: {
+        create: marketplaces.map(({ id, skuCount }) => ({ marketplaceId: id, skuCount: skuCount ?? null })),
+      },
+      commissionSlabs: { create: commissionSlabs },
+    },
+    include: { marketplaces: { select: { id: true, marketplaceId: true } } },
+  });
+
+  const rowIds = new Map(saved.marketplaces.map((row) => [row.marketplaceId, row.id]));
+  await tx.serviceOrderCharge.createMany({
+    data: charges.map(({ marketplaceId, ...line }, sortOrder) => ({
+      ...line,
+      sortOrder,
+      orderItemId: saved.id,
+      orderItemMarketplaceId: marketplaceId ? rowIds.get(marketplaceId) : null,
+    })),
+  });
+}
+
+// BigInt cannot be sent as JSON
+const presentItem = (item) => ({
+  serviceId: item.serviceId,
+  serviceName: item.serviceName,
+  pricingPlanId: item.planId,
+  planName: item.planName,
+  termMonths: item.termMonths,
+  marketplaces: item.marketplaces.map(({ id, name, skuCount }) => ({
+    marketplaceId: id,
+    name,
+    skuCount: skuCount ?? null,
+  })),
+  charges: item.charges.map((line) => ({
+    ...line,
+    amount: Number(line.amount),
+    gstAmount: Number(line.gstAmount),
+  })),
+  commissionSlabs: item.commissionSlabs.map((slab) => ({
+    ...slab,
+    minMonthlyGmv: Number(slab.minMonthlyGmv),
+  })),
+});
+
+// Replaces the seller's whole selection. Prices always come from the database, never the request.
 export async function saveServices(onboarding, selections) {
   const { status, sellerProfile } = onboarding;
   assertServicesStep(status);
+  const nextStatus = "AGREEMENT_PENDING";
 
   return prisma.$transaction(async (tx) => {
-    const pricingProfile = await tx.sellerProfile.findUnique({
-      where: { id: sellerProfile.id },
-      select: { combinedMonthlySales: true },
-    });
-    if (!pricingProfile) throw new AppError(404, "Seller profile not found");
-
-    const services = await tx.service.findMany({
-      where: { id: { in: selections.map((selection) => selection.serviceId) }, ...SELLABLE },
-      include: {
-      priceTiers: true,
-      durations: true,
-      salesBands: true,
-      marketplaces: { include: { marketplace: { select: { id: true, name: true, status: true } } } },
-      },
-    });
-    if (services.length !== selections.length) {
-      throw new AppError(400, "One or more services are not available");
-    }
-
-    const servicesById = new Map(services.map((service) => [service.id, service]));
-    const rows = selections.map((selection) => {
-      const service = servicesById.get(selection.serviceId);
-      const activeMarketplaceIds = service.marketplaces
-      .filter((link) => link.marketplace.status === "ACTIVE")
-      .map((link) => link.marketplaceId);
-      if (selection.marketplaceIds.some((id) => !activeMarketplaceIds.includes(id))) {
-      throw new AppError(400, "A selected marketplace is not available for this service");
-      }
-
-      const result = calculatePrice(service, {
-      tierId: selection.tierId,
-      durationMonths: selection.durationMonths,
-      marketplaceIds: selection.marketplaceIds,
-      marketplaceNames: selection.marketplaceIds.map((id) =>
-        service.marketplaces.find((link) => link.marketplaceId === id)?.marketplace.name,
-      ),
-      productCount: selection.productCount,
-      imageCreation: selection.imageCreation,
-      salesAmount: pricingProfile.combinedMonthlySales ?? undefined,
-      });
-      const duration = service.durations.find((item) => item.months === selection.durationMonths) ??
-      service.durations.find((item) => item.isDefault);
-
-      return {
-      sellerProfileId: sellerProfile.id,
-      serviceId: service.id,
-      serviceName: service.name,
-      cost: result.price,
-      taxRate: service.taxRate,
-      duration: duration?.label ?? null,
-      noOfDays: null,
-      quotePending: result.needsQuote,
-      selection: {
-        tierId: selection.tierId ?? null,
-        durationMonths: selection.durationMonths ?? null,
-        marketplaceIds: selection.marketplaceIds,
-        marketplaceNames: selection.marketplaceIds.map((id) =>
-          service.marketplaces.find((link) => link.marketplaceId === id)?.marketplace.name,
-        ),
-        productCount: selection.productCount ?? null,
-        imageCreation: selection.imageCreation,
-      },
-      };
-    });
-    const quotePending = rows.some((row) => row.quotePending);
-    const nextStatus = quotePending ? "SERVICE_SELECTION" : "AGREEMENT_PENDING";
+    // Also locks the row, so two saves for the same seller cannot overlap
     const { count } = await tx.sellerOnboarding.updateMany({
       where: { id: onboarding.id, status },
       data: { status: nextStatus, lastActivityAt: new Date() },
     });
     if (count !== 1) throw new AppError(409, "Status changed. Refresh and try again");
 
+    const services = await tx.service.findMany({
+      where: {
+        id: { in: selections.map((selection) => selection.serviceId) },
+        group: { status: "ACTIVE" },
+        ...CHOOSABLE,
+      },
+      include: {
+        pricingPlans: PLAN_DETAILS,
+        marketplaces: {
+          where: { marketplace: { status: "ACTIVE", segment: { status: "ACTIVE" } } },
+          select: { marketplace: { select: { id: true, name: true, segmentId: true } } },
+        },
+      },
+    });
+    const servicesById = new Map(services.map((service) => [service.id, service]));
+    const items = selections.map((selection) => {
+      const service = servicesById.get(selection.serviceId);
+      if (!service) throw new AppError(400, "One or more services are not available");
+      return priceItem(selection, service);
+    });
+
+    // The old agreement no longer matches the selection
     await voidAgreement(tx, onboarding.id);
-    await tx.sellerService.deleteMany({ where: { sellerProfileId: sellerProfile.id } });
-    await tx.sellerService.createMany({ data: rows });
+
+    const confirmed = { status: "CONFIRMED", confirmedAt: new Date() };
+    const open = await tx.serviceOrder.findFirst({
+      where: { sellerProfileId: sellerProfile.id, status: { in: ["DRAFT", "CONFIRMED"] } },
+      select: { id: true },
+    });
+    const order = open
+      ? await tx.serviceOrder.update({
+          where: { id: open.id },
+          data: { ...confirmed, items: { deleteMany: {} } },
+        })
+      : await tx.serviceOrder.create({ data: { ...confirmed, sellerProfileId: sellerProfile.id } });
+
+    for (const item of items) await saveOrderItem(tx, order.id, item);
 
     if (status !== nextStatus) {
       await tx.onboardingEvent.create({
@@ -300,9 +413,9 @@ export async function saveServices(onboarding, selections) {
 
     return {
       status: nextStatus,
-      quotePending,
-      services: rows,
-      ...totals(rows),
+      orderId: order.id,
+      items: items.map(presentItem),
+      summary: summarise(items),
     };
-  });
+  }, { timeout: 15_000 });
 }

@@ -21,48 +21,6 @@ const optionalText = z.preprocess(
   z.string().trim().optional(),
 );
 
-// services arrives as a JSON string in multipart
-const parseJsonString = (v) => {
-  if (v === "") return undefined;
-  if (typeof v === "string") {
-    try {
-      return JSON.parse(v);
-    } catch {
-      return v;
-    }
-  }
-  return v;
-};
-
-const serviceRow = z.object({
-  serviceId: z.string().trim().min(1, "Service is required"),
-  cost: z.preprocess(
-    (value) => (value === "" || value == null ? null : value),
-    z.coerce.number().nonnegative("Cost must be 0 or more").nullable(),
-  ),
-  quotePending: z.boolean().default(false),
-  duration: z.string().trim().nullable().optional(),
-  noOfDays: z.preprocess(
-    (value) => (value === "" || value == null ? null : value),
-    z.coerce.number().int().positive("No. of days must be at least 1").nullable(),
-  ),
-}).refine((row) => row.quotePending || row.cost != null, {
-  message: "Enter the final price or mark this service as quote pending",
-  path: ["cost"],
-});
-
-const servicesList = z.preprocess(
-  parseJsonString,
-  z
-    .array(serviceRow)
-    .refine(
-      (rows) => new Set(rows.map((r) => r.serviceId)).size === rows.length,
-      {
-        message: "Each service can be added only once",
-      },
-    ),
-);
-
 const baseFields = {
   businessName: z.string().trim().min(1, "Business name is required"),
   sellerName: z.string().trim().min(1, "Seller name is required"),
@@ -85,7 +43,6 @@ export const createSellerSchema = z
     ...baseFields,
     email: z.string().trim().toLowerCase().email("Valid email is required"),
     leadId: optionalText,
-    services: servicesList.optional(),
   })
   .strict();
 
@@ -93,7 +50,6 @@ export const createSellerSchema = z
 export const updateSellerSchema = z
   .object(baseFields)
   .partial()
-  .extend({ services: servicesList.optional() })
   .strict();
 
 export const updateSellerStatusSchema = z

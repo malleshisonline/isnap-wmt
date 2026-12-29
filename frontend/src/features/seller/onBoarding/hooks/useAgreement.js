@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { downloadAgreement, getAgreement, sendSigningCode, signAgreement } from "../api/agreementApi";
+import { downloadAgreement, getAgreement, sendSigningCode, signAgreement, uploadSignedAgreement } from "../api/agreementApi";
 
 export const useAgreement = () =>
   useQuery({
@@ -15,11 +15,23 @@ export const useAgreement = () =>
 export const useSendCode = () => useMutation({ mutationFn: sendSigningCode });
 export const useDownloadAgreement = () => useMutation({ mutationFn: downloadAgreement });
 
+// After signing, /me says PAYMENT_PENDING and the guard moves the seller on
 export const useSignAgreement = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: signAgreement,
-    // /me now says PAYMENT_PENDING, and the guard moves the seller on
+    onSuccess: async () => {
+      // The seller gets their copy at once. If this fails they can download it on the next page.
+      await downloadAgreement().catch(() => {});
+      return queryClient.invalidateQueries({ queryKey: ["onboarding-me"] });
+    },
+  });
+};
+
+export const useUploadSignedAgreement = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: uploadSignedAgreement,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["onboarding-me"] }),
   });
 };

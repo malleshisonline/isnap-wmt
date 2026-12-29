@@ -130,19 +130,15 @@
       }
 
       .commercial-table th:nth-child(1) {
-        width: 29%;
+        width: 30%;
       }
 
       .commercial-table th:nth-child(2) {
-        width: 33%;
+        width: 23%;
       }
 
       .commercial-table th:nth-child(3) {
         width: 13%;
-      }
-
-      .commercial-table th:nth-child(4) {
-        width: 25%;
       }
 
       .amount-table {
@@ -288,41 +284,26 @@
         <p>4.1 Technical Supporter shall charge a service fee on the combined net sales value, after returns, across all marketplaces handled by the Technical Supporter for the Seller (the product of the number of units sold and the Selling Price, less returns), invoiced against its technical support provided to it on a fortnightly basis. Selling Price shall mean the price in Indian Rupees (INR) at which such product is exhibited, advertised, made available, or offered for sale by the Seller on the Website.</p>
         <p>4.2 Service fee will be as follows:</p>
 
+        {{#if oneTimeRows}}
+        <p class="kam-note">One-time services</p>
         <table class="commercial-table">
           <thead>
             <tr>
-              <th scope="col">Marketplace services</th>
-              <th scope="col">Marketplaces</th>
+              <th scope="col">Service</th>
+              <th scope="col">Marketplace</th>
               <th scope="col">Quantity</th>
+              <th scope="col">Rate (INR)</th>
               <th scope="col">Charge (INR)</th>
             </tr>
           </thead>
           <tbody>
-            {{#each services}}
+            {{#each oneTimeRows}}
             <tr>
               <td>{{name}}</td>
-              <td>{{#if marketplaces}}{{marketplaces}}{{/if}}</td>
+              <td>{{#if marketplace}}{{marketplace}}{{/if}}</td>
               <td>{{#if quantity}}{{quantity}}{{/if}}</td>
+              <td>{{#if rate}}₹{{rate}}{{/if}}</td>
               <td>₹{{charge}}</td>
-            </tr>
-            {{/each}}
-          </tbody>
-        </table>
-
-        {{#if kamRanges}}
-        <p class="kam-note">Key Account Management service fee is billed monthly and is not included in the total below.</p>
-        <table class="kam-table">
-          <thead>
-            <tr>
-              <th scope="col">Combined monthly sales</th>
-              <th scope="col">iSnap service fee</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{#each kamRanges}}
-            <tr>
-              <td>{{label}}</td>
-              <td>{{percent}}%</td>
             </tr>
             {{/each}}
           </tbody>
@@ -332,19 +313,87 @@
         <table class="amount-table">
           <tbody>
             <tr>
-              <th scope="row">Subtotal</th>
+              <th scope="row">One-time services</th>
               <td>₹{{subtotal}}</td>
             </tr>
             <tr>
-              <th scope="row">Tax</th>
+              <th scope="row">GST</th>
               <td>₹{{taxAmount}}</td>
             </tr>
+            {{#if deposit}}
             <tr>
-              <th scope="row">Total payable</th>
+              <th scope="row">Refundable deposit</th>
+              <td>₹{{deposit}}</td>
+            </tr>
+            {{/if}}
+            <tr>
+              <th scope="row">Total payable now</th>
               <td>₹{{totalAmount}}</td>
             </tr>
           </tbody>
         </table>
+
+        {{#if monthly}}
+        <p class="kam-note">Monthly services (billed monthly and not included in the total payable now)</p>
+        <table class="monthly-table">
+          <thead>
+            <tr>
+              <th scope="col">Service</th>
+              <th scope="col">Marketplace</th>
+              <th scope="col">Term</th>
+              <th scope="col">Monthly fee (INR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each monthly.rows}}
+            <tr>
+              <td>{{name}}</td>
+              <td>{{#if marketplace}}{{marketplace}}{{/if}}</td>
+              <td>{{#if term}}{{term}}{{/if}}</td>
+              <td>₹{{charge}}</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+        <table class="amount-table">
+          <tbody>
+            <tr>
+              <th scope="row">Monthly fee</th>
+              <td>₹{{monthly.subtotal}}</td>
+            </tr>
+            <tr>
+              <th scope="row">GST</th>
+              <td>₹{{monthly.taxAmount}}</td>
+            </tr>
+            <tr>
+              <th scope="row">Total payable every month</th>
+              <td>₹{{monthly.totalAmount}}</td>
+            </tr>
+          </tbody>
+        </table>
+        {{/if}}
+
+        {{#each commissions}}
+        <p class="kam-note">{{name}} (service fee billed monthly and not included in the total payable now)</p>
+        {{#if marketplaces}}<p>Marketplaces: {{marketplaces}}</p>{{/if}}
+        {{#if term}}<p>Term: {{term}}</p>{{/if}}
+        <table class="kam-table">
+          <thead>
+            <tr>
+              <th scope="col">{{salesLabel}}</th>
+              <th scope="col">iSnap service fee</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each slabs}}
+            <tr>
+              <td>{{label}}</td>
+              <td>{{percent}}%</td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+        {{/each}}
 
         <p>Notes:</p>
         <p>a. SKU-wise listing content shall be provided by the Seller’s brand team. The Seller shall provide all product information required for listing in the format specified by the Technical Supporter, and all product images and video content prepared in accordance with the guidelines of each marketplace and the specifications advised by the Technical Supporter.</p>

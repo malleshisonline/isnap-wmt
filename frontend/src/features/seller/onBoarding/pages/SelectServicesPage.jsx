@@ -1,18 +1,18 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import ServiceItem from "../components/ServiceItem";
-import ServiceOptions from "../components/ServiceOptions";
+import SelectionSummary from "../components/SelectionSummary";
+import ServiceCard from "../components/ServiceCard";
 import { onboardingErrorMessage } from "../hooks/useBusinessInfo";
-import { useCatalog, useSaveServices } from "../hooks/useServiceSelection";
-import { defaultChoice, estimate, rupees, selectionSchema, toPayload } from "../schemas/serviceSelectionSchema";
-
-const GST_RATE = 0.18; // confirm with your accountant
+import { useSaveServices, useServices } from "../hooks/useServiceSelection";
+import {
+  formatPaise, isSelected, linesFor, problemWith, readChoice, toPayload, totalsOf,
+} from "../schemas/serviceSelectionSchema";
 
 export default function SelectServicesPage() {
   const { profile } = useOutletContext();
   const navigate = useNavigate();
-  const storageKey = `onboardingSelection:${profile.id}`;
+  const storageKey = `onboardingServices:${profile.id}`;
   const [choices, setChoices] = useState(() => {
     try {
       return JSON.parse(sessionStorage.getItem(storageKey)) ?? {};
@@ -20,54 +20,60 @@ export default function SelectServicesPage() {
       return {};
     }
   });
+  const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
-  const { data: groups = [], isPending, error, refetch } = useCatalog();
+  const { data: groups = [], isPending, error, refetch } = useServices();
   const save = useSaveServices();
 
   // keeps the selection when the seller goes Back or refreshes
   useEffect(() => {
-    sessionStorage.setItem(storageKey, JSON.stringify(choices));
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(choices));
+    } catch {
+      // Storage can be blocked. The screen still works without it.
+    }
   }, [storageKey, choices]);
 
-  const services = groups.flatMap((g) => g.services);
-  const selected = services.filter((s) => choices[s.id]);
-  const prices = selected.map((s) => estimate(s, choices[s.id]));
-  const subtotalPaise = prices.reduce((sum, price) => sum + (price == null ? 0 : Math.round(price * 100)), 0);
-  const gstPaise = Math.round(subtotalPaise * GST_RATE);
-  const quotePending = save.data?.data?.quotePending;
+  const entries = groups.flatMap((group) => group.services)
+    .map((service) => ({ service, choice: readChoice(service, choices[service.id]) }));
+  const choiceOf = new Map(entries.map(({ service, choice }) => [service.id, choice]));
+  const selected = entries.filter(({ service, choice }) => isSelected(service, choice));
+  const { monthly, payableNow } = totalsOf(selected.flatMap(({ service, choice }) => linesFor(service, choice)));
 
-  const reset = () => { setFormError(""); save.reset(); };
-  const toggle = (service) => {
-    reset();
-    setChoices((current) => {
-      const next = { ...current };
-      if (next[service.id]) delete next[service.id];
-      else next[service.id] = defaultChoice(service);
-      return next;
-    });
+  const clearMessages = (id) => {
+    setErrors((current) => ({ ...current, [id]: undefined }));
+    setFormError("");
+    save.reset();
   };
-  const change = (id, patch) => {
-    reset();
-    setChoices((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
+  const change = (service, patch) => {
+    clearMessages(service.id);
+    setChoices((current) => ({
+      ...current,
+      [service.id]: { ...readChoice(service, current[service.id]), ...patch },
+    }));
+  };
+  const clear = (service) => {
+    clearMessages(service.id);
+    setChoices((current) => ({ ...current, [service.id]: undefined }));
   };
 
   const submit = () => {
-    const result = selectionSchema.safeParse(
-      selected.map((s) => ({
-        ...choices[s.id],
-        serviceId: s.id,
-        name: s.name,
-        needsMarketplaces: s.needsMarketplaces,
-        pricingModel: s.pricingModel,
-        productCount: choices[s.id].productCount ?? 1,
-        imageCreation: choices[s.id].imageCreation ?? false,
-        imagePricePerImage: s.imagePricePerImage,
-        imagesPerProduct: s.imagesPerProduct,
-      })),
-    );
-    if (!result.success) return setFormError(result.error.issues[0].message);
+    if (!selected.length) return setFormError("Choose at least one marketplace for a service you need.");
+
+    const problems = selected.map(({ service, choice }) => [service.id, problemWith(service, choice)])
+      .filter(([, message]) => message);
+    setErrors(Object.fromEntries(problems));
+    if (problems.length) {
+      setFormError("Some services need more details. Check the messages above.");
+      document.getElementById(`service-${problems[0][0]}`)?.scrollIntoView({ behavior: "smooth" });
+      return undefined;
+    }
+
     setFormError("");
-    save.mutate(toPayload(result.data));
+    return save.mutate(toPayload(selected), {
+      // Needed when the seller came back to edit: the status is unchanged, so the guard does not move them
+      onSuccess: () => navigate("/onboarding/contract", { replace: true }),
+    });
   };
 
   if (isPending) return <p role="status" className="text-muted">Loading services...</p>;
@@ -81,66 +87,54 @@ export default function SelectServicesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div className="border-b border-line pb-4">
         <h1 className="text-3xl font-bold text-ink">Select Services</h1>
-        <p className="mt-1 text-muted">Choose the services you need. Select applicable marketplaces where required.</p>
+        <p className="mt-1 text-muted">Pick the marketplaces you want under each service you need. Prices exclude GST.</p>
       </div>
 
-      {services.length === 0 && <p className="text-muted">No services are available yet. Contact your sales manager.</p>}
+      {entries.length === 0 && <p className="text-muted">No services are available yet. Contact your sales manager.</p>}
 
-      {groups.map((group) => {
-        const cards = /market/i.test(group.name) || group.services.some((s) => s.needsMarketplaces);
-        const item = (s) => (
-          <ServiceItem key={s.id} service={s} layout={cards ? "card" : "row"} selected={Boolean(choices[s.id])} onToggle={() => toggle(s)} />
-        );
-        const options = (s) => choices[s.id] && (
-          <ServiceOptions key={`options-${s.id}`} service={s} choice={choices[s.id]} onChange={(patch) => change(s.id, patch)} />
-        );
-
-        return cards ? (
-          <section key={group.id} className="space-y-4 rounded-2xl border border-green-200 bg-green-50/60 p-4">
-            <div>
-              <h2 className="text-lg font-semibold text-ink">{group.name}</h2>
-              {group.description && <p className="text-sm text-muted">{group.description}</p>}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{group.services.map(item)}</div>
-            {group.services.map(options)}
-          </section>
-        ) : (
-          <section key={group.id} aria-label={group.name} className="space-y-3">
-            {group.services.map((s) => (
-              <div key={s.id} className="space-y-2">{item(s)}{options(s)}</div>
-            ))}
-          </section>
-        );
-      })}
-
-      {selected.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-ink">
-          <span>{selected.length} selected. Estimated {rupees(subtotalPaise / 100)} + GST {rupees(gstPaise / 100)}</span>
-          <b className="text-xl">{rupees((subtotalPaise + gstPaise) / 100)}</b>
-          {prices.includes(null) && <span className="w-full text-muted">Services needing a quote are not included in this total.</span>}
+      {groups.map((group) => (
+        <div key={group.id} className="space-y-4">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-[#268b1a] dark:text-green-400">{group.name}</p>
+            {group.description && <p className="text-sm text-muted">{group.description}</p>}
+          </div>
+          {group.services.map((service) => (
+            <ServiceCard
+              key={service.id}
+              service={service}
+              choice={choiceOf.get(service.id)}
+              error={errors[service.id]}
+              onChange={(patch) => change(service, patch)}
+              onClear={() => clear(service)}
+            />
+          ))}
         </div>
-      )}
+      ))}
 
-      {quotePending && (
-        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Quote requested. An Admin must enter the final price before you can review and sign the agreement.
-        </p>
-      )}
+      {selected.length > 0 && <SelectionSummary selected={selected} />}
 
-      {(formError || save.error) && (
-        <p role="alert" className="text-sm text-red-600">{formError || onboardingErrorMessage(save.error)}</p>
-      )}
-
-      <div className="flex flex-wrap justify-between gap-3 pt-2">
-        <button type="button" onClick={() => navigate("/onboarding/business-info", { state: { back: true } })} className="flex h-12 cursor-pointer items-center gap-2 rounded-xl border border-[#1f6b1f] bg-surface px-8 font-semibold text-ink">
-          <ArrowLeft size={18} /> Back
-        </button>
-        <button type="button" onClick={submit} disabled={save.isPending || quotePending} className="flex h-12 cursor-pointer items-center gap-2 rounded-xl bg-[#14461a] px-8 font-semibold text-white disabled:opacity-60">
-          {save.isPending ? "Saving..." : quotePending ? "Quote requested" : "Next: Review & Sign Contract"} {!quotePending && <ArrowRight size={18} />}
-        </button>
+      <div className="sticky bottom-0 -mx-4 space-y-3 border-t border-line bg-surface px-4 py-3 md:-mx-8 md:px-8">
+        {(formError || save.error) && (
+          <p role="alert" className="text-sm text-red-600">{formError || onboardingErrorMessage(save.error)}</p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onClick={() => navigate("/onboarding/business-info", { state: { back: true } })} className="flex h-12 cursor-pointer items-center gap-2 rounded-xl border border-[#1f6b1f] bg-surface px-5 font-semibold text-ink">
+            <ArrowLeft size={18} /> Back
+          </button>
+          {selected.length > 0 && (
+            <p className="order-first w-full text-sm text-muted sm:order-none sm:w-auto">
+              Payable now <b className="text-lg text-ink">{formatPaise(payableNow)}</b>
+              {monthly.amount > 0 && <> + <b className="text-ink">{formatPaise(monthly.amount + monthly.gst)}</b> per month</>}
+              <span className="block text-xs">Including GST</span>
+            </p>
+          )}
+          <button type="button" onClick={submit} disabled={save.isPending} className="flex h-12 cursor-pointer items-center gap-2 rounded-xl bg-[#14461a] px-6 font-semibold text-white disabled:opacity-60">
+            {save.isPending ? "Saving..." : "Save & Continue"} <ArrowRight size={18} />
+          </button>
+        </div>
       </div>
     </div>
   );

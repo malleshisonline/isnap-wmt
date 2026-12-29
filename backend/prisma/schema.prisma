@@ -44,8 +44,8 @@ model User {
   onboardingActions  OnboardingEvent[]  @relation("OnboardingActor")
   paymentsReviewed   Payment[]          @relation("PaymentReviewer")
   // Custom role for permissions. Null = the system role of this user's account type (User.role).
-  appRoleId String?
-  appRole   AppRole? @relation(fields: [appRoleId], references: [id], onDelete: Restrict)
+  appRoleId          String?
+  appRole            AppRole?           @relation(fields: [appRoleId], references: [id], onDelete: Restrict)
 
   @@index([appRoleId])
 }
@@ -67,16 +67,16 @@ model SellerProfile {
   panNumber        String?
 
   // Business address
-  state           String?
-  city            String?
-  pincode         String?
-  gstNumber       String?         @unique
-  referredBy      String?
-  address         String?
-  businessLogoUrl String?
-  businessLogoPublicId  String?
+  state                String?
+  city                 String?
+  pincode              String?
+  gstNumber            String?        @unique
+  referredBy           String?
+  address              String?
+  businessLogoUrl      String?
+  businessLogoPublicId String?
   combinedMonthlySales BigInt?
-  services             SellerService[]
+  serviceOrders        ServiceOrder[]
 
   // Contract tracking
   isContracted Boolean   @default(false)
@@ -279,18 +279,7 @@ enum MasterStatus {
   ACTIVE
   INACTIVE
 }
-enum MarketplaceType {
-  ECOMMERCE
-  QUICK_COMMERCE
-}
-enum PricingModel {
-  FIXED
-  TIERED
-  QUOTE
-  MARKETPLACE
-  PER_PRODUCT
-  SALES_BAND
-}
+
 model ServiceGroup {
   id          String       @id @default(cuid())
   name        String       @unique
@@ -301,46 +290,47 @@ model ServiceGroup {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 }
+
 model Marketplace {
-  id           String               @id @default(cuid())
-  name         String               @unique
-  code         String               @unique
-  type         MarketplaceType
+  id           String                        @id @default(cuid())
+  name         String                        @unique
+  code         String                        @unique
+  segmentId    String
+  segment      MarketplaceSegment            @relation(fields: [segmentId], references: [id], onDelete: Restrict)
   logoUrl      String?
   logoPublicId String?
-  sortOrder    Int                  @default(0)
-  status       MasterStatus         @default(ACTIVE)
+  sortOrder    Int                           @default(0)
+  status       MasterStatus                  @default(ACTIVE)
   services     ServiceMarketplace[]
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
+  orderItems   ServiceOrderItemMarketplace[]
+  createdAt    DateTime                      @default(now())
+  updatedAt    DateTime                      @updatedAt
+
+  @@index([segmentId])
 }
+
 model Service {
-  id           String       @id @default(cuid())
-  name         String       @unique
-  serviceCode  String       @unique
-  description  String?
-  conditions   String?
-  status       MasterStatus @default(ACTIVE)
-  sortOrder    Int          @default(0)
+  id          String       @id @default(cuid())
+  name        String       @unique
+  serviceCode String       @unique
+  description String?
+  conditions  String?
+  inclusions  String[]     @default([]) // the PDF tick-list, in order
+  turnaround  String? // general promise; a rate can override it
+  gstRateBps  Int? // 1800 = 18%. Null = not configured, cannot be sold
+  status      MasterStatus @default(ACTIVE)
+  sortOrder   Int          @default(0)
 
   groupId      String
   group        ServiceGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
   departmentId String
   department   Department   @relation(fields: [departmentId], references: [id])
 
-  pricingModel      PricingModel @default(FIXED)
-  fromPrice         Int?
-  taxRate           Decimal?     @db.Decimal(5, 2)
-  needsMarketplaces Boolean      @default(false)
+  needsMarketplaces Boolean @default(false)
 
-  marketplaces   ServiceMarketplace[]
-  priceTiers     ServicePriceTier[]
-  durations      ServiceDuration[]
-  salesBands     ServiceSalesBand[]
-  sellerServices SellerService[]
-  unitPrice      Int?
-  imagePricePerImage Int?
-  imagesPerProduct   Int?
+  marketplaces ServiceMarketplace[]
+  pricingPlans PricingPlan[]
+  orderItems   ServiceOrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -348,72 +338,200 @@ model Service {
   @@index([groupId])
   @@index([departmentId])
 }
+
 model ServiceMarketplace {
   serviceId     String
   marketplaceId String
-  price         Int?
+  createdAt     DateTime    @default(now())
   service       Service     @relation(fields: [serviceId], references: [id], onDelete: Cascade)
   marketplace   Marketplace @relation(fields: [marketplaceId], references: [id], onDelete: Restrict)
 
   @@id([serviceId, marketplaceId])
+  @@index([marketplaceId])
 }
-model ServicePriceTier {
-  id                    String  @id @default(cuid())
-  serviceId             String
-  service               Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  label                 String
-  minProducts           Int?
-  maxProducts           Int?
-  basePrice             Int?
-  extraMarketplacePrice Int      @default(0)
-  isCustomQuote         Boolean  @default(false)
-  sortOrder             Int      @default(0)
 
-  @@index([serviceId])
-}
-model ServiceDuration {
-  id          String  @id @default(cuid())
-  serviceId   String
-  service     Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  months      Int
-  label       String
-  priceFactor Int     @default(1000)
-  isDefault   Boolean @default(false)
+// ---------------- Service pricing and orders ----------------
 
-  @@unique([serviceId, months])
+model MarketplaceSegment {
+  id        String       @id @default(cuid())
+  code      String       @unique // "QUICK_COMMERCE"
+  name      String       @unique
+  sortOrder Int          @default(0)
+  status    MasterStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  marketplaces Marketplace[]
+  rates        PricingRate[]
 }
-model ServiceSalesBand {
-  id            String  @id @default(cuid())
+
+enum PricingBasis {
+  FLAT // rate x 1
+  PER_MARKETPLACE // rate x each marketplace
+  PER_SKU // rate x SKUs on each marketplace
+  GMV_COMMISSION // percentage of actual monthly GMV
+}
+
+enum BillingCycle {
+  ONE_TIME
+  MONTHLY
+}
+
+model PricingPlan {
+  id            String       @id @default(cuid())
   serviceId     String
-  service       Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  label         String
-  minSales      BigInt
-  maxSales      BigInt?
-  commissionBps Int
-  sortOrder     Int     @default(0)
+  code          String // "SUBSCRIPTION"
+  name          String
+  description   String?
+  basis         PricingBasis
+  billingCycle  BillingCycle
+  termMonths    Int? // 12, 36, or null for one-time work
+  depositAmount Int? // refundable, paise
+  sortOrder     Int          @default(0)
+  status        MasterStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  service         Service            @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  rates           PricingRate[]
+  commissionSlabs CommissionSlab[]
+  orderItems      ServiceOrderItem[]
+
+  @@unique([serviceId, code])
+  @@unique([id, serviceId]) // lets an order item prove its plan belongs to its service
+}
+
+model PricingRate {
+  id         String   @id @default(cuid())
+  planId     String
+  segmentId  String? // null = the plan's default rate
+  unitAmount Int // paise
+  turnaround String? // "Up to 10 working days"
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  plan    PricingPlan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  segment MarketplaceSegment? @relation(fields: [segmentId], references: [id], onDelete: Restrict)
+
+  @@unique([planId, segmentId])
+  @@index([segmentId])
+}
+
+// A slab runs until the next slab's minMonthlyGmv, so gaps and overlaps cannot exist.
+model CommissionSlab {
+  id            String   @id @default(cuid())
+  planId        String
+  minMonthlyGmv BigInt // paise
+  commissionBps Int // 1000 = 10%
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  @@index([serviceId])
+  plan PricingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, minMonthlyGmv])
 }
-model SellerService {
-  id              String   @id @default(cuid())
+
+enum ServiceOrderStatus {
+  DRAFT // seller is still choosing
+  CONFIRMED // prices frozen, agreement can be generated
+  AGREED // agreement signed, never changes again
+  CANCELLED
+}
+
+model ServiceOrder {
+  id              String             @id @default(cuid())
   sellerProfileId String
-  serviceId       String
-  serviceName     String? // copy taken at selection time
-  cost            Int?
-  taxRate         Decimal? @db.Decimal(5, 2)
-  duration        String?
-  noOfDays        Int?
-  selection       Json?
-  quotePending    Boolean  @default(false)
-  createdAt       DateTime @default(now())
+  status          ServiceOrderStatus @default(DRAFT)
+  confirmedAt     DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
-  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
-  service       Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  sellerProfile SellerProfile      @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
+  items         ServiceOrderItem[]
+  agreements    Agreement[]
 
-  @@unique([sellerProfileId, serviceId])
+  @@index([sellerProfileId, status])
+}
+
+model ServiceOrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  serviceId   String
+  planId      String
+  // Frozen when the order is confirmed
+  serviceName String?
+  planName    String?
+  termMonths  Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  order           ServiceOrder                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service         Service                       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  plan            PricingPlan                   @relation(fields: [planId, serviceId], references: [id, serviceId], onDelete: Restrict)
+  marketplaces    ServiceOrderItemMarketplace[]
+  charges         ServiceOrderCharge[]
+  commissionSlabs ServiceOrderCommissionSlab[]
+
+  @@unique([orderId, serviceId]) // one plan per service: subscription OR commission
   @@index([serviceId])
+  @@index([planId])
+}
+
+model ServiceOrderItemMarketplace {
+  id            String   @id @default(cuid())
+  orderItemId   String
+  marketplaceId String
+  skuCount      Int? // only for PER_SKU plans
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orderItem   ServiceOrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  marketplace Marketplace          @relation(fields: [marketplaceId], references: [id], onDelete: Restrict)
+  charges     ServiceOrderCharge[]
+
+  @@unique([orderItemId, marketplaceId])
+  @@index([marketplaceId])
+}
+
+enum ChargeType {
+  ONE_TIME
+  MONTHLY
+  REFUNDABLE_DEPOSIT
+}
+
+// One frozen money line. Written only at confirmation.
+model ServiceOrderCharge {
+  id                     String     @id @default(cuid())
+  orderItemId            String
+  orderItemMarketplaceId String? // null for flat fees and deposits
+  type                   ChargeType
+  description            String // "Catalogue Live - Amazon.in"
+  unitAmount             Int // paise
+  quantity               Int
+  amount                 BigInt // unitAmount x quantity, before GST
+  gstRateBps             Int
+  gstAmount              BigInt
+  sortOrder              Int        @default(0)
+  createdAt              DateTime   @default(now())
+
+  orderItem            ServiceOrderItem             @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  orderItemMarketplace ServiceOrderItemMarketplace? @relation(fields: [orderItemMarketplaceId], references: [id], onDelete: Cascade)
+
+  @@index([orderItemId])
+  @@index([orderItemMarketplaceId])
+}
+
+// The commission table this seller agreed to. Written only at confirmation.
+model ServiceOrderCommissionSlab {
+  id            String   @id @default(cuid())
+  orderItemId   String
+  minMonthlyGmv BigInt
+  commissionBps Int
+  createdAt     DateTime @default(now())
+
+  orderItem ServiceOrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@unique([orderItemId, minMonthlyGmv])
 }
 
 model UserSession {
@@ -514,6 +632,11 @@ model OnboardingEvent {
   @@index([onboardingId])
 }
 
+enum SignatureMethod {
+  OTP // accepted online with an emailed code
+  UPLOAD // signed on paper, scanned and uploaded
+}
+
 model AgreementTemplate {
   id          String      @id @default(cuid())
   version     Int         @unique
@@ -528,6 +651,7 @@ model Agreement {
   id           String          @id @default(cuid())
   onboardingId String
   templateId   String
+  orderId      String? // null only for agreements made before service orders
   status       AgreementStatus @default(PENDING)
   // Set to onboardingId while PENDING or SIGNED, null when VOID.
   // This allows only one live agreement per onboarding.
@@ -545,14 +669,17 @@ model Agreement {
   otpExpiresAt DateTime?
   otpAttempts  Int       @default(0)
 
-  pdfPublicId String?
-  createdAt   DateTime @default(now())
+  signatureMethod SignatureMethod? // null until signed
+  pdfPublicId     String? // signed PDF in private Cloudinary storage
+  createdAt       DateTime         @default(now())
 
   onboarding SellerOnboarding  @relation(fields: [onboardingId], references: [id], onDelete: Restrict)
   template   AgreementTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  order      ServiceOrder?     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   payments   Payment[]
 
   @@index([onboardingId])
+  @@index([orderId])
 }
 
 model Payment {
@@ -598,6 +725,7 @@ model EmailOutbox {
 
   @@index([sentAt])
 }
+
 // ─── Access control ─────────────────────────────────────────────
 
 enum PermissionScope {

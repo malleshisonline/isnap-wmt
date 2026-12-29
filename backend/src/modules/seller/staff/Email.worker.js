@@ -26,6 +26,7 @@ export async function sendPending() {
   for (const job of jobs) {
     try {
       const link = await createInviteLink(job.data.userId);
+      console.log("link",link)
       await sendInvitationEmail({ email: job.to, name: "Seller", invitationUrl: link });
       await prisma.emailOutbox.update({ where: { id: job.id }, data: { sentAt: new Date(), lastError: null } });
     } catch (err) {

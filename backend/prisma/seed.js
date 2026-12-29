@@ -60,11 +60,17 @@ async function main() {
     include: { employee: true },
   });
 
-  // 4. Make that employee the department's manager
-  await prisma.department.update({
-    where: { id: department.id },
-    data: { managerId: managerUser.employee.id },
+  // 4. Make that employee the department's manager. Skipped if the department already has a
+  //    manager or the employee manages another one (a person can manage only one department).
+  const managed = await prisma.department.findUnique({
+    where: { managerId: managerUser.employee.id },
   });
+  if (!managed && !department.managerId) {
+    await prisma.department.update({
+      where: { id: department.id },
+      data: { managerId: managerUser.employee.id },
+    });
+  }
 
   // 5. SELLER + SellerProfile (managed by the manager's Employee row)
   const sellerUser = await prisma.user.upsert({
