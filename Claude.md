@@ -28,7 +28,7 @@ Lead → Seller → Agreement → Tasks → Delivery → Alerts → Invoice → 
 - **Rework loop:** a seller may request changes within **7 days** after a task is `DONE`. The task re-opens with the **same owner** and keeps its history.
 - **Growth loop:** inactive marketplace registrations become `UpsellOpportunity` records for the key account manager (KAM).
 
-**Not in v1.0. Don't build these unless asked:** WMS, WhatsApp/SMS, payment gateway, marketplace APIs,
+**Not in v1.0. Don't build these unless asked:** WMS, WhatsApp/SMS, marketplace APIs,
 iBOSS integration, Admin 2FA, attendance/KPIs, support tickets/QC. Keep the code open for them
 (adapters, events) but write no feature code for them.
 
@@ -147,7 +147,8 @@ These are the rules most likely to be broken. Follow them exactly.
 - Format to ₹ only in the UI (`formatINR(paise)`).
 - Invoices: types `ADVANCE`, `BALANCE`, `COMPLETION`. GST is calculated on the server only. Invoice numbering is sequential and gap-safe (do it in a transaction).
 - Admin reviews an invoice before it is sent. Payments are recorded manually in v1.0.
-- Invoice and payment endpoints require an **`Idempotency-Key`** header. Repeat requests return the first result.
+- Exception (approved Dec 2026): seller onboarding payments use Razorpay and are verified automatically. `Payment.activeKey` prevents duplicates there, so no `Idempotency-Key` is needed.
+- Other invoice and payment endpoints require an **`Idempotency-Key`** header. Repeat requests return the first result.
 
 ### Never delete
 - `Invoice`, `InvoiceLine`, `Payment`, `AuditLog`, `Agreement` versions: **no hard or soft deletes.** Use statuses (`CANCELLED`, `VOID`) instead.

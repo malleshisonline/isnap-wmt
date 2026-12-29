@@ -27,6 +27,10 @@ export const env = {
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME,
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY,
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET,
+  // Optional at startup: only the seller payment step needs these.
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID,
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
   // Optional: only the "Fetch Website Leads" button needs these.
   websiteApiUrl: process.env.WEBSITE_API_URL,
   websiteApiKey: process.env.WEBSITE_API_KEY,

@@ -11,9 +11,7 @@ const STATUS_PATHS = {
   AGREEMENT_PENDING: "contract",
   PAYMENT_PENDING: "payment",
   PAYMENT_UNDER_REVIEW: "payment",
-  PASSWORD_PENDING: "payment",
-  COMPLETED: "completion",
-  CANCELLED: "completion",
+  PASSWORD_PENDING: "password",
   CONTRACT: "contract",
   PAYMENT: "payment",
 };
