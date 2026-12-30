@@ -10,6 +10,9 @@ const row = "flex w-full cursor-pointer items-center gap-4 rounded-md px-4 py-3 
 const linkClass = ({ isActive }) =>
   `${row} ${isActive ? "bg-[#3fa535] text-white" : "text-gray-700 hover:bg-green-50 dark:hover:bg-hover"}`;
 
+const childLinkClass = ({ isActive }) =>
+  `${row} ${isActive ? "bg-green-50 font-semibold text-[#268b1a] dark:bg-hover dark:text-green-300" : "text-gray-700 hover:bg-green-50 dark:hover:bg-hover"}`;
+
 export default function Sidebar({ onNavigate }) {
   const { user, logout } = useAuth();
   const { can, isAdmin, loading } = usePermissions();
@@ -63,7 +66,12 @@ export default function Sidebar({ onNavigate }) {
               {expanded && (
                 <div className="ml-8">
                   {children.map(childLink).map((child) => (
-                    <NavLink key={child.path} to={`${base}/${key}/${child.path}`} className={linkClass} onClick={onNavigate}>
+                    <NavLink
+                      key={child.label}
+                      to={child.path ? `${base}/${key}/${child.path}` : `${base}/${key}`}
+                      end={!child.path}
+                      className={childLinkClass}
+                      onClick={onNavigate}>
                       {child.label}
                     </NavLink>
                   ))}

@@ -1,13 +1,15 @@
 import { prisma } from "../../../config/db.js";
 import { ApiError } from "../../../utils/ApiError.js"; // or your own error class
+import { SALES_DEPARTMENT } from "../../../config/salesDepartment.js";
 import { scopeFor } from "../../../core/scope.js";
+import { writeAudit } from "../../../core/audit.js";
 import { createLeadSchema } from "./lead.validation.js";
 
 // A lead has no department of its own: it belongs to whoever it is assigned to.
 // OWN = leads assigned to the user (assignedToId is an Employee id),
 // DEPARTMENT = leads assigned to anyone in the user's department.
 // Unassigned leads (e.g. fresh imports) are seen only with ALL scope, so Admin can assign them.
-const leadScope = ({ user, scope }) =>
+export const leadScope = ({ user, scope }) =>
   scopeFor(user, scope, {
     ownerField: "assignedToId",
     departmentField: "assignedTo.departmentId",
@@ -32,7 +34,7 @@ async function findLeadInScope(id, access, include) {
   return lead;
 }
 
-const leadInclude = {
+export const leadInclude = {
   department: { select: { id: true, name: true } },
   createdBy: { select: { id: true } },
   assignedTo: {
@@ -42,6 +44,7 @@ const leadInclude = {
       department: { select: { id: true, name: true } },
     },
   },
+  _count: { select: { followUps: true } },
 };
 
 // Cross-field rules need the merged (existing + incoming) state
@@ -64,11 +67,19 @@ function assertStatusRules({ status, contactOutcome, followUpAt, lostReason }) {
   }
 }
 
-export async function createLead(data, access) {
+export async function createLead({ assignedToId, ...data }, access, assignAccess) {
   try {
-    return await prisma.lead.create({
-      data: { ...withCreatorAssignment(data, access), createdById: access.user.id },
-      include: leadInclude,
+    return await prisma.$transaction(async (tx) => {
+      if (assignedToId) await findAssignee(tx, assignedToId, assignAccess);
+      const lead = await tx.lead.create({
+        data: {
+          ...(assignedToId ? { ...data, assignedToId } : withCreatorAssignment(data, access)),
+          createdById: access.user.id,
+        },
+        include: leadInclude,
+      });
+      if (assignedToId) await auditAssignment(tx, lead.id, null, assignedToId, access);
+      return lead;
     });
   } catch (e) {
     if (e.code === "P2002")
@@ -206,6 +217,7 @@ export async function getAllLeads(q, access) {
     contactOutcome,
     source,
     departmentId,
+    assignedToId,
     search,
     followUpFrom,
     followUpTo,
@@ -221,6 +233,9 @@ export async function getAllLeads(q, access) {
     AND: [
       leadScope(access),
       ...(departmentId ? [{ assignedTo: { departmentId } }] : []),
+      ...(assignedToId
+        ? [{ assignedToId: assignedToId === "UNASSIGNED" ? null : assignedToId }]
+        : []),
     ],
     // Leads already converted to a seller are hidden from the list.
     seller: { is: null },
@@ -266,54 +281,188 @@ export async function getLeadById(id, access) {
   return findLeadInScope(id, access, { ...leadInclude, seller: { select: { id: true } } });
 }
 
-export async function updateLead(id, data, access) {
-  const existing = await findLeadInScope(id, access);
-  if (existing.status === "WON" && existing.convertedAt)
+export async function updateLead(id, input, access, assignAccess) {
+  const { followUp, assignedToId, ...data } = input;
+  const found = await findLeadInScope(id, access);
+  if (found.status === "WON" && found.convertedAt)
     throw new ApiError(409, "Converted leads cannot be edited");
 
-  const merged = { ...existing, ...data };
-  assertStatusRules(merged);
-
-  if (data.status === "NEW" && existing.status !== "NEW") {
-    throw new ApiError(400, "A lead cannot return to the new status.");
-  }
-  const outcomeMatchesStatus =
-    merged.status === "CONTACTED" ||
-    (merged.status === "WON" && merged.contactOutcome === "INTERESTED") ||
-    (merged.status === "LOST" && merged.contactOutcome === "NOT_INTERESTED");
-  if (data.contactOutcome != null && !outcomeMatchesStatus) {
-    throw new ApiError(400, "Contact outcomes must match the lead's Contacted outcome and final status.");
-  }
-  if (
-    data.status === "WON" &&
-    (!["NEW", "CONTACTED", "WON"].includes(existing.status) ||
-      merged.contactOutcome !== "INTERESTED")
-  ) {
-    throw new ApiError(400, "An Interested outcome is required to mark a lead as Won.");
-  }
-  if (
-    data.status === "LOST" &&
-    existing.status !== "LOST" &&
-    (!["NEW", "CONTACTED"].includes(existing.status) ||
-      merged.contactOutcome !== "NOT_INTERESTED")
-  ) {
-    throw new ApiError(400, "A Not interested outcome is required to mark a lead as Lost.");
-  }
-
-  // Clear stale fields when status moves away from them
-  if (data.status && data.status !== "LOST") data.lostReason = null;
-
   try {
-    return await prisma.lead.update({
-      where: { id },
-      data,
-      include: leadInclude,
+    // One transaction: the contact, the new status and the new owner are saved together or not at all.
+    return await prisma.$transaction(async (tx) => {
+      if (followUp) await logFollowUp(tx, id, followUp, access);
+      const existing = followUp ? await tx.lead.findUnique({ where: { id } }) : found;
+      await assertLeadChange(tx, existing, data);
+
+      if (assignedToId && assignedToId !== existing.assignedToId) {
+        await assignInTransaction(tx, { leadIds: [id], assignedToId }, assignAccess);
+      }
+
+      // Clear stale fields when status moves away from them
+      if (data.status && data.status !== "LOST") data.lostReason = null;
+      if (data.status && data.status !== existing.status) data.statusChangedAt = new Date();
+      return tx.lead.update({ where: { id }, data, include: leadInclude });
     });
   } catch (e) {
     if (e.code === "P2002")
       throw new ApiError(409, "A lead with this email already exists");
     throw e;
   }
+}
+
+async function assertLeadChange(tx, existing, data) {
+  // A contact is recorded only as a follow-up row, so an edit can't overwrite the history.
+  const changesOutcome =
+    data.contactOutcome !== undefined && data.contactOutcome !== existing.contactOutcome;
+  const reschedules =
+    data.followUpAt !== undefined &&
+    data.followUpAt?.getTime() !== existing.followUpAt?.getTime() &&
+    existing.status !== "NEW"; // a new lead only has its first contact planned
+  const replansMode =
+    data.followUpMode !== undefined &&
+    data.followUpMode !== existing.followUpMode &&
+    existing.status !== "NEW";
+  const skipsFirstContact = data.status === "CONTACTED" && existing.status === "NEW";
+  if (changesOutcome || reschedules || replansMode || skipsFirstContact) {
+    throw new ApiError(400, "Log a follow-up to change the contact outcome or the next follow-up date.");
+  }
+
+  if (data.status === "WON" && existing.status !== "WON") {
+    const followUps = await tx.leadFollowUp.count({ where: { leadId: existing.id } });
+    if (followUps === 0) {
+      throw new ApiError(400, "Log at least one follow-up before marking this lead as Won.");
+    }
+  }
+
+  assertStatusRules({ ...existing, ...data });
+
+  if (data.status === "NEW" && existing.status !== "NEW") {
+    throw new ApiError(400, "A lead cannot return to the new status.");
+  }
+  if (
+    data.status === "LOST" &&
+    existing.status !== "LOST" &&
+    existing.contactOutcome !== "NOT_INTERESTED"
+  ) {
+    throw new ApiError(400, "A Not interested outcome is required to mark a lead as Lost.");
+  }
+}
+
+// Who the user may assign leads to: active Sales employees in their scope. Managers hand
+// leads out, they don't receive them, and other departments don't work on leads.
+const assigneeWhere = ({ user, scope }) => ({
+  AND: [
+    scopeFor(user, scope, { ownerField: "id", departmentField: "departmentId" }),
+    { user: { accountStatus: "ACTIVE", role: "EMPLOYEE" } },
+    { department: { name: { startsWith: SALES_DEPARTMENT, mode: "insensitive" } } },
+  ],
+});
+
+export async function listAssignees(access) {
+  const employees = await prisma.employee.findMany({
+    where: assigneeWhere(access),
+    select: {
+      id: true,
+      user: { select: { name: true, role: true } },
+      department: { select: { id: true, name: true } },
+    },
+    orderBy: { user: { name: "asc" } },
+  });
+  return employees.map(({ id, user, department }) => ({
+    id,
+    name: user.name,
+    role: user.role,
+    department,
+  }));
+}
+
+async function findAssignee(tx, assignedToId, access) {
+  const assignee = await tx.employee.findFirst({
+    where: { AND: [{ id: assignedToId }, assigneeWhere(access)] },
+    select: { id: true, user: { select: { name: true } } },
+  });
+  if (!assignee) throw new ApiError(400, "Select an active Sales employee you can assign leads to.");
+  return assignee;
+}
+
+const auditAssignment = (tx, leadId, before, after, access) =>
+  writeAudit(tx, {
+    actorId: access.user.id,
+    action: "LEAD_ASSIGNED",
+    entity: "Lead",
+    entityId: leadId,
+    before: { assignedToId: before },
+    after: { assignedToId: after },
+  });
+
+async function assignInTransaction(tx, { leadIds, assignedToId }, access) {
+  const assignee = await findAssignee(tx, assignedToId, access);
+  const leads = await tx.lead.findMany({
+    where: { AND: [{ id: { in: leadIds } }, leadScope(access)] },
+    select: { id: true, assignedToId: true, seller: { select: { id: true } } },
+  });
+  // All or nothing, so the user never has to work out which leads were left behind.
+  if (leads.length !== leadIds.length) throw new ApiError(404, "One or more leads were not found.");
+  // A seller's department comes from its lead, so moving the lead would move the seller too.
+  if (leads.some((lead) => lead.seller)) {
+    throw new ApiError(409, "Leads already converted to a seller can't be reassigned.");
+  }
+
+  const changed = leads.filter((lead) => lead.assignedToId !== assignedToId);
+  await tx.lead.updateMany({
+    where: { id: { in: changed.map((lead) => lead.id) } },
+    data: { assignedToId },
+  });
+  for (const lead of changed) {
+    await auditAssignment(tx, lead.id, lead.assignedToId, assignedToId, access);
+  }
+  return { assignedCount: changed.length, assignedTo: { id: assignee.id, name: assignee.user.name } };
+}
+
+export const assignLeads = (data, access) =>
+  prisma.$transaction((tx) => assignInTransaction(tx, data, access));
+
+const followUpInclude = { createdBy: { select: { id: true, name: true } } };
+
+export async function listFollowUps(id, access) {
+  await findLeadInScope(id, access);
+  return prisma.leadFollowUp.findMany({
+    where: { leadId: id },
+    include: followUpInclude,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+// Adds one row to the history and copies its result to the lead. Logging a contact
+// with a Lost lead re-opens it as Contacted.
+async function logFollowUp(tx, id, { mode, outcome, notes, nextFollowUpAt, nextMode }, access) {
+  const followUpNeeded = outcome === "FOLLOW_UP_REQUIRED";
+  const nextDate = followUpNeeded ? nextFollowUpAt : null;
+  const plannedMode = followUpNeeded ? nextMode ?? null : null;
+  await tx.lead.updateMany({
+    where: { id, status: { in: ["NEW", "LOST"] } },
+    data: { statusChangedAt: new Date() },
+  });
+  // The status check is part of the update, so a lead marked Won a moment ago isn't re-opened.
+  const updated = await tx.lead.updateMany({
+    where: { id, status: { not: "WON" }, seller: { is: null } },
+    data: { status: "CONTACTED", contactOutcome: outcome, followUpAt: nextDate, followUpMode: plannedMode, lostReason: null },
+  });
+  if (updated.count === 0) throw new ApiError(409, "This lead is already Won, so no more follow-ups can be logged.");
+
+  return tx.leadFollowUp.create({
+    data: { leadId: id, mode, outcome, notes, nextFollowUpAt: nextDate, nextMode: plannedMode, createdById: access.user.id },
+    include: followUpInclude,
+  });
+}
+
+export async function addFollowUp(id, data, access) {
+  await findLeadInScope(id, access);
+  return prisma.$transaction(async (tx) => {
+    const followUp = await logFollowUp(tx, id, data, access);
+    const lead = await tx.lead.findUnique({ where: { id }, include: leadInclude });
+    return { followUp, lead };
+  });
 }
 
 export async function deleteLead(id, access) {

@@ -1,23 +1,28 @@
-import { CirclePlus, Download, RefreshCw, Search, Upload } from "lucide-react";
+import { CirclePlus, Download, RefreshCw, Search, Upload, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import Pagination from "../../../components/ui/Pagination";
+import AssignLeadsDialog from "../leads/components/AssignLeadsDialog";
+import FollowUpDrawer from "../leads/components/FollowUpDrawer";
 import EditLeadDrawer from "../leads/components/EditLeadDrawer";
 import LeadsTable from "../leads/components/LeadsTable";
 import {
   errorMessage,
+  useAssigneesQuery,
   useDeleteLead,
   useFetchWebsiteLeads,
   useLeadsQuery,
 } from "../leads/hooks/useLeads";
 import { LEAD_STATUSES } from "../leads/schemas/leadSchema";
 import { usePermissions } from "../../auth/hooks/usePermissions";
+import { canCreateSeller } from "../../../config/navigation";
+import { useAuth } from "../../auth/context/AuthContext";
 import { useBasePath } from "../../auth/hooks/useBasePath";
 import { toast } from "../../../lib/toast";
 
 const LIMIT = 10;
-const EMPTY = { search: "", status: "" };
+const EMPTY = { search: "", status: "", assignedToId: "" };
 const STATUS_BY_SLUG = {
   new: "NEW",
   contacted: "CONTACTED",
@@ -26,7 +31,9 @@ const STATUS_BY_SLUG = {
 };
 
 export default function ManageLeadsPage({ statusSlug }) {
-  const { can, scopeOf } = usePermissions();
+  const { user } = useAuth();
+  const { can, scopeOf, isAdmin } = usePermissions();
+  const canAssign = can("leads.assign");
   const base = useBasePath();
 
   const routeStatus = STATUS_BY_SLUG[statusSlug];
@@ -41,6 +48,9 @@ export default function ManageLeadsPage({ statusSlug }) {
     status: routeStatus ?? "",
   }));
   const [drawer, setDrawer] = useState(null); // { lead, readOnly }
+  const [followUpLead, setFollowUpLead] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]); // kept while moving between pages
+  const [assigning, setAssigning] = useState(false);
   // Not a toast: this stays until the waiting leads are fetched.
   const [moreWebsiteLeads, setMoreWebsiteLeads] = useState(false);
 
@@ -49,21 +59,34 @@ export default function ManageLeadsPage({ statusSlug }) {
     status: routeStatus ?? filters.status,
     limit: LIMIT,
   });
+  const assignees = useAssigneesQuery({ enabled: canAssign });
   const remove = useDeleteLead();
   const websiteLeads = useFetchWebsiteLeads();
 
   const applyFilters = (e) => {
     e.preventDefault();
     setFilters({ ...draft, page: 1 });
+    setSelectedIds([]); // never assign leads the user can no longer see in the list
   };
   const reset = () => {
     const resetFilters = { ...EMPTY, status: routeStatus ?? "" };
     setDraft(resetFilters);
     setFilters({ ...resetFilters, page: 1 });
+    setSelectedIds([]);
   };
+  const handleSelect = (ids, selected) =>
+    setSelectedIds((current) => {
+      const others = current.filter((id) => !ids.includes(id));
+      return selected ? [...others, ...ids] : others;
+    });
   const handleDelete = (lead) => {
     if (!window.confirm(`Delete the lead for ${lead.customerName}?`)) return;
-    remove.mutate(lead.id, { onSuccess: () => toast.success(`Lead for ${lead.customerName} deleted.`) });
+    remove.mutate(lead.id, {
+      onSuccess: () => {
+        handleSelect([lead.id], false);
+        toast.success(`Lead for ${lead.customerName} deleted.`);
+      },
+    });
   };
   const handleFetchWebsiteLeads = () =>
     websiteLeads.mutate(undefined, {
@@ -130,6 +153,19 @@ export default function ManageLeadsPage({ statusSlug }) {
                 {s.label}
               </option>
             ))}
+          </select>
+        )}
+        {canAssign && (
+          <select
+            aria-label="Filter by assigned team member"
+            value={draft.assignedToId}
+            onChange={(e) => setDraft({ ...draft, assignedToId: e.target.value })}
+            className={`${control} w-full sm:w-52`}
+          >
+            <option value="">Assigned to anyone</option>
+            {/* Only users who can see every lead can see unassigned ones. */}
+            {scopeOf("leads.view") === "ALL" && <option value="UNASSIGNED">Unassigned</option>}
+            {assignees.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         )}
         <button
@@ -227,9 +263,20 @@ export default function ManageLeadsPage({ statusSlug }) {
             </h2>
             <p className="mt-1 text-xs text-muted">Track prospects and follow-up status.</p>
           </div>
-          <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-[#268b1a]">
-            {data?.total ?? data?.items?.length ?? 0} leads
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {selectedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setAssigning(true)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#3fa535] px-4 py-2 text-sm text-white hover:bg-[#368f2d]"
+              >
+                <UserPlus size={16} /> Assign {selectedIds.length} selected
+              </button>
+            )}
+            <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-[#268b1a]">
+              {data?.total ?? data?.items?.length ?? 0} leads
+            </span>
+          </div>
         </div>
         <LeadsTable
           leads={data?.items ?? []}
@@ -238,6 +285,11 @@ export default function ManageLeadsPage({ statusSlug }) {
           onView={(lead) => setDrawer({ lead, readOnly: true })}
           onEdit={can("leads.edit") ? (lead) => setDrawer({ lead, readOnly: false }) : undefined}
           onDelete={can("leads.delete") ? handleDelete : undefined}
+          onFollowUps={setFollowUpLead}
+          showAssignee={scopeOf("leads.view") !== "OWN"}
+          selectedIds={selectedIds}
+          onSelect={canAssign ? handleSelect : undefined}
+          createSellerPath={canCreateSeller(user, { can, isAdmin }) ? `${base}/sellers/add-seller` : undefined}
         />
         <Pagination
           page={filters.page}
@@ -246,6 +298,24 @@ export default function ManageLeadsPage({ statusSlug }) {
         />
       </section>
 
+      {assigning && (
+        <AssignLeadsDialog
+          leadIds={selectedIds}
+          onClose={() => setAssigning(false)}
+          onAssigned={() => {
+            setAssigning(false);
+            setSelectedIds([]);
+          }}
+        />
+      )}
+      {followUpLead && (
+        <FollowUpDrawer
+          key={followUpLead.id}
+          lead={followUpLead}
+          canLog={can("leads.edit")}
+          onClose={() => setFollowUpLead(null)}
+        />
+      )}
       {drawer && (
         <EditLeadDrawer
           key={drawer.lead.id}

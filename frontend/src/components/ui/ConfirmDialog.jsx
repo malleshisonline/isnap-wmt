@@ -25,7 +25,7 @@ export default function ConfirmDialog({
       if (e.key === "Escape" && !pending) return onCancel();
       if (e.key !== "Tab") return;
       // keep focus inside the dialog
-      const items = [...document.querySelectorAll("[data-dialog] input, [data-dialog] button:not(:disabled)")];
+      const items = [...document.querySelectorAll("[data-dialog] input, [data-dialog] select, [data-dialog] button:not(:disabled)")];
       const first = items[0];
       const last = items[items.length - 1];
       if (!first) return;

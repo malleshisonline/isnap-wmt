@@ -135,6 +135,10 @@ afterAll(async () => {
   // Test-only rows written by the test admin (role grid changes).
   await prisma.auditLog.deleteMany({ where: { actorId: u.admin?.id } });
   await prisma.emailOutbox.deleteMany({ where: { to: { contains: tag } } });
+  // Portal-created sellers have an onboarding record, which blocks deleting the seller.
+  const onboarding = { sellerProfile: { userId: { in: created.users } } };
+  await prisma.onboardingEvent.deleteMany({ where: { onboarding } });
+  await prisma.sellerOnboarding.deleteMany({ where: onboarding });
   await prisma.user.deleteMany({ where: { id: { in: created.users }, role: 'SELLER' } });
   await prisma.lead.deleteMany({ where: { id: { in: created.leads } } });
   await prisma.lead.deleteMany({ where: { customerName: { contains: tag } } });
@@ -163,6 +167,32 @@ const MATRIX = [
   ['POST', '/leads/website-fetch', 'manager', 403],
   ['POST', '/leads/website-fetch', 'employee', 403],
   ['POST', '/leads/website-fetch', 'seller', 403],
+  ['GET', '/leads/summary', 'anon', 401],
+  ['GET', '/leads/summary', 'admin', 200],
+  ['GET', '/leads/summary', 'manager', 200],
+  ['GET', '/leads/summary', 'employee', 200],
+  ['GET', '/leads/summary', 'seller', 403],
+  ['GET', '/leads/assignees', 'anon', 401],
+  ['GET', '/leads/assignees', 'admin', 200],
+  ['GET', '/leads/assignees', 'manager', 200],
+  ['GET', '/leads/assignees', 'employee', 403],
+  ['GET', '/leads/assignees', 'seller', 403],
+  // 400 = allowed, but the empty body is rejected
+  ['POST', '/leads/assign', 'anon', 401],
+  ['POST', '/leads/assign', 'admin', 400],
+  ['POST', '/leads/assign', 'manager', 400],
+  ['POST', '/leads/assign', 'employee', 403],
+  ['POST', '/leads/assign', 'seller', 403],
+  ['GET', '/leads/nope/follow-ups', 'anon', 401],
+  ['GET', '/leads/nope/follow-ups', 'admin', 404],
+  ['GET', '/leads/nope/follow-ups', 'manager', 404],
+  ['GET', '/leads/nope/follow-ups', 'employee', 404],
+  ['GET', '/leads/nope/follow-ups', 'seller', 403],
+  ['POST', '/leads/nope/follow-ups', 'anon', 401],
+  ['POST', '/leads/nope/follow-ups', 'admin', 400],
+  ['POST', '/leads/nope/follow-ups', 'manager', 400],
+  ['POST', '/leads/nope/follow-ups', 'employee', 400],
+  ['POST', '/leads/nope/follow-ups', 'seller', 403],
 
   // Sellers (had no auth at all before)
   ['GET', '/sellers', 'anon', 401],
@@ -173,9 +203,9 @@ const MATRIX = [
   ['GET', '/sellers', 'manager', 200],
   ['GET', '/sellers', 'employee', 200],
   ['GET', '/sellers', 'seller', 403],
-  ['POST', '/sellers', 'manager', 403],
+  ['POST', '/sellers', 'manager', 400], // managers create sellers; the empty body is rejected
   ['POST', '/sellers', 'employee', 403],
-  ['POST', '/seller-portal/create', 'manager', 403],
+  ['POST', '/seller-portal/create', 'manager', 400],
   ['POST', '/seller-portal/create', 'employee', 403],
   ['POST', '/seller-portal/create', 'seller', 403],
   ['POST', '/seller-portal/create', 'admin', 400],
@@ -364,6 +394,36 @@ describe('login returns access for the sidebar', () => {
     expect(login.body.user).not.toHaveProperty('appRoleId');
   });
 
+  it('returns the department, designation and photo from both login and /auth/me', async () => {
+    const profilePhotoUrl = 'https://res.cloudinary.com/demo/photo.jpg';
+    await prisma.employee.update({
+      where: { id: u.employee.employee.id },
+      data: { designation: 'Sales Executive', profilePhotoUrl },
+    });
+    const login = await request(app)
+      .post(`${api}/auth/login`)
+      .send({ email: u.employee.email, password: TEST_PASSWORD });
+    const me = await send('employee', 'GET', '/auth/me');
+    for (const { user } of [login.body, me.body]) {
+      expect(user).toMatchObject({ designation: 'Sales Executive', profilePhotoUrl, department: { name: sales.name } });
+    }
+    // Admin has no employee record.
+    expect((await send('admin', 'GET', '/auth/me')).body.user).toMatchObject({ designation: null, department: null, profilePhotoUrl: null });
+  });
+
+  it('returns the brand logo of a seller from both login and /auth/me', async () => {
+    const brandLogoUrl = 'https://res.cloudinary.com/demo/logo.png';
+    await prisma.sellerProfile.update({ where: { userId: u.seller.id }, data: { businessLogoUrl: brandLogoUrl } });
+    const login = await request(app)
+      .post(`${api}/auth/login`)
+      .send({ email: u.seller.email, password: TEST_PASSWORD });
+    const me = await send('seller', 'GET', '/auth/me');
+    for (const { user } of [login.body, me.body]) {
+      expect(user).toMatchObject({ brandLogoUrl, profilePhotoUrl: null });
+      expect(user).not.toHaveProperty('sellerProfile');
+    }
+  });
+
   it('includes the staff department after restoring an authenticated session', async () => {
     const me = await send('portalManager', 'GET', '/auth/me');
     expect(me.body.user.department.name).toBe(sales.name);
@@ -440,7 +500,10 @@ describe('seller scope', () => {
   });
 
   it('manager sees sellers converted from their department', async () => {
-    expect(idsOf(await list('manager'), 'sellers')).toEqual([fx.salesSeller.id]);
+    // The portal tests above also create sellers in Sales, so check membership, not the exact list.
+    const ids = idsOf(await list('manager'), 'sellers');
+    expect(ids).toContain(fx.salesSeller.id);
+    expect(ids).not.toContain(fx.techSeller.id);
     expect((await send('manager', 'GET', `/sellers/${fx.techSeller.id}`)).status).toBe(404);
   });
 

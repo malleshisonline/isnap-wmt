@@ -11,6 +11,7 @@ export default function EditLeadDrawer({ lead, readOnly, onClose, onSaved }) {
       <LeadForm
         columns={2}
         showStatus
+        currentAssignee={lead.assignedTo && { id: lead.assignedTo.id, name: lead.assignedTo.user.name }}
         readOnly={readOnly}
         defaultValues={toFormValues(lead)}
         isSubmitting={isPending}
@@ -18,7 +19,7 @@ export default function EditLeadDrawer({ lead, readOnly, onClose, onSaved }) {
         serverError={error && errorMessage(error)}
         onCancel={onClose}
         onSubmit={(values) =>
-          mutate({ id: lead.id, previous: lead, payload: toPayload(values, { includeStatus: true }) }, { onSuccess: onSaved })
+          mutate({ id: lead.id, previous: lead, payload: toPayload(values) }, { onSuccess: onSaved })
         }
       />
     </Drawer>

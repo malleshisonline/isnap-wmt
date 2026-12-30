@@ -169,7 +169,7 @@ and writes `changedAt` and `changedById`. Never set `status` directly.
 
 | Record | Statuses |
 |---|---|
-| Lead | `NEW → CONTACTED → FOLLOW_UP → PROPOSAL_SHARED → NEGOTIATION → WON` (convert to seller) or `LOST` (reason required). Score: `HOT / WARM / COLD`. There is **no "Closed" status.** |
+| Lead | `NEW → CONTACTED → WON` (convert to seller) or `LOST` (reason required). A contacted lead has an outcome: `INTERESTED`, `NOT_INTERESTED` or `FOLLOW_UP_REQUIRED`. Only `INTERESTED` can become `WON`, and only `NOT_INTERESTED` can become `LOST`. There is **no "Closed" status.** |
 | Seller | `DRAFT → INVITED` (72 h link) `→ AGREEMENT_PENDING → ACTIVE ⇄ ON_HOLD → INACTIVE` |
 | SellerPlatform | `NOT_REGISTERED → REGISTRATION_IN_PROGRESS → ACTIVE → INACTIVE → REACTIVATED` |
 | Task | `NEW → TODO` (assigned) `→ IN_PROGRESS → DONE → CHANGE_REQUESTED` (≤7 days after Done) |
@@ -188,8 +188,9 @@ and writes `changedAt` and `changedById`. Never set `status` directly.
 ### Leads
 - Required fields: name, mobile, business type, lead source, assigned to, next follow-up date, details.
 - Run a duplicate check on mobile and email (warn, and show the existing lead).
-- Each follow-up is a **new `LeadFollowUp` row** (date, mode, outcome, next date). Never overwrite. Show the follow-up count and the owner-written lead summary at the top.
-- Converting a `WON` lead creates a `Seller` linked to the lead.
+- Each follow-up is a **new `LeadFollowUp` row** (date, mode, outcome, next date). Never overwrite. The contact outcome and next date change only by logging a follow-up, and `WON` needs at least one. Calls, messages and emails are logged, not sent from WMT. Show the follow-up count and the owner-written lead summary at the top.
+- Managers assign leads to team members (`leads.assign`). Team members follow up and mark the lead `WON` or `LOST`.
+- Converting a `WON` lead creates a `Seller` linked to the lead. Only a manager (or Admin) does this.
 
 ### Master data
 - States/cities, services (manager, team, SLA, price, billing type), task templates, categories, marketplaces
@@ -373,4 +374,6 @@ Build these behind config or an adapter until they are confirmed:
 - **DB hosting:** local Postgres for development; self-hosted Postgres on the Hostinger VPS for production. **Not Neon** (this overrides the blueprint).
 - **No Docker** for development or deployment.
 - **Architecture:** modular monolith (one React app, one Express API, one database). Modules can be split out later if needed.
-- **Roles and permissions (21 Dec 2026):** `User.role` stays as the account type (Admin / Manager / Employee / Seller). Admin can create, edit and delete custom roles (`AppRole`) and permissions, and each user gets one role. Department is the data boundary: a scope is Own / Department / All, and modules can be switched off per department. Job role stays for work assignment only. See `docs/permissions.md`.  
+- **Roles and permissions (21 Dec 2026):** `User.role` stays as the account type (Admin / Manager / Employee / Seller). Admin can create, edit and delete custom roles (`AppRole`) and permissions, and each user gets one role. Department is the data boundary: a scope is Own / Department / All, and modules can be switched off per department. Job role stays for work assignment only. See `docs/permissions.md`.
+- **Lead assignment (30 Dec 2026):** managers assign leads to Sales employees only, those employees follow up, managers create the seller. The simpler lead statuses above replace the blueprint's list. The manager's "lead won" alert will be an in-app notification in a later phase, not an email.
+- **Leads dashboard (30 Dec 2026):** built ahead of Phase 2b at the team's request. Only employees of the Sales department see it, with their own assigned leads; everyone else sees the welcome banner. Each lead counts once, under its current status.

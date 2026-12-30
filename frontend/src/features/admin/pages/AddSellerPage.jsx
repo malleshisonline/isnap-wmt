@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import PageHeader from "../../../components/ui/PageHeader";
 import { errorMessage } from "../../../lib/errorMessage";
 import SellerForm from "../sellers/components/SellerForm";
@@ -13,6 +13,7 @@ import { toast } from "../../../lib/toast";
 export default function AddSellerPage() {
   const LIST = `${useBasePath()}/sellers`;
   const navigate = useNavigate();
+  const initialLeadId = useLocation().state?.leadId; // set by "Create seller" on a Won lead
   const { user } = useAuth();
   const { isAdmin } = usePermissions();
   const { mutate, isPending, error } = useCreateSeller();
@@ -26,6 +27,7 @@ export default function AddSellerPage() {
         {managers.isError && <p role="alert" className="mb-4 text-sm text-red-600">Couldn't load Sales Managers.</p>}
         <SellerForm
           defaultValues={emptySeller}
+          initialLeadId={initialLeadId}
           managerOptions={managers.data ?? []}
           currentManagerId={currentManager?.id}
           isAdmin={isAdmin}
