@@ -43,6 +43,8 @@ import SelectServicesPage from "../../features/seller/onBoarding/pages/SelectSer
 import ContractPage from "../../features/seller/onBoarding/pages/ContractPage";
 import PaymentPage from "../../features/seller/onBoarding/pages/PaymentPage";
 import BillsPage from "../../features/seller/bills/pages/BillsPage";
+import NotificationsPage from "../../features/notifications/pages/NotificationsPage";
+import DocumentsPage from "../../features/seller/documents/pages/DocumentsPage";
 import SetPasswordPage from "../../features/seller/onBoarding/pages/SetPasswordPage";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
@@ -82,6 +84,7 @@ export default function AppRouter() {
           <Route path={role.toLowerCase()} element={<DashboardLayout />}>
             <Route element={<PermissionGate />}>
               <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
               {/* Staff pages exist for every staff role; PermissionGate blocks the ones the
                 user's permissions don't allow, and the API checks again on every request. */}
               {role !== "SELLER" && (
@@ -154,6 +157,7 @@ export default function AppRouter() {
                 </>
               )}
               {role === "SELLER" && <Route path="bills" element={<BillsPage />} />}
+              {role === "SELLER" && <Route path="documents" element={<DocumentsPage />} />}
               {/* Access control manages access itself, so it stays Admin-only. */}
               {role === "ADMIN" && (
                 <>

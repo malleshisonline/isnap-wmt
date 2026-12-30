@@ -51,6 +51,7 @@ const reset = async () => {
   await prisma.auditLog.deleteMany({ where: { entity: "Payment", entityId: { in: paid.map((p) => p.id) } } });
   await prisma.payment.deleteMany({ where: { billId: { in: list } } });
   await prisma.monthlyBill.deleteMany({ where: { id: { in: list } } });
+  await prisma.notification.deleteMany({ where: { userId: { in: users } } });
 };
 
 beforeAll(async () => {
@@ -174,6 +175,9 @@ describe("reminders", () => {
     const days = ["01-31", "01-31", "02-01", "02-04", "02-05", "02-07", "02-08", "02-08", "02-09"];
     for (const date of days) await run(`2027-${date}`);
     expect(await stages()).toEqual(["issued", "soon", "due", "overdue", "overdue"]);
+    const inApp = await prisma.notification.findMany({ where: { userId: ids.user }, orderBy: { createdAt: "asc" } });
+    expect(inApp).toHaveLength(5);
+    expect(inApp[0]).toMatchObject({ type: "BILL_REMINDER", path: "bills", title: "Your iSnap monthly bill of ₹20,060.00" });
     const admins = await prisma.user.count({ where: { role: "ADMIN", accountStatus: "ACTIVE" } });
     expect((await mails()).filter((mail) => mail.template === "BILL_OVERDUE_ADMIN")).toHaveLength(admins);
 

@@ -1,5 +1,6 @@
-import { Bell, Menu, Moon, Search, Settings,Sun } from "lucide-react";
+import { Menu, Moon, Search, Settings,Sun } from "lucide-react";
 import Avatar from "../../components/ui/Avatar";
+import NotificationBell from "../../features/notifications/components/NotificationBell";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { useTheme } from "../../app/providers/ThemeProvider";
 import { ROLE_LABELS } from "../../config/roleLabels";
@@ -30,7 +31,7 @@ export default function Topbar({ onMenu }) {
         >
           {dark ? <Sun size={20} /> : <Moon size={20} />}
         </button>
-        <Bell size={20} />
+        <NotificationBell />
         <Settings size={20} />
         <div className="flex items-center gap-2">
           {user.role === "SELLER"

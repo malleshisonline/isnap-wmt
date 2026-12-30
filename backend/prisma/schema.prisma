@@ -39,6 +39,7 @@ model User {
 
   leadsCreated  Lead[] // Lead.createdBy
   leadFollowUps LeadFollowUp[] // follow-ups this user logged
+  notifications Notification[]
 
   // Seller onboarding
   onboardingsCreated SellerOnboarding[] @relation("OnboardingCreatedBy")
@@ -96,6 +97,9 @@ model SellerProfile {
   lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
   onboarding SellerOnboarding?
+
+  documents   SellerDocument[]
+  bankAccount SellerBankAccount?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -803,6 +807,24 @@ model EmailOutbox {
   @@index([sentAt])
 }
 
+// In-app notifications (the bell). Any module adds them with notify().
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String // e.g. LEAD_ASSIGNED; text, so a new module needs no migration
+  title     String
+  body      String?
+  path      String? // page to open, without the role, e.g. "leads"
+  dedupeKey String?   @unique // set when a job must never send the same one twice
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+}
+
 // ─── Access control ─────────────────────────────────────────────
 
 enum PermissionScope {
@@ -894,4 +916,46 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([actorId])
   @@index([createdAt])
+}
+
+enum SellerDocumentType {
+  PAN_CARD
+  GST_CERTIFICATE
+  BANK_PROOF
+  ADDRESS_PROOF
+  IDENTITY_PROOF
+}
+
+// Business documents the seller uploads after onboarding. One current file per type.
+// The file is private in Cloudinary: only its reference is stored, never a link.
+model SellerDocument {
+  id              String             @id @default(cuid())
+  sellerProfileId String
+  type            SellerDocumentType
+  proofKind       String? // which proof was given, e.g. AADHAAR (only for types that offer a choice)
+  publicId        String
+  resourceType    String
+  format          String
+  fileName        String // the seller's own file name, for display
+  bytes           Int
+  uploadedAt      DateTime           @default(now()) // changes when the file is replaced
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
+
+  @@unique([sellerProfileId, type])
+}
+
+model SellerBankAccount {
+  id                     String   @id @default(cuid())
+  sellerProfileId        String   @unique
+  holderName             String
+  accountNumberEncrypted String // AES-256-GCM, see utils/encryption.js
+  accountLast4           String
+  ifsc                   String
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
 }

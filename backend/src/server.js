@@ -3,6 +3,7 @@ import { env } from './config/env.js';
 import { prisma } from './config/db.js';
 import { startEmailWorker } from '../src/jobs/email.worker.js';
 import { startBillingWorker } from './jobs/billing.worker.js';
+import { startNotificationWorker } from './jobs/notification.worker.js';
 import { startPaymentWorker } from './jobs/payment.worker.js';
 
 let server;
@@ -20,6 +21,7 @@ async function startServer() {
   startEmailWorker()
   startPaymentWorker();
   startBillingWorker();
+  startNotificationWorker();
 
   server = app.listen(env.port, () => {
     console.log(`Server running on http://localhost:${env.port} (${env.nodeEnv})`);

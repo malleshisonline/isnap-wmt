@@ -64,6 +64,20 @@ export const UPLOAD_TYPES = {
             allowed_formats: ['pdf'],
         },
     },
+    // Sellers upload these through /seller-portal/documents, not POST /uploads/:type
+    'seller-document': {
+        adminOnly: true,
+        maxMb: 5,
+        mimeTypes: ['image/jpeg', 'image/png', 'application/pdf'],
+        allowedLabel: 'JPG, PNG or PDF',
+        isPrivate: true,
+        cloudinary: {
+            folder: 'isnap/sellers/documents',
+            resource_type: 'image', // Cloudinary stores PDFs as "image"
+            type: 'authenticated',
+            allowed_formats: ['jpg', 'png', 'pdf'],
+        },
+    },
     'category-csv': {
         permissions: ['master-data.create', 'master-data.edit'],
         maxMb: 10,

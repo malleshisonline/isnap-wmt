@@ -1,5 +1,7 @@
 // Creates monthly bills and queues reminders. Safe to run as often as you like. Money is in paise.
 import { prisma } from "../../../config/db.js";
+import { notify } from "../../shared/notifications/notifications.service.js";
+import { billTitle } from "./bill.emails.js";
 import { addDays, addMonths, daysBetween, toBillingDay } from "./bill.dates.js";
 
 const DUE_DAYS = 7; // days the seller has to pay after the bill is issued
@@ -82,7 +84,7 @@ async function queueReminders(now, sellerProfileId) {
       status: "DUE",
       sellerProfile: { user: { accountStatus: "ACTIVE" } },
     },
-    select: { id: true, dueDate: true, sellerProfile: { select: { user: { select: { email: true } } } } },
+    select: { id: true, dueDate: true, totalAmount: true, sellerProfile: { select: { user: { select: { id: true, email: true } } } } },
   });
   const staged = bills.map((bill) => ({ ...bill, stage: reminderStage(daysBetween(today, bill.dueDate)) }));
   const overdue = staged.filter((bill) => bill.stage === "overdue");
@@ -90,14 +92,26 @@ async function queueReminders(now, sellerProfileId) {
     ? await prisma.user.findMany({ where: { role: "ADMIN", accountStatus: "ACTIVE" }, select: { id: true, email: true } })
     : [];
 
+  // Once per stage; once a day while overdue
+  const keyOf = ({ id, stage }) =>
+    `bill:${id}:${stage}${stage === "overdue" ? `:${today.toISOString().slice(0, 10)}` : ""}`;
+
+  await notify(staged.map((bill) => ({
+    userId: bill.sellerProfile.user.id,
+    type: "BILL_REMINDER",
+    title: billTitle(bill.stage, bill),
+    body: "Open Monthly Bills to see the details and pay online.",
+    path: "bills",
+    dedupeKey: keyOf(bill),
+  })));
+
   const { count } = await prisma.emailOutbox.createMany({
     data: [
       ...staged.map(({ id, stage, sellerProfile }) => ({
         to: sellerProfile.user.email,
         template: "BILL_REMINDER",
         data: { billId: id, stage },
-        // Once per stage; once a day while overdue
-        dedupeKey: `bill:${id}:${stage}${stage === "overdue" ? `:${today.toISOString().slice(0, 10)}` : ""}`,
+        dedupeKey: keyOf({ id, stage }),
       })),
       ...overdue.flatMap(({ id }) => admins.map((admin) => ({
         to: admin.email,

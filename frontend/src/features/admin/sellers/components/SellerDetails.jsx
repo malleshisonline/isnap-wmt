@@ -1,6 +1,7 @@
 import { LEAD_SOURCES, LEAD_STATUSES } from "../../leads/schemas/leadSchema";
 import { SELLER_STATUSES } from "../schemas/sellerSchema";
 import SellerBills from "./SellerBills";
+import SellerDocuments from "./SellerDocuments";
 import SellerOrder from "./SellerOrder";
 
 const date = (value) =>
@@ -101,6 +102,8 @@ export default function SellerDetails({ seller, isAdmin, onClose }) {
           ? <SellerOrder order={p.serviceOrder} />
           : <p className="text-sm text-muted">The seller has not selected services yet.</p>}
       </Section>
+
+      <Section title="Business Documents"><SellerDocuments sellerId={seller.id} isAdmin={isAdmin} /></Section>
 
       {p.monthlyBills?.length > 0 && (
         <Section title="Monthly Bills"><SellerBills bills={p.monthlyBills} /></Section>

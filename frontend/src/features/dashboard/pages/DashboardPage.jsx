@@ -2,6 +2,7 @@ import { isSalesEmployee } from "../../../config/navigation";
 import { useAuth } from "../../auth/context/AuthContext";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import DueBills from "../../seller/bills/components/DueBills";
+import PendingDocuments from "../../seller/documents/components/PendingDocuments";
 import LeadsDashboard from "../components/LeadsDashboard";
 import WelcomeBanner from "../components/WelcomeBanner";
 
@@ -19,6 +20,7 @@ export default function DashboardPage() {
         subtitle={showLeads ? "Track, manage and convert your leads efficiently." : undefined}
       />
       {showLeads && <LeadsDashboard />}
+      {user.role === "SELLER" && <PendingDocuments />}
       {user.role === "SELLER" && <DueBills />}
     </div>
   );
