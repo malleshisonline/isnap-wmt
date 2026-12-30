@@ -15,7 +15,7 @@ export const businessInfoSchema = z
     businessLogoPublicId: z.string().trim().min(1, "Upload a business logo."),
     address: required("address"),
     city: required("city"),
-    state: required("state"),
+    state: z.string().trim().min(1, "Select a state."),
     pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit pincode."),
   })
   .refine((v) => v.gstNumber.slice(2, 12) === v.panNumber, {

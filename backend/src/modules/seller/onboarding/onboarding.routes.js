@@ -38,6 +38,7 @@ router.use(requireOnboarding);
 router.get("/me", c.getMe);
 
 // Business info (task 4)
+router.get("/states", c.listStates);            // active states from master data
 router.put("/business", c.saveBusiness);        // draft or submit
 
 // Service selection (task 5)

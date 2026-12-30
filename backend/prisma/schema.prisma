@@ -44,6 +44,11 @@ model User {
   onboardingsCreated SellerOnboarding[] @relation("OnboardingCreatedBy")
   onboardingActions  OnboardingEvent[]  @relation("OnboardingActor")
   paymentsReviewed   Payment[]          @relation("PaymentReviewer")
+  serviceDeliveries  ServiceDelivery[] // ServiceDelivery.generatedBy
+  tasksCreated       Task[] // Task.createdBy, manual tasks only
+  tasksAssigned      TaskAssignment[] // TaskAssignment.assignedBy
+  taskActivities     TaskActivity[]
+  schedulesAssigned  TaskSchedule[] // TaskSchedule.assigneeSetBy
   // Custom role for permissions. Null = the system role of this user's account type (User.role).
   appRoleId          String?
   appRole            AppRole?           @relation(fields: [appRoleId], references: [id], onDelete: Restrict)
@@ -122,7 +127,9 @@ model Department {
   leads     Lead[]
   services  Service[]
 
-  modules DepartmentModule[]
+  modules    DepartmentModule[]
+  deliveries ServiceDelivery[]
+  tasks      Task[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -170,6 +177,9 @@ model Employee {
   managedSellers SellerProfile[]    @relation("ManagerSellers")
   assignments    SellerAssignment[]
   assignedLeads  Lead[]             @relation("LeadAssignee")
+  tasks          Task[] // Task.assignee, the current one
+  taskHistory    TaskAssignment[]
+  taskSchedules  TaskSchedule[] // repeating tasks they normally do
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -340,6 +350,7 @@ model Marketplace {
   status       MasterStatus                  @default(ACTIVE)
   services     ServiceMarketplace[]
   orderItems   ServiceOrderItemMarketplace[]
+  taskLimits   TaskDefinitionMarketplace[]
   createdAt    DateTime                      @default(now())
   updatedAt    DateTime                      @updatedAt
 
@@ -365,9 +376,10 @@ model Service {
 
   needsMarketplaces Boolean @default(false)
 
-  marketplaces ServiceMarketplace[]
-  pricingPlans PricingPlan[]
-  orderItems   ServiceOrderItem[]
+  marketplaces  ServiceMarketplace[]
+  pricingPlans  PricingPlan[]
+  orderItems    ServiceOrderItem[]
+  taskTemplates TaskTemplate[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -509,6 +521,7 @@ model ServiceOrderItem {
   marketplaces    ServiceOrderItemMarketplace[]
   charges         ServiceOrderCharge[]
   commissionSlabs ServiceOrderCommissionSlab[]
+  delivery        ServiceDelivery?
 
   @@unique([orderId, serviceId]) // one plan per service: subscription OR commission
   @@index([serviceId])
@@ -526,6 +539,8 @@ model ServiceOrderItemMarketplace {
   orderItem   ServiceOrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
   marketplace Marketplace          @relation(fields: [marketplaceId], references: [id], onDelete: Restrict)
   charges     ServiceOrderCharge[]
+  tasks       Task[]
+  schedules   TaskSchedule[]
 
   @@unique([orderItemId, marketplaceId])
   @@index([marketplaceId])
@@ -801,6 +816,247 @@ model EmailOutbox {
   createdAt DateTime  @default(now())
 
   @@index([sentAt])
+}
+
+// ---------------- Service delivery: task templates ----------------
+
+enum TaskPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TaskScope {
+  PER_SERVICE // one task for the whole purchased service
+  PER_MARKETPLACE // one task for each marketplace the seller chose
+}
+
+enum TaskRepeat {
+  NONE
+  DAILY // every working day, Monday to Saturday
+  WEEKLY // on weekDays
+  MONTHLY // on monthDay
+}
+
+// The list of tasks a service needs. Managers edit it; tasks copy its values when they are generated.
+model TaskTemplate {
+  id        String           @id @default(cuid())
+  serviceId String
+  status    MasterStatus     @default(ACTIVE)
+  // Set to serviceId while ACTIVE, null when INACTIVE.
+  // This allows only one active template per service.
+  activeKey String?          @unique
+  service   Service          @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  tasks     TaskDefinition[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([serviceId])
+}
+
+model TaskDefinition {
+  id           String       @id @default(cuid())
+  templateId   String
+  title        String
+  instructions String?
+  priority     TaskPriority @default(MEDIUM)
+  dueDays      Int // working days after the start date, 0 = same day
+  scope        TaskScope
+  repeat       TaskRepeat   @default(NONE)
+  weekDays     Int[]        @default([]) // WEEKLY only: 1 = Monday ... 6 = Saturday
+  monthDay     Int? // MONTHLY only: 1-31, a shorter month uses its last day
+  sortOrder    Int          @default(0)
+  status       MasterStatus @default(ACTIVE)
+
+  template     TaskTemplate                @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  marketplaces TaskDefinitionMarketplace[] // PER_MARKETPLACE only. None = every marketplace the seller chose
+  generated    Task[]
+  schedules    TaskSchedule[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([templateId])
+}
+
+// Limits a task to some marketplaces. Restrict: losing the last row would silently mean "every marketplace".
+model TaskDefinitionMarketplace {
+  definitionId  String
+  marketplaceId String
+  definition    TaskDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  marketplace   Marketplace    @relation(fields: [marketplaceId], references: [id], onDelete: Restrict)
+
+  @@id([definitionId, marketplaceId])
+  @@index([marketplaceId])
+}
+
+// ---------------- Service delivery: generated work ----------------
+
+// Work on one purchased service. Created when the manager generates its tasks, so a purchased
+// service without a row here is still waiting.
+model ServiceDelivery {
+  id            String   @id @default(cuid())
+  orderItemId   String   @unique // tasks can be generated only once
+  departmentId  String // copied from the service, so work stays with the team that started it
+  startDate     DateTime @db.Date // deadlines count from here
+  generatedById String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orderItem   ServiceOrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  department  Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  generatedBy User             @relation(fields: [generatedById], references: [id], onDelete: Restrict)
+  tasks       Task[]
+  schedules   TaskSchedule[]
+
+  @@index([departmentId])
+}
+
+enum TaskStatus {
+  UNASSIGNED
+  ASSIGNED // waiting for the employee to accept or reject
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  REJECTED // waiting for the manager to reassign
+  CANCELLED
+}
+
+// Title, instructions, priority and dates are copies, so template changes never affect a task
+model Task {
+  id                     String       @id @default(cuid())
+  deliveryId             String
+  departmentId           String
+  definitionId           String? // where it came from, for information only
+  orderItemMarketplaceId String? // null = for the whole service
+  // purchased service + definition + marketplace. Stops the same task being created twice.
+  generationKey          String?      @unique
+  title                  String
+  instructions           String?
+  priority               TaskPriority
+  startDate              DateTime     @db.Date
+  dueDate                DateTime     @db.Date
+  status                 TaskStatus   @default(UNASSIGNED)
+  assigneeId             String? // who has it now, null while nobody does. History is in TaskAssignment.
+  progress               Int          @default(0) // percent
+  completedAt            DateTime?
+  createdById            String? // only for tasks added by hand
+  sortOrder              Int          @default(0)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  delivery             ServiceDelivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  department           Department                   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  definition           TaskDefinition?              @relation(fields: [definitionId], references: [id], onDelete: SetNull)
+  orderItemMarketplace ServiceOrderItemMarketplace? @relation(fields: [orderItemMarketplaceId], references: [id], onDelete: Restrict)
+  assignee             Employee?                    @relation(fields: [assigneeId], references: [id], onDelete: Restrict)
+  createdBy            User?                        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  assignments          TaskAssignment[]
+  activities           TaskActivity[]
+
+  @@index([deliveryId])
+  @@index([departmentId, status, dueDate])
+  @@index([assigneeId, status, dueDate])
+  @@index([createdById])
+  @@index([definitionId])
+  @@index([orderItemMarketplaceId])
+}
+
+enum TaskAssignmentStatus {
+  PENDING // waiting for the employee's answer
+  ACCEPTED
+  REJECTED
+  COMPLETED
+  REASSIGNED // taken over by someone else
+  CANCELLED
+}
+
+// One row each time a task is given to someone. Never deleted, so the whole history stays.
+model TaskAssignment {
+  id           String               @id @default(cuid())
+  taskId       String
+  employeeId   String
+  assignedById String
+  status       TaskAssignmentStatus @default(PENDING)
+  // Set to taskId while the employee has the task, null afterwards.
+  // This allows only one current assignment per task.
+  activeKey    String?              @unique
+  reason       String? // why it was taken from the previous employee
+  rejectReason String?
+  assignedAt   DateTime             @default(now())
+  respondedAt  DateTime? // accepted or rejected
+  endedAt      DateTime?
+
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  assignedBy User     @relation(fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([taskId])
+  @@index([employeeId])
+  @@index([assignedById])
+}
+
+enum TaskActivityType {
+  STARTED
+  PROGRESS
+  COMMENT
+  COMPLETED
+  CANCELLED
+}
+
+// Work log of a task. Append-only.
+model TaskActivity {
+  id        String           @id @default(cuid())
+  taskId    String
+  actorId   String
+  type      TaskActivityType
+  progress  Int?
+  note      String?
+  createdAt DateTime         @default(now())
+
+  task  Task @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt])
+  @@index([actorId])
+}
+
+// A repeating task for one seller, copied from the template when tasks are generated
+model TaskSchedule {
+  id                     String       @id @default(cuid())
+  deliveryId             String
+  definitionId           String?
+  orderItemMarketplaceId String?
+  generationKey          String       @unique // same parts as Task.generationKey
+  title                  String
+  instructions           String?
+  priority               TaskPriority
+  dueDays                Int
+  repeat                 TaskRepeat
+  weekDays               Int[]        @default([])
+  monthDay               Int?
+  startDate              DateTime     @db.Date
+  endDate                DateTime?    @db.Date // last day of the plan's term, null = no term
+  checkedOn              DateTime?    @db.Date // the job has handled every day up to this one
+  assigneeId             String? // gets each new task, null = tasks start unassigned
+  assigneeSetById        String? // the manager who chose them, shown as the one who assigned the task
+  sortOrder              Int          @default(0)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  delivery             ServiceDelivery              @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  definition           TaskDefinition?              @relation(fields: [definitionId], references: [id], onDelete: SetNull)
+  orderItemMarketplace ServiceOrderItemMarketplace? @relation(fields: [orderItemMarketplaceId], references: [id], onDelete: Restrict)
+  assignee             Employee?                    @relation(fields: [assigneeId], references: [id], onDelete: Restrict)
+  assigneeSetBy        User?                        @relation(fields: [assigneeSetById], references: [id], onDelete: Restrict)
+
+  @@index([deliveryId])
+  @@index([definitionId])
+  @@index([orderItemMarketplaceId])
+  @@index([assigneeId])
+  @@index([assigneeSetById])
+  @@index([checkedOn])
 }
 
 // ─── Access control ─────────────────────────────────────────────

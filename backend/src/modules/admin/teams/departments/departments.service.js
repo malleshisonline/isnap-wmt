@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import { prisma } from '../../../../config/db.js';
 import { scopeFor } from '../../../../core/scope.js';
 import { isAdmin, requireFullScope } from '../teams.access.js';
+import { assertNoOpenTasks } from '../../tasks/open-tasks.js';
 
 // A department is "owned" by its members, so OWN and DEPARTMENT both mean the user's
 // own department. `access` is { user, scope } from requirePermission.
@@ -42,6 +43,8 @@ const loadAssignableEmployees = async (tx, employeeIds, departmentId = null) => 
             managedDepartment: { select: { id: true, name: true } },
         },
     });
+
+    await assertNoOpenTasks(tx, employeeIds, departmentId);
 
     const foundIds = new Set(employees.map((e) => e.id));
     const missing = employeeIds.filter((id) => !foundIds.has(id));

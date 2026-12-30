@@ -7,6 +7,9 @@ import sellerRoutes from "../modules/admin/sellers/seller.routes.js"
 import sellerPortalRoutes from "./seller.routes.js";
 import leadRoutes from "../modules/admin/leads/lead.routes.js"
 import masterDataRoutes from "../modules/admin/master-data/masterData.routes.js"
+import taskTemplateRoutes from "../modules/admin/master-data/task-templates/task-templates.routes.js"
+import purchasedServiceRoutes from "../modules/admin/service-delivery/purchased-services.routes.js"
+import taskRoutes from "../modules/admin/tasks/tasks.routes.js"
 import teamsRoutes from "../modules/admin/teams/teams.routes.js";
 import uploadsRouter from "../modules/admin/uploads/uploads.route.js";
 import {
@@ -38,7 +41,11 @@ router.use("/leads",leadRoutes)
 router.use("/sellers",AdminsellerRoutes)
 router.use("/sellers",sellerRoutes)
 router.use("/seller", sellerPortalRoutes);
+// Before /master-data: templates have their own permissions, limited to the user's department
+router.use("/master-data/task-templates", taskTemplateRoutes);
 router.use("/master-data",masterDataRoutes)
+router.use("/purchased-services", purchasedServiceRoutes);
+router.use("/tasks", taskRoutes);
 router.use('/uploads', uploadsRouter);
 router.use("/roles", rolesRouter);
 router.use("/permissions", permissionsRouter);

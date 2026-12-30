@@ -1,6 +1,6 @@
 import { Router } from "express";
 import requireAuth from "../../../middlewares/requireAuth.js";
-import { requirePermission } from "../../../core/permissions.js";
+import { requireAnyPermission, requirePermission } from "../../../core/permissions.js";
 import statesRoutes from "../../admin/master-data/states/states.routes.js"
 import categoriesRoutes from "../../admin/master-data/categories/categories.routes.js"
 import marketplaceRoutes from "../master-data/marketplaces/marketplaces.routes.js"
@@ -25,6 +25,8 @@ const PERMISSION_BY_METHOD = {
 const requireMasterDataPermission = (req, res, next) => {
   const key = PERMISSION_BY_METHOD[req.method];
   if (!key) return res.status(405).json({ message: "Method not allowed." });
+  // The seller form lists the states, also for people without access to master data
+  if (req.method === "GET" && req.path === "/states") return requireAnyPermission(key, "sellers.view")(req, res, next);
   return requirePermission(key)(req, res, next);
 };
 

@@ -18,7 +18,9 @@ const GROUP = {
   name: "Marketplace Services",
   description: "Launch, list and grow your brand on every major marketplace",
 };
-const DEPARTMENT = "KAM";
+// Department that delivers each service. Anything not listed goes to the catalog team.
+const CATALOG_TEAM = "Catalog";
+const DEPARTMENTS = { KEY_ACCOUNT_MGMT: "KAM" };
 
 // aliases = names already used for the same marketplace in older databases
 const SEGMENTS = [
@@ -259,17 +261,13 @@ const seedServices = async (tx, segmentIds, marketplaceIds) => {
     update: {},
     create: { ...GROUP, sortOrder: 1 },
   });
-  const department = await tx.department.upsert({
-    where: { name: DEPARTMENT },
-    update: {},
-    create: { name: DEPARTMENT },
-  });
-
   let services = 0;
   for (const [sortOrder, { plans, ...service }] of SERVICES.entries()) {
     const existing = await tx.service.findUnique({ where: { serviceCode: service.serviceCode } });
     if (existing) continue;
 
+    const name = DEPARTMENTS[service.serviceCode] ?? CATALOG_TEAM;
+    const department = await tx.department.upsert({ where: { name }, update: {}, create: { name } });
     await tx.service.create({
       data: {
         ...service,
