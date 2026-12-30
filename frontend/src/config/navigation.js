@@ -9,7 +9,8 @@ const master = { label: "Master Data", icon: Users, children: ["Services", "Serv
 const leads = {
   label: "Leads",
   icon: FileText,
-  children: ["All Leads", "New", "Contacted", "Lost", "Won"],
+  // "All Leads" is the section page itself (/leads), so its link can be highlighted.
+  children: [{ label: "All Leads", path: "" }, "New", "Contacted", "Lost", "Won"],
   permission: "leads.view",
 };
 const sellers = { label: "Sellers", icon: Users, path: "sellers", permission: "sellers.view" };
@@ -77,9 +78,11 @@ const PAGE_PERMISSIONS = {
 export const permissionForPath = (path) =>
   PAGE_PERMISSIONS[path.replace(/\/+$/, "")] ?? SECTION_PERMISSIONS[path.split("/")[0]];
 
-export const isSalesManager = (user) =>
-  user?.role === "MANAGER" &&
-  user.department?.name?.trim().toUpperCase().startsWith("SALES");
+const inSales = (user) => !!user?.department?.name?.trim().toUpperCase().startsWith("SALES");
+
+export const isSalesManager = (user) => user?.role === "MANAGER" && inSales(user);
+
+export const isSalesEmployee = (user) => user?.role === "EMPLOYEE" && inSales(user);
 
 export const canCreateSeller = (user, { can, isAdmin }) =>
   isAdmin || (isSalesManager(user) && can("sellers.create"));

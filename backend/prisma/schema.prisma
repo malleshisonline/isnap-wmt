@@ -37,7 +37,8 @@ model User {
   sellerProfile SellerProfile?
   employee      Employee? // replaces teamMember + teamManager
 
-  leadsCreated Lead[] // Lead.createdBy
+  leadsCreated  Lead[] // Lead.createdBy
+  leadFollowUps LeadFollowUp[] // follow-ups this user logged
 
   // Seller onboarding
   onboardingsCreated SellerOnboarding[] @relation("OnboardingCreatedBy")
@@ -261,11 +262,13 @@ model Lead {
   referredBy   String?
   details      String?
 
-  status         LeadStatus          @default(NEW)
-  contactOutcome LeadContactOutcome?
-  followUpAt     DateTime?
-  lostReason     String?
-  convertedAt    DateTime?
+  status          LeadStatus          @default(NEW)
+  contactOutcome  LeadContactOutcome?
+  followUpAt      DateTime?
+  followUpMode    FollowUpMode? // how the next contact is planned, set together with followUpAt
+  lostReason      String?
+  convertedAt     DateTime?
+  statusChangedAt DateTime? // when status last changed; null for changes made before this was recorded
 
   assignedToId String?
   assignedTo   Employee? @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
@@ -280,9 +283,42 @@ model Lead {
   department   Department?    @relation(fields: [departmentId], references: [id])
   departmentId String?
 
+  followUps LeadFollowUp[]
+
   @@index([phone])
   @@index([status])
   @@index([followUpAt])
+  @@index([createdById])
+  @@index([assignedToId])
+}
+
+enum FollowUpMode {
+  CALL
+  MESSAGE
+  EMAIL
+  MEETING
+}
+
+// One row per contact with a lead. Rows are only added, never changed, so the history stays complete.
+// Lead.contactOutcome and Lead.followUpAt hold a copy of the latest row for lists and filters.
+model LeadFollowUp {
+  id     String @id @default(cuid())
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  mode           FollowUpMode
+  outcome        LeadContactOutcome
+  notes          String
+  nextFollowUpAt DateTime?
+  nextMode       FollowUpMode?
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([leadId, createdAt])
   @@index([createdById])
 }
 

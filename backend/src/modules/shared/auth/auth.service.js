@@ -56,7 +56,17 @@ export const loginService = async ({ email, password }) => {
     : null;
 
   return {
-    user: { id, name, email: user.email, role, accountStatus, department },
+    user: {
+      id,
+      name,
+      email: user.email,
+      role,
+      accountStatus,
+      department,
+      designation: user.employee?.designation ?? null,
+      profilePhotoUrl: user.employee?.profilePhotoUrl ?? null,
+      brandLogoUrl: user.sellerProfile?.businessLogoUrl ?? null,
+    },
     // Same shape requireAuth puts on req.user, so the controller can work out permissions
     // without another database round trip. Never sent to the client as is.
     principal: {
@@ -82,15 +92,24 @@ export const getCurrentUserService = async (id) => {
       emailVerifiedAt: true,
       employee: {
         select: {
+          designation: true,
+          profilePhotoUrl: true,
           department: { select: { id: true, name: true } },
         },
       },
+      sellerProfile: { select: { businessLogoUrl: true } },
     },
   });
 
   const allowed = user?.accountStatus === "ACTIVE" && user.emailVerifiedAt;
   if (!allowed) return null;
 
-  const { employee, ...currentUser } = user;
-  return { ...currentUser, department: employee?.department ?? null };
+  const { employee, sellerProfile, ...currentUser } = user;
+  return {
+    ...currentUser,
+    department: employee?.department ?? null,
+    designation: employee?.designation ?? null,
+    profilePhotoUrl: employee?.profilePhotoUrl ?? null,
+    brandLogoUrl: sellerProfile?.businessLogoUrl ?? null,
+  };
 };

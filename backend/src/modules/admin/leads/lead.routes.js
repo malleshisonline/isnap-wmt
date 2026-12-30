@@ -2,12 +2,17 @@ import { Router } from "express";
 import requireAuth from "../../../middlewares/requireAuth.js";
 import { requirePermission } from "../../../core/permissions.js";
 import {
+  addFollowUp,
+  assignLeads,
   bulkCreateLeads,
   createLead,
   deleteLead,
   fetchWebsiteLeads,
   getAllLeads,
   getLeadById,
+  getSummary,
+  listAssignees,
+  listFollowUps,
   updateLead,
 } from "./lead.controller.js";
 import { uploadLeadImport } from "./lead-import.middleware.js";
@@ -24,6 +29,12 @@ router.post("/bulk", requirePermission("leads.create"), uploadLeadImport, bulkCr
 router.post("/website-fetch", requirePermission("leads.create"), fetchWebsiteLeads);
 router.post("/", requirePermission("leads.create"), createLead);
 router.get("/", requirePermission("leads.view"), getAllLeads);
+// Before "/:id", or Express would read "assignees" and "summary" as lead ids.
+router.get("/summary", requirePermission("leads.view"), getSummary);
+router.get("/assignees", requirePermission("leads.assign"), listAssignees);
+router.post("/assign", requirePermission("leads.assign"), assignLeads);
+router.get("/:id/follow-ups", requirePermission("leads.view"), listFollowUps);
+router.post("/:id/follow-ups", requirePermission("leads.edit"), addFollowUp);
 router.get("/:id", requirePermission("leads.view"), getLeadById);
 router.patch("/:id", requirePermission("leads.edit"), updateLead);
 router.delete("/:id", requirePermission("leads.delete"), deleteLead);

@@ -62,6 +62,7 @@ export const DEFAULT_GRANTS = {
     'leads.edit': 'DEPARTMENT',
     'leads.assign': 'DEPARTMENT',
     'sellers.view': 'DEPARTMENT',
+    'sellers.create': 'DEPARTMENT',
     'teams.view': 'DEPARTMENT',
     'task-templates.view': 'DEPARTMENT',
     'task-templates.edit': 'DEPARTMENT',

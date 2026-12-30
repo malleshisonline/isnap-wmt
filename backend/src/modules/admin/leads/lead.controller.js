@@ -1,9 +1,13 @@
 import * as leadService from "./lead.service.js";
+import { getLeadSummary } from "./lead-summary.service.js";
 import * as websiteLeadsService from "./website-leads.service.js";
 import { parseLeadImportFile } from "./lead-import.js";
 import { ApiError } from "../../../utils/ApiError.js";
+import { getEffectivePermissions } from "../../../core/permissions.js";
 import {
-  createLeadSchema,
+  addFollowUpSchema,
+  assignLeadsSchema,
+  createLeadBodySchema,
   updateLeadSchema,
   leadIdParamSchema,
   listLeadsQuerySchema,
@@ -16,9 +20,18 @@ const asyncHandler = (fn) => (req, res, next) =>
 // `access` = who is asking and with which scope (set by requirePermission).
 const accessOf = (req) => ({ user: req.user, scope: req.scope });
 
+// Saving a lead with an assignee needs leads.assign too, and that permission has its own scope.
+const assignAccessOf = async (req, { assignedToId }) => {
+  if (assignedToId === undefined) return null;
+  const { permissions } = await getEffectivePermissions(req.user);
+  const scope = permissions.get("leads.assign");
+  if (!scope) throw new ApiError(403, "You do not have permission to assign leads.");
+  return { user: req.user, scope };
+};
+
 export const createLead = asyncHandler(async (req, res) => {
-  const data = createLeadSchema.parse(req.body);
-  const lead = await leadService.createLead(data, accessOf(req));
+  const data = createLeadBodySchema.parse(req.body);
+  const lead = await leadService.createLead(data, accessOf(req), await assignAccessOf(req, data));
   res.status(201).json({ success: true, data: lead });
 });
 
@@ -64,7 +77,32 @@ export const getLeadById = asyncHandler(async (req, res) => {
 export const updateLead = asyncHandler(async (req, res) => {
   const { id } = leadIdParamSchema.parse(req.params);
   const data = updateLeadSchema.parse(req.body);
-  res.json({ success: true, data: await leadService.updateLead(id, data, accessOf(req)) });
+  const assignAccess = await assignAccessOf(req, data);
+  res.json({ success: true, data: await leadService.updateLead(id, data, accessOf(req), assignAccess) });
+});
+
+export const getSummary = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await getLeadSummary(accessOf(req)) });
+});
+
+export const listAssignees = asyncHandler(async (req, res) => {
+  res.json({ success: true, data: await leadService.listAssignees(accessOf(req)) });
+});
+
+export const assignLeads = asyncHandler(async (req, res) => {
+  const data = assignLeadsSchema.parse(req.body);
+  res.json({ success: true, data: await leadService.assignLeads(data, accessOf(req)) });
+});
+
+export const listFollowUps = asyncHandler(async (req, res) => {
+  const { id } = leadIdParamSchema.parse(req.params);
+  res.json({ success: true, data: await leadService.listFollowUps(id, accessOf(req)) });
+});
+
+export const addFollowUp = asyncHandler(async (req, res) => {
+  const { id } = leadIdParamSchema.parse(req.params);
+  const data = addFollowUpSchema.parse(req.body);
+  res.status(201).json({ success: true, data: await leadService.addFollowUp(id, data, accessOf(req)) });
 });
 
 export const deleteLead = asyncHandler(async (req, res) => {

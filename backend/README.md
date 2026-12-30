@@ -13,6 +13,7 @@ npx prisma generate
 npm run db:migrate
 npm run db:seed
 npm run db:seed:catalog
+npm run db:seed:departments
 npm run dev
 ```
 
@@ -21,6 +22,8 @@ Set `DATABASE_URL` and replace the example `SESSION_SECRET` in `.env`. Set `FRON
 `npm run db:seed:catalog` safely re-runs to seed the service groups, marketplaces, services, and their pricing from `prisma/seed-catalog.js`. It creates missing service departments (`Catalog` and `KAM`) and leaves existing department records untouched.
 
 `npm run db:seed:teams` is optional test data: the `Catalog` and `KAM` departments, each with a manager and three employees, and their services moved to them. Run it after `db:seed:catalog`. Every account uses `Password@123`, so it refuses to run in production.
+
+`npm run db:seed:departments` adds the KAM, Catalogue, Sales, Tech and Digital Marketing departments with one manager and two employees each, plus one HR account, from `prisma/seed-departments.js`. It is safe to re-run, keeps existing departments and managers, and refuses to run in production.
 
 The API listens on `http://localhost:5000` by default.
 
