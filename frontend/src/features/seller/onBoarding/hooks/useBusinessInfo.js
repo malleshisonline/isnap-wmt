@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorMessage } from "../../../../lib/errorMessage";
-import { getOnboardingSession, saveBusinessDraft, submitBusiness } from "../api/businessInfoApi";
+import { getOnboardingSession, getStateOptions, saveBusinessDraft, submitBusiness } from "../api/businessInfoApi";
 
 
 const ME = ["onboarding-me"];
 
 export const useOnboardingSession = (enabled) =>
   useQuery({ queryKey: ME, queryFn: getOnboardingSession, enabled, retry: false });
+
+export const useStateOptions = () =>
+  useQuery({ queryKey: ["onboarding-states"], queryFn: getStateOptions });
 
 export const useSaveDraft = () => {
   const queryClient = useQueryClient();

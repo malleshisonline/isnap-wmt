@@ -62,7 +62,7 @@ export default function Sidebar({ onNavigate }) {
               </button>
               {expanded && (
                 <div className="ml-8">
-                  {children.map(childLink).map((child) => (
+                  {children.map((child) => childLink(child, item)).filter((child) => isVisible(child, { can, isAdmin })).map((child) => (
                     <NavLink key={child.path} to={`${base}/${key}/${child.path}`} className={linkClass} onClick={onNavigate}>
                       {child.label}
                     </NavLink>

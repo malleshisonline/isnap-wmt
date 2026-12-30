@@ -57,7 +57,13 @@ const leads = await prisma.lead.findMany({ where });
 | `/teams/employees` GET, POST, PATCH; `PATCH /:id/status` | `teams.view` / `create` / `edit`; status = `teams.delete` | OWN = their own record; DEPARTMENT = their department. ID proofs are never returned to non-admins. Only Admin can set designation (Manager) or ID proofs. |
 | `/teams/departments` GET, POST, PATCH, DELETE | `teams.view` / `create` / `edit` / `delete` | OWN and DEPARTMENT both = their own department. Create and delete need ALL. Only Admin can change the manager. |
 | `/teams/department-options` | any staff account | id + name only, for dropdowns |
-| `/master-data/*` | GET = `master-data.view`, POST = `create`, PATCH and PUT = `edit`, DELETE = `delete` | none (global data) |
+| `/master-data/*` | GET = `master-data.view` (`/states` also with `sellers.view`, for the seller form), POST = `create`, PATCH and PUT = `edit`, DELETE = `delete` | none (global data) |
+| `/master-data/task-templates` GET; POST, PATCH | `task-templates.view`; `task-templates.edit` | OWN = nothing; DEPARTMENT = services delivered by their department (`service.departmentId`). Not covered by `master-data.*`. |
+| `/purchased-services` GET, `/:id/preview` GET, `/:id/generate` POST, `/:id/tasks` POST | `tasks.create` | OWN = nothing; DEPARTMENT = services delivered by their department (`delivery.departmentId` once tasks are generated, `service.departmentId` before). Prices are never returned. |
+| `/purchased-services/:id/schedules/:scheduleId` PATCH | `tasks.create` and `tasks.assign` | Same as above. Sets the regular employee, who must be active and in the service's department. |
+| `/tasks` GET, `/:id` GET, `/:id/comments` POST | `tasks.view` | OWN = tasks assigned to them (`assigneeId`); DEPARTMENT = their department's tasks (`departmentId`). Assignment history is not returned for OWN. |
+| `/tasks/:id/accept`, `reject`, `start`, `progress`, `complete` POST | `tasks.edit` | Always only the current assignee, whatever the scope |
+| `/tasks/assignees` GET, `/tasks/assign` POST, `/tasks/:id/cancel` POST | `tasks.assign` | OWN = nothing; DEPARTMENT = their department's tasks. The employee must be active and in the task's department. |
 | `POST /uploads/:type` | set per type in `uploads.config.js` (`permissions` / `adminOnly`) | n/a |
 | `/roles`, `/permissions`, `/access`, `/admin/*` | Admin only | n/a |
 

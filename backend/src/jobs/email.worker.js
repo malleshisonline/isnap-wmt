@@ -21,6 +21,7 @@ export async function createInviteLink(userId) {
 const SENDERS = {
   SELLER_INVITE: async (job) => {
     const link = await createInviteLink(job.data.userId);
+    console.log("link",link)
     await sendInvitationEmail({ email: job.to, name: "Seller", invitationUrl: link });
   },
   BILL_REMINDER: sendBillReminder,

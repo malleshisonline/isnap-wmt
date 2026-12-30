@@ -18,7 +18,9 @@ npm run dev
 
 Set `DATABASE_URL` and replace the example `SESSION_SECRET` in `.env`. Set `FRONTEND_URL` to the web app origin. For invitation email delivery, configure the SMTP variables with your provider's values; never commit `.env` or paste credentials into Postman or chat.
 
-`npm run db:seed:catalog` safely re-runs to seed the service groups, marketplaces, services, and their pricing from `prisma/seed-catalog.js`. It creates missing service departments (`KAM` and `tech team`) and leaves existing department records untouched.
+`npm run db:seed:catalog` safely re-runs to seed the service groups, marketplaces, services, and their pricing from `prisma/seed-catalog.js`. It creates missing service departments (`Catalog` and `KAM`) and leaves existing department records untouched.
+
+`npm run db:seed:teams` is optional test data: the `Catalog` and `KAM` departments, each with a manager and three employees, and their services moved to them. Run it after `db:seed:catalog`. Every account uses `Password@123`, so it refuses to run in production.
 
 The API listens on `http://localhost:5000` by default.
 
@@ -291,6 +293,15 @@ A second payment for the same agreement is written to the audit log as `payment.
 Sellers with a monthly plan get one bill per month for the agreed term, starting the day they finish onboarding. Each bill is due 7 days after it is issued. `src/jobs/billing.worker.js` runs hourly from 09:00 IST and is safe to run twice. It emails the seller when the bill is issued, 3 days before it is due, on the due date and every day after that; Admins get one email when a bill becomes overdue. Suspended sellers are not billed or reminded.
 
 Sellers pay under `/seller/bills` (`GET /api/v1/seller-portal/bills`, `POST /:id/pay`, `POST /:id/verify`).
+
+## Repeating tasks
+
+Generating a service's tasks also saves its repeating tasks as `TaskSchedule` rows. `src/jobs/repeating-tasks.worker.js` runs at startup and hourly, creates the tasks due that day (Indian time) and is safe to run twice.
+
+- No tasks are created on Sundays. A monthly task that falls on a Sunday is created on Monday. Day 31 means the last day of shorter months.
+- After downtime each schedule creates one task for the days it missed, not one per day.
+- Schedules stop after the plan's term. While the seller is suspended no tasks are created, and those days are not made up for.
+- A schedule can have a regular employee, who gets each new task and still accepts or rejects it. If they are inactive or have left the department, the task starts unassigned.
 
 ## Invitation/email troubleshooting
 

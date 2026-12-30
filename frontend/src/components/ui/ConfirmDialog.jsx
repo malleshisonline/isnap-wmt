@@ -5,6 +5,7 @@ export default function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Cancel",
   pendingLabel = "Please wait...",
   tone = "danger", // "danger" | "primary"
   pending = false,
@@ -25,7 +26,7 @@ export default function ConfirmDialog({
       if (e.key === "Escape" && !pending) return onCancel();
       if (e.key !== "Tab") return;
       // keep focus inside the dialog
-      const items = [...document.querySelectorAll("[data-dialog] input, [data-dialog] button:not(:disabled)")];
+      const items = [...document.querySelectorAll("[data-dialog] :is(input, select, textarea, button):not(:disabled)")];
       const first = items[0];
       const last = items[items.length - 1];
       if (!first) return;
@@ -56,7 +57,7 @@ export default function ConfirmDialog({
 
         <div className="mt-6 flex justify-end gap-3">
           <button ref={cancelRef} type="button" disabled={pending} onClick={onCancel} className="h-11 cursor-pointer rounded-md border border-line bg-field px-5 text-sm text-ink disabled:opacity-50">
-            Cancel
+            {cancelLabel}
           </button>
           <button ref={confirmRef} type="button" disabled={pending} onClick={onConfirm} className={`h-11 cursor-pointer rounded-md px-5 text-sm text-white disabled:cursor-wait disabled:opacity-60 ${confirmColor}`}>
             {pending ? pendingLabel : confirmLabel}

@@ -373,4 +373,15 @@ Build these behind config or an adapter until they are confirmed:
 - **DB hosting:** local Postgres for development; self-hosted Postgres on the Hostinger VPS for production. **Not Neon** (this overrides the blueprint).
 - **No Docker** for development or deployment.
 - **Architecture:** modular monolith (one React app, one Express API, one database). Modules can be split out later if needed.
-- **Roles and permissions (21 Dec 2026):** `User.role` stays as the account type (Admin / Manager / Employee / Seller). Admin can create, edit and delete custom roles (`AppRole`) and permissions, and each user gets one role. Department is the data boundary: a scope is Own / Department / All, and modules can be switched off per department. Job role stays for work assignment only. See `docs/permissions.md`.  
+- **Roles and permissions (21 Dec 2026):** `User.role` stays as the account type (Admin / Manager / Employee / Seller). Admin can create, edit and delete custom roles (`AppRole`) and permissions, and each user gets one role. Department is the data boundary: a scope is Own / Department / All, and modules can be switched off per department. Job role stays for work assignment only. See `docs/permissions.md`.
+- **Service delivery and tasks (30 Dec 2026):** replaces the automatic task generation, `service.managerId` and rejection-approval rules above.
+  - A service belongs to a department (`Service.departmentId`), and its manager works on it. Business Launch and Catalogue belong to Catalog, KAM to KAM.
+  - Each service has one active `TaskTemplate`. Managers edit it with the `task-templates.*` permissions, for their own department's services only. It is the only master data managers see; employees see none. The rest is for Admin. Template changes never affect existing tasks.
+  - The manager clicks Generate for a purchased service, after onboarding is completed. Managers can also create tasks by hand. Tasks start unassigned.
+  - One current assignment per task (`TaskAssignment.activeKey`); old ones stay as history. Only the assignee can accept, reject, start or complete, not even a manager or Admin for them.
+  - Reassigning keeps the task's progress. A rejected task can't go straight back to the person who rejected it.
+  - An employee with unfinished tasks can't move to another department. Tasks are cancelled with a reason, never deleted.
+  - Deadlines count from the start date chosen when generating, in working days (Monday to Saturday).
+  - An employee can reject only before accepting, with a reason. The manager then reassigns the same task; there is no approve or deny step. Any unfinished task can be reassigned, with a reason, and its assignment history is kept.
+  - Repeating tasks (`TaskSchedule`) are created daily by `repeating-tasks.worker.js`; a schedule can have a regular employee. Rules are in `backend/README.md`.
+  - A task is complete when the employee completes it. Task notifications come in a later phase.

@@ -202,9 +202,10 @@ const MATRIX = [
   // Master data: everyone on staff reads, only Admin writes by default
   ['GET', '/master-data/services', 'anon', 401],
   ['GET', '/master-data/services', 'admin', 200],
-  ['GET', '/master-data/services', 'manager', 200],
+  ['GET', '/master-data/services', 'manager', 403],
+  ['GET', '/master-data/states', 'manager', 200],
   ['GET', '/master-data/states', 'employee', 200],
-  ['GET', '/master-data/categories', 'employee', 200],
+  ['GET', '/master-data/categories', 'employee', 403],
   ['GET', '/master-data/services', 'seller', 403],
   ['POST', '/master-data/services', 'manager', 403],
   ['POST', '/master-data/states', 'employee', 403],
@@ -212,7 +213,7 @@ const MATRIX = [
   ['DELETE', '/master-data/states/nope', 'manager', 403],
   ['GET', '/master-data/segments', 'anon', 401],
   ['GET', '/master-data/segments', 'admin', 200],
-  ['GET', '/master-data/segments', 'employee', 200],
+  ['GET', '/master-data/segments', 'employee', 403],
   ['GET', '/master-data/segments', 'seller', 403],
   ['POST', '/master-data/segments', 'admin', 400],
   ['POST', '/master-data/segments', 'manager', 403],
@@ -240,6 +241,11 @@ const MATRIX = [
   ['POST', '/seller-portal/onboarding/uploads/business-logo', 'manager', 401],
   ['POST', '/seller-portal/onboarding/uploads/business-logo', 'employee', 401],
   ['POST', '/seller-portal/onboarding/uploads/business-logo', 'seller', 401],
+  ['GET', '/seller-portal/onboarding/states', 'anon', 401],
+  ['GET', '/seller-portal/onboarding/states', 'admin', 401],
+  ['GET', '/seller-portal/onboarding/states', 'manager', 401],
+  ['GET', '/seller-portal/onboarding/states', 'employee', 401],
+  ['GET', '/seller-portal/onboarding/states', 'seller', 401],
 
   // Access control stays Admin-only
   ['GET', '/roles', 'manager', 403],
