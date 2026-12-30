@@ -1,7 +1,7 @@
 import { prisma } from "../../../config/db.js"; // adjust to your path
+import { SALES_DEPARTMENT } from "../../../config/salesDepartment.js";
 import { scopeFor } from "../../../core/scope.js";
 
-const SALES = process.env.SALES_DEPARTMENT_NAME || "SALES";
 
 export class AppError extends Error {
   constructor(status, message) {
@@ -12,7 +12,7 @@ export class AppError extends Error {
 
 const isSalesManager = (employee) => {
   const department = employee?.department?.name?.trim().toUpperCase();
-  const salesDepartment = SALES.trim().toUpperCase();
+  const salesDepartment = SALES_DEPARTMENT.toUpperCase();
 
   return (
     employee?.user.role === "MANAGER" &&

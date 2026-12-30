@@ -1,5 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createLead, deleteLead, fetchWebsiteLeads, getLeads, updateLead,importLead } from "../api/leadsApi";
+import {
+  addFollowUp,
+  assignLeads,
+  createLead,
+  deleteLead,
+  fetchWebsiteLeads,
+  getAssignees,
+  getFollowUps,
+  getLeads,
+  importLead,
+  updateLead,
+} from "../api/leadsApi";
 import { errorMessage } from "../../../../lib/errorMessage";
 import { leadSavedMessage } from "../schemas/leadSchema";
 import { toast } from "../../../../lib/toast";
@@ -10,6 +21,13 @@ export const useLeadsQuery = (params) =>
     queryFn: () => getLeads(params),
     placeholderData: keepPreviousData,
   });
+
+// Not under "leads": the staff list doesn't change when a lead does.
+export const useAssigneesQuery = ({ enabled = true } = {}) =>
+  useQuery({ queryKey: ["lead-assignees"], queryFn: getAssignees, enabled });
+
+export const useFollowUpsQuery = (id) =>
+  useQuery({ queryKey: ["leads", "follow-ups", id], queryFn: () => getFollowUps(id) });
 
 // onSaved lives here, not in the screen, so it runs even if the drawer was closed while saving
 function useLeadMutation(mutationFn, onSaved) {
@@ -29,6 +47,8 @@ export const useUpdateLead = () =>
   useLeadMutation(updateLead, (response, { previous }) =>
     toast.success(leadSavedMessage(previous, response.data)));
 export const useDeleteLead = () => useLeadMutation(deleteLead);
+export const useAssignLeads = () => useLeadMutation(assignLeads);
+export const useAddFollowUp = () => useLeadMutation(addFollowUp);
 
 export const useImportLeads = () => useLeadMutation(importLead)
 

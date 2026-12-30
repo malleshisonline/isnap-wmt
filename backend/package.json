@@ -10,6 +10,7 @@
     "db:seed": "prisma db seed",
     "db:seed:access": "node prisma/seed-access.run.js",
     "db:seed:catalog": "node prisma/seed-catalog.js",
+    "db:seed:departments": "node prisma/seed-departments.js",
     "test": "vitest run",
     "db:studio": "prisma studio"
   },

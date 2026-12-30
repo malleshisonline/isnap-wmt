@@ -13,6 +13,12 @@ export const createLead = async (payload) => (await api.post(URL, payload)).data
 export const updateLead = async ({ id, payload }) => (await api.patch(`${URL}/${id}`, payload)).data;
 export const deleteLead = async (id) => (await api.delete(`${URL}/${id}`)).data;
 
+export const getLeadSummary = async () => (await api.get(`${URL}/summary`)).data.data;
+export const getAssignees = async () => (await api.get(`${URL}/assignees`)).data.data;
+export const assignLeads = async (payload) => (await api.post(`${URL}/assign`, payload)).data;
+export const getFollowUps = async (id) => (await api.get(`${URL}/${id}/follow-ups`)).data.data;
+export const addFollowUp = async ({ id, payload }) => (await api.post(`${URL}/${id}/follow-ups`, payload)).data;
+
 // Goes through our backend, which holds the website's API key.
 export const fetchWebsiteLeads = async () => (await api.post(`${URL}/website-fetch`)).data;
 

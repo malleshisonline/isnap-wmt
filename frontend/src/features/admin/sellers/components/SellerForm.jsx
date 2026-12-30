@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { FormField, Input, Select } from "../../../../components/ui/FormField";
 import { useConvertibleLeads } from "../hooks/useSellers";
@@ -18,6 +18,7 @@ export default function SellerForm({
   seller, // edit/view only
   managerOptions = [],
   currentManagerId,
+  initialLeadId, // create only: lead to select once the list has loaded
   isAdmin = false,
   managerOptionsLoading = false,
   readOnly = false,
@@ -51,13 +52,26 @@ export default function SellerForm({
   const saved = defaultValues.state;
   if (saved && !stateNames.includes(saved)) stateNames.unshift(saved);
 
-  const pickLead = (id) => {
-    const lead = leads.data?.find((l) => l.id === id);
-    if (!lead) return;
+  const fillFromLead = useCallback((lead) => {
     setValue("sellerName", lead.customerName ?? "");
     setValue("mobileNumber", (lead.phone ?? "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, ""));
     setValue("email", lead.email ?? "");
+  }, [setValue]);
+
+  const pickLead = (id) => {
+    const lead = leads.data?.find((l) => l.id === id);
+    if (lead) fillFromLead(lead);
   };
+
+  const initialLead = initialLeadId ? leads.data?.find((l) => l.id === initialLeadId) : undefined;
+  const initialLeadFilled = useRef(false);
+  useEffect(() => {
+    // Once only: a background refetch must not undo what the user typed since.
+    if (!initialLead || initialLeadFilled.current) return;
+    initialLeadFilled.current = true;
+    setValue("leadId", initialLead.id);
+    fillFromLead(initialLead);
+  }, [initialLead, fillFromLead, setValue]);
 
   useEffect(() => {
     if (!isEdit && !isAdmin && currentManagerId) {

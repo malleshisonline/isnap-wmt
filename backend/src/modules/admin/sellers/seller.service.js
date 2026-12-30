@@ -326,6 +326,7 @@ export const deleteSeller = async (id, access) => {
           status: "CONTACTED",
           contactOutcome: "FOLLOW_UP_REQUIRED",
           convertedAt: null,
+          statusChangedAt: new Date(),
         },
       });
     }
