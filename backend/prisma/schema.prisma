@@ -838,8 +838,8 @@ model Notification {
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
+}
 
-} 
 // ---------------- Service delivery: task templates ----------------
 
 enum TaskPriority {
