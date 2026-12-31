@@ -106,6 +106,8 @@ model SellerProfile {
   documents   SellerDocument[]
   bankAccount SellerBankAccount?
 
+  productSubmissions ProductSubmission[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1214,4 +1216,29 @@ model SellerBankAccount {
   updatedAt              DateTime @updatedAt
 
   sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
+}
+
+enum ProductSubmissionType {
+  FILE // CSV or Excel with the product data
+  DRIVE_LINK // Google Drive link to the product images
+}
+
+// What a seller sends us so their products can be listed. A seller can send several.
+// Files are private in Cloudinary: only the reference is stored, never a link.
+model ProductSubmission {
+  id              String                @id @default(cuid())
+  sellerProfileId String
+  type            ProductSubmissionType
+  url             String? // DRIVE_LINK only
+  publicId        String? // FILE only
+  fileName        String? // FILE only: the seller's own file name, for display
+  bytes           Int? // FILE only
+  note            String?
+  removedAt       DateTime? // hidden from everyone, but kept in our records
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
+
+  @@index([sellerProfileId, createdAt])
 }

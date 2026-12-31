@@ -8,6 +8,8 @@ import { prisma } from "../../../config/db.js";
 import { writeAudit } from "../../../core/audit.js";
 import { scopeFor } from "../../../core/scope.js";
 import { toBillingDay } from "../../seller/bills/bill.dates.js";
+import * as documents from "../../seller/documents/documents.service.js";
+import * as products from "../../seller/products/products.service.js";
 import { httpError, paginate } from "../master-data/catalogue.shared.js";
 import { findItem } from "../service-delivery/purchased-services.service.js";
 import { IN_HAND, lockEmployees } from "./open-tasks.js";
@@ -21,8 +23,8 @@ const listSelect = {
   id: true, title: true, priority: true, startDate: true, dueDate: true, status: true, progress: true,
   completedAt: true, departmentId: true, assigneeId: true,
   department: { select: { name: true } },
-  assignee: { select: { id: true, user: { select: { name: true, accountStatus: true } } } },
-  orderItemMarketplace: { select: { skuCount: true, marketplace: { select: { name: true } } } },
+  assignee: { select: { id: true, profilePhotoUrl: true, user: { select: { name: true, accountStatus: true } } } },
+  orderItemMarketplace: { select: { skuCount: true, marketplace: { select: { name: true, logoUrl: true } } } },
   delivery: {
     select: {
       orderItem: {
@@ -53,11 +55,13 @@ const presentListed = (task, user) => {
     assignee: task.assignee && {
       id: task.assignee.id,
       name: task.assignee.user.name,
+      photoUrl: task.assignee.profilePhotoUrl,
       active: task.assignee.user.accountStatus === "ACTIVE",
     },
     seller: businessName ?? sellerName,
     service: orderItem.serviceName,
     marketplace: task.orderItemMarketplace?.marketplace.name ?? null,
+    marketplaceLogoUrl: task.orderItemMarketplace?.marketplace.logoUrl ?? null,
     skuCount: task.orderItemMarketplace?.skuCount ?? null,
   };
 };
@@ -104,6 +108,30 @@ export const listTasks = async ({ page, limit, search, view, mine }, access) => 
   };
 };
 
+// The seller's documents hold ID proofs and bank details, so they open only for the person doing the
+// work, and only while they are doing it. Product files follow the same rule.
+const FILE_ACCESS = ["ACCEPTED", "IN_PROGRESS"];
+
+const canOpenFiles = (task, user) =>
+  Boolean(user.employeeId) && task.assigneeId === user.employeeId && FILE_ACCESS.includes(task.status);
+
+// Which documents are uploaded, for tasks of a service that needs them. Never a link or a bank detail.
+const presentDocuments = async (task, user) => {
+  const { service, order } = task.delivery.orderItem;
+  if (!documents.serviceNeedsDocuments(service.serviceCode)) return null;
+  const { completed, total, items } = await documents.getDocumentProgress(order.sellerProfile.userId);
+  return { completed, total, items, canOpen: canOpenFiles(task, user) };
+};
+
+// What the seller sent for the listing. The image links are only for the person who may open them.
+const presentProducts = async (task, user) => {
+  const { service, order } = task.delivery.orderItem;
+  if (!products.serviceNeedsProducts(service.serviceCode)) return null;
+  const canOpen = canOpenFiles(task, user);
+  const items = await products.listSubmissions(order.sellerProfile.userId);
+  return { canOpen, items: items.map(({ url, ...item }) => ({ ...item, url: canOpen ? url : null })) };
+};
+
 const actorName = { select: { name: true } };
 
 export const getTask = async (id, access) => {
@@ -119,8 +147,9 @@ export const getTask = async (id, access) => {
           orderItem: {
             select: {
               serviceName: true,
+              service: { select: { serviceCode: true } },
               order: { select: { sellerProfile: { select: {
-                businessName: true, sellerName: true, mobileNumber: true, spocName: true, spocMobileNumber: true,
+                userId: true, businessName: true, sellerName: true, mobileNumber: true, spocName: true, spocMobileNumber: true,
               } } } },
             },
           },
@@ -142,6 +171,8 @@ export const getTask = async (id, access) => {
     createdAt: task.createdAt,
     addedBy: task.createdBy?.name ?? null,
     contact: { mobileNumber, spocName, spocMobileNumber },
+    documents: await presentDocuments(task, access.user),
+    products: await presentProducts(task, access.user),
     activities: task.activities.map(({ id: key, type, progress, note, createdAt, actor }) => ({
       id: key, type, progress, note, createdAt, by: actor.name,
     })),
@@ -353,6 +384,41 @@ export const completeTask = async (id, note, access) => {
   });
   return getTask(id, access);
 };
+
+// 404 for everyone except the assignee, whatever their scope: managers only see what is uploaded
+// isNeeded: whether the task's service uses this kind of file
+const findSellerOfOwnTask = async (id, access, isNeeded) => {
+  const task = await prisma.task.findFirst({
+    where: { id, assigneeId: access.user.employeeId ?? "" },
+    select: {
+      status: true,
+      delivery: { select: { orderItem: { select: {
+        service: { select: { serviceCode: true } },
+        order: { select: { sellerProfile: { select: { userId: true } } } },
+      } } } },
+    },
+  });
+  if (!task || !isNeeded(task.delivery.orderItem.service.serviceCode)) {
+    throw httpError(404, "Task not found.");
+  }
+  if (!FILE_ACCESS.includes(task.status)) {
+    throw httpError(409, "You can open the seller's files only while you are working on the task.");
+  }
+  return task.delivery.orderItem.order.sellerProfile.userId;
+};
+
+export const getTaskDocumentLink = async (id, type, download, access) =>
+  documents.getDocumentLink(
+    await findSellerOfOwnTask(id, access, documents.serviceNeedsDocuments), type, access.user.id, { taskId: id, download },
+  );
+
+export const getTaskBankAccount = async (id, access) =>
+  documents.getBankAccount(await findSellerOfOwnTask(id, access, documents.serviceNeedsDocuments), access.user.id, { taskId: id });
+
+export const getTaskProductLink = async (id, submissionId, access) =>
+  products.getFileLink(
+    await findSellerOfOwnTask(id, access, products.serviceNeedsProducts), submissionId, access.user.id, { taskId: id },
+  );
 
 // ---- Both ----
 

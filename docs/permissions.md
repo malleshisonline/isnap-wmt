@@ -67,6 +67,10 @@ const leads = await prisma.lead.findMany({ where });
 | `/purchased-services/:id/schedules/:scheduleId` PATCH | `tasks.create` and `tasks.assign` | Same as above. Sets the regular employee, who must be active and in the service's department. |
 | `/tasks` GET, `/:id` GET, `/:id/comments` POST | `tasks.view` | OWN = tasks assigned to them (`assigneeId`); DEPARTMENT = their department's tasks (`departmentId`). Assignment history is not returned for OWN. |
 | `/tasks/:id/accept`, `reject`, `start`, `progress`, `complete` POST | `tasks.edit` | Always only the current assignee, whatever the scope |
+| `/tasks/:id/documents/:type/link` GET, `/tasks/:id/bank-account` GET | `tasks.edit` | Always only the current assignee, even for Admin (404 for others), on tasks of a service that needs documents, while the task is Accepted or In progress (409 otherwise). Every call is audit-logged. |
+| `/seller-portal/products` GET, `/:id/link` GET; `/file` POST, `/link` POST, `/:id` DELETE | `catalog.view`; `catalog.create`, sellers only | Always their own submissions, whatever the scope. Sending needs a purchased service that includes listing (409 otherwise). DELETE only hides the record. |
+| `/tasks/:id/products/:submissionId/link` GET | `tasks.edit` | Same rule as the task's documents, on listing tasks: only the current assignee, while the task is Accepted or In progress. Audit-logged. |
+| `/seller-portal/tasks` GET, `/:serviceId` GET | `tasks.view`, sellers only | Always their own purchased services, whatever the scope. Read-only. Employee names, rejections, comments, instructions and cancelled tasks are never returned. |
 | `/tasks/assignees` GET, `/tasks/assign` POST, `/tasks/:id/cancel` POST | `tasks.assign` | OWN = nothing; DEPARTMENT = their department's tasks. The employee must be active and in the task's department. |
 | `POST /uploads/:type` | set per type in `uploads.config.js` (`permissions` / `adminOnly`) | n/a |
 | `/roles`, `/permissions`, `/access`, `/admin/*` | Admin only | n/a |

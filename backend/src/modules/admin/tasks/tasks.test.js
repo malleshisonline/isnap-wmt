@@ -1,11 +1,21 @@
 // Integration tests: assigning tasks, working on them, history, manual tasks and moving employees
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../../../app.js";
 import { prisma } from "../../../config/db.js";
+import { env } from "../../../config/env.js";
 import { api, loginAs, makeUser } from "../../../test/helpers.js";
 import { addDays, toBillingDay } from "../../seller/bills/bill.dates.js";
+import { encrypt } from "../../../utils/encryption.js";
+import { SERVICES_NEEDING_DOCUMENTS } from "../../seller/documents/documents.config.js";
+import { SERVICES_NEEDING_PRODUCTS } from "../../seller/products/products.config.js";
 import { isWorkingDay } from "../service-delivery/working-days.js";
+
+// No test file ever reaches Cloudinary
+vi.mock("../uploads/uploads.service.js", async (original) => ({
+  ...(await original()),
+  getPrivateFileUrl: vi.fn(({ publicId, download }) => `https://files.test/${publicId}${download ? "?download" : ""}`),
+}));
 
 const tag = `tk${Date.now().toString(36)}`;
 const users = [];
@@ -75,6 +85,7 @@ beforeAll(async () => {
       onboarding: { create: { createdById: seller.id, status: "COMPLETED", completedAt: new Date() } },
     },
   });
+  ids.profile = profile.id;
   as.seller = await loginAs(seller);
   as.anon = request(app);
 
@@ -239,6 +250,146 @@ describe("working on a task", () => {
     }
     await assign(await makeTask("Own"), "manager");
     expect((await list("manager", "&mine=true")).tasks).toHaveLength(1);
+  });
+});
+
+describe("seller documents on a task", () => {
+  const code = `Launch_${tag}`;
+  const link = (who, id, status = 200, type = "PAN_CARD", query = "") =>
+    send(who, "get", `/tasks/${id}/documents/${type}/link${query}`, undefined, status);
+  const bank = (who, id, status = 200) => send(who, "get", `/tasks/${id}/bank-account`, undefined, status);
+
+  beforeAll(async () => {
+    env.dataEncryptionKey = "ab".repeat(32);
+    SERVICES_NEEDING_DOCUMENTS.push(code);
+    await prisma.sellerDocument.create({
+      data: { sellerProfileId: ids.profile, type: "PAN_CARD", publicId: `pan-${tag}`, resourceType: "image", format: "pdf", fileName: "pan.pdf", bytes: 1 },
+    });
+    await prisma.sellerBankAccount.create({
+      data: { sellerProfileId: ids.profile, holderName: "SK", accountNumberEncrypted: encrypt("123456789012"), accountLast4: "9012", ifsc: "HDFC0001234" },
+    });
+  });
+  afterAll(async () => {
+    if (SERVICES_NEEDING_DOCUMENTS.includes(code)) SERVICES_NEEDING_DOCUMENTS.splice(SERVICES_NEEDING_DOCUMENTS.indexOf(code), 1);
+    const mine = { sellerProfile: { businessName: `Shop ${tag}` } };
+    await prisma.sellerDocument.deleteMany({ where: mine });
+    await prisma.sellerBankAccount.deleteMany({ where: mine });
+  });
+
+  it("opens for the assignee only from accepting until completing", async () => {
+    const id = await makeTask("Register");
+    await assign(id, "asha");
+    expect((await get("asha", id)).documents).toMatchObject({ completed: 1, total: 5, canOpen: false });
+    await link("asha", id, 409);
+    await bank("asha", id, 409);
+
+    await act("asha", id, "accept");
+    expect((await get("asha", id)).documents.canOpen).toBe(true);
+    expect((await link("asha", id)).data.url).toBe(`https://files.test/pan-${tag}`);
+    expect((await link("asha", id, 200, "PAN_CARD", "?download=true")).data.url).toBe(`https://files.test/pan-${tag}?download`);
+    expect((await bank("asha", id)).data).toEqual({ holderName: "SK", accountNumber: "123456789012", ifsc: "HDFC0001234" });
+    await link("asha", id, 404, "GST_CERTIFICATE"); // not uploaded yet
+    await link("asha", id, 400, "SELFIE");
+
+    await act("asha", id, "start");
+    await link("asha", id);
+    await act("asha", id, "complete");
+    expect((await get("asha", id)).documents.canOpen).toBe(false);
+    await link("asha", id, 409);
+    await bank("asha", id, 409);
+  });
+
+  it("stays closed to everyone else, and to the previous employee after reassigning", async () => {
+    const id = await makeTask("Register");
+    await assign(id, "asha");
+    await act("asha", id, "accept");
+    for (const [who, status] of [["ravi", 404], ["manager", 404], ["admin", 404], ["kamManager", 404], ["seller", 403], ["anon", 401]]) {
+      await link(who, id, status);
+      await bank(who, id, status);
+    }
+    const seen = await get("manager", id);
+    expect(seen.documents).toMatchObject({ completed: 1, canOpen: false });
+    expect(JSON.stringify(seen)).not.toMatch(new RegExp(`pan-${tag}|9012|HDFC`));
+
+    await assign(id, "ravi", { reason: "Asha is ill" });
+    await link("asha", id, 404);
+    await link("ravi", id, 409);
+  });
+
+  it("records every view with the task, without the account number", async () => {
+    const id = await makeTask("Register");
+    await assign(id, "asha");
+    await act("asha", id, "accept");
+    await link("asha", id);
+    await link("asha", id, 200, "PAN_CARD", "?download=true");
+    await bank("asha", id);
+    const logs = await prisma.auditLog.findMany({
+      where: { actorId: { in: users }, after: { path: ["taskId"], equals: id } }, orderBy: { createdAt: "asc" },
+    });
+    expect(logs.map((log) => log.action)).toEqual(["SELLER_DOCUMENT_VIEWED", "SELLER_DOCUMENT_DOWNLOADED", "SELLER_BANK_ACCOUNT_VIEWED"]);
+    expect(JSON.stringify(logs)).not.toContain("123456789012");
+  });
+
+  it("is not offered on tasks of other services", async () => {
+    SERVICES_NEEDING_DOCUMENTS.splice(SERVICES_NEEDING_DOCUMENTS.indexOf(code), 1);
+    try {
+      const id = await makeTask("Listing");
+      await assign(id, "asha");
+      await act("asha", id, "accept");
+      expect((await get("asha", id)).documents).toBeNull();
+      await link("asha", id, 404);
+      await bank("asha", id, 404);
+    } finally {
+      SERVICES_NEEDING_DOCUMENTS.push(code);
+    }
+  });
+});
+
+describe("product files on a listing task", () => {
+  const code = `Launch_${tag}`;
+  const url = "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMn";
+  const submission = {};
+  const link = (who, id, status = 200, file = submission.file) =>
+    send(who, "get", `/tasks/${id}/products/${file}/link`, undefined, status);
+
+  beforeAll(async () => {
+    SERVICES_NEEDING_PRODUCTS.push(code);
+    const make = async (data) =>
+      (await prisma.productSubmission.create({ data: { sellerProfileId: ids.profile, ...data } })).id;
+    submission.file = await make({ type: "FILE", publicId: `prod-${tag}.csv`, fileName: "products.csv", bytes: 10 });
+    submission.drive = await make({ type: "DRIVE_LINK", url });
+    submission.removed = await make({ type: "FILE", publicId: `old-${tag}.csv`, fileName: "old.csv", bytes: 1, removedAt: new Date() });
+  });
+  afterAll(async () => {
+    SERVICES_NEEDING_PRODUCTS.splice(SERVICES_NEEDING_PRODUCTS.indexOf(code), 1);
+    await prisma.productSubmission.deleteMany({ where: { sellerProfile: { businessName: `Shop ${tag}` } } });
+  });
+
+  it("opens for the assignee only while they are working, and records it", async () => {
+    const id = await makeTask("Listing");
+    await assign(id, "asha");
+    const before = (await get("asha", id)).products;
+    expect(before.canOpen).toBe(false);
+    expect(before.items.map((i) => [i.type, i.fileName, i.url])).toEqual([["DRIVE_LINK", null, null], ["FILE", "products.csv", null]]);
+    await link("asha", id, 409);
+
+    await act("asha", id, "accept");
+    expect((await get("asha", id)).products.items[0].url).toBe(url);
+    expect((await link("asha", id)).data.url).toBe(`https://files.test/prod-${tag}.csv?download`);
+    await link("asha", id, 404, submission.removed);
+    await link("asha", id, 404, submission.drive);
+    expect(await prisma.auditLog.count({ where: { action: "PRODUCT_FILE_DOWNLOADED", after: { path: ["taskId"], equals: id } } })).toBe(1);
+
+    for (const [who, status] of [["ravi", 404], ["manager", 404], ["admin", 404], ["seller", 403], ["anon", 401]]) await link(who, id, status);
+    const seen = JSON.stringify((await get("manager", id)).products);
+    expect(seen).toContain("products.csv");
+    expect(seen).not.toMatch(/drive\.google|prod-/);
+    expect((await get("asha", id)).documents).toBeNull(); // a listing task gives no access to ID proofs
+    await send("asha", "get", `/tasks/${id}/bank-account`, undefined, 404);
+
+    await act("asha", id, "start");
+    await act("asha", id, "complete");
+    await link("asha", id, 409);
   });
 });
 

@@ -1,3 +1,4 @@
+import { MessageSquareText, Send } from "lucide-react";
 import { useState } from "react";
 import { FormField, Textarea } from "../../../components/ui/FormField";
 import { errorMessage } from "../../../lib/errorMessage";
@@ -17,14 +18,16 @@ export function Activities({ task }) {
 
   return (
     <section>
-      <h3 className="text-sm font-semibold text-ink">Comments and activity</h3>
+      <h3 className="flex items-center gap-3 text-base font-semibold text-ink">
+        <MessageSquareText size={20} aria-hidden="true" /> Comments and activity
+      </h3>
       <form onSubmit={submit} className="mt-3 space-y-3">
         <FormField id="task-comment" label="Add a comment">
           <Textarea id="task-comment" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
         </FormField>
         {error && <p role="alert" className="text-sm text-red-600">{errorMessage(error)}</p>}
-        <button type="submit" disabled={isPending || !note.trim()} className="h-11 cursor-pointer rounded-md border border-line bg-field px-5 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-60">
-          Add comment
+        <button type="submit" disabled={isPending || !note.trim()} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-md border border-[#3fa535] bg-green-50 px-5 text-sm font-medium text-green-700 disabled:cursor-not-allowed disabled:opacity-60">
+          <Send size={16} aria-hidden="true" /> Add comment
         </button>
       </form>
       {task.activities.length > 0 && (

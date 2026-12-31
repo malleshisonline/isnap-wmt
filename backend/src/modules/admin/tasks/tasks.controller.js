@@ -17,6 +17,22 @@ export const get = handle(async (req, res) => {
   res.json({ task: await tasks.getTask(req.params.id, accessOf(req)) });
 });
 
+export const documentLink = handle(async (req, res) => {
+  const { params, query } = req.validated;
+  res.set("Cache-Control", "no-store");
+  res.json({ data: await tasks.getTaskDocumentLink(req.params.id, params.type, query.download, accessOf(req)) });
+});
+
+export const productLink = handle(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ data: await tasks.getTaskProductLink(req.params.id, req.params.submissionId, accessOf(req)) });
+});
+
+export const bankAccount = handle(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ data: await tasks.getTaskBankAccount(req.params.id, accessOf(req)) });
+});
+
 export const assignees = handle(async (req, res) => {
   res.json({ employees: await tasks.listAssignees(req.validated.query.departmentId, accessOf(req)) });
 });

@@ -8,6 +8,14 @@ export const getTasks = async (params) => (await api.get(URL, { params: withoutE
 
 export const getTask = async (id) => (await api.get(`${URL}/${id}`)).data.task;
 
+export const getTaskDocumentLink = async (id, type, download) =>
+  (await api.get(`${URL}/${id}/documents/${type}/link`, { params: { download } })).data.data;
+
+export const getTaskProductLink = async (id, submissionId) =>
+  (await api.get(`${URL}/${id}/products/${submissionId}/link`)).data.data;
+
+export const getTaskBankAccount = async (id) => (await api.get(`${URL}/${id}/bank-account`)).data.data;
+
 export const getAssignees = async (departmentId) =>
   (await api.get(`${URL}/assignees`, { params: { departmentId } })).data.employees;
 

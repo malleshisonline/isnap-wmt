@@ -18,6 +18,10 @@ export const listTasksSchema = z.object({
   mine: z.preprocess((value) => value === "true", z.boolean()),
 });
 
+export const documentLinkSchema = z.object({
+  download: z.preprocess((value) => value === "true", z.boolean()),
+});
+
 export const assigneesSchema = z.object({ departmentId: text("Department") });
 
 export const assignSchema = z

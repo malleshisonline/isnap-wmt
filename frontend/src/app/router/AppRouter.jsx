@@ -25,6 +25,8 @@ import ManageTaskTemplatesPage from "../../features/admin/master-data/task-templ
 import PurchasedServicesPage from "../../features/admin/service-delivery/pages/PurchasedServicesPage";
 import TasksPage from "../../features/tasks/pages/TasksPage";
 import AddTaskPage from "../../features/tasks/pages/AddTaskPage";
+import SellerProductsPage from "../../features/seller/products/pages/SellerProductsPage";
+import SellerTasksPage from "../../features/seller/tasks/pages/SellerTasksPage";
 import ManageStatesPage from "../../features/admin/master-data/states/pages/ManageStatesPage";
 import ManageTeamsPage from "../../features/admin/pages/ManageTeamsPage";
 import ManageDepartmentsPage from "../../features/admin/teams/departments/pages/ManageDepartmentsPage";
@@ -167,6 +169,10 @@ export default function AppRouter() {
                   </Route>
                 </>
               )}
+              {role === "SELLER" && <Route path="products" element={<SellerProductsPage />} />}
+              {role === "SELLER" && <Route path="products/*" element={<Navigate to="/seller/products" replace />} />}
+              {role === "SELLER" && <Route path="tasks" element={<SellerTasksPage />} />}
+              {role === "SELLER" && <Route path="tasks/*" element={<Navigate to="/seller/tasks" replace />} />}
               {role === "SELLER" && <Route path="bills" element={<BillsPage />} />}
               {role === "SELLER" && <Route path="documents" element={<DocumentsPage />} />}
               {/* Access control manages access itself, so it stays Admin-only. */}

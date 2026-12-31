@@ -44,6 +44,8 @@ const findProfile = async (userId) => {
   return profile;
 };
 
+export const serviceNeedsDocuments = (serviceCode) => SERVICES_NEEDING_DOCUMENTS.includes(serviceCode);
+
 const isRequired = (profile) => profile.onboarding?.status === "COMPLETED" && profile.serviceOrders.length > 0;
 
 // What is uploaded and what is missing. Contains no file reference, link or bank detail.
@@ -176,21 +178,22 @@ export async function saveBankAccount(userId, { holderName, accountNumber, ifsc 
   return getOwnDocuments(userId);
 }
 
-// Admin only (checked in the route). Every view is recorded.
-export async function getDocumentLink(userId, type, actorId) {
+// For Admin, and for the employee working on the seller's launch task. The caller checks access.
+// Every view is recorded, with the task it was opened from.
+export async function getDocumentLink(userId, type, actorId, { taskId, download = false } = {}) {
   const document = await prisma.sellerDocument.findFirst({ where: { type, sellerProfile: { userId } } });
   if (!document) throw new ApiError(404, "This document is not uploaded yet");
   await writeAudit(prisma, {
     actorId,
-    action: "SELLER_DOCUMENT_VIEWED",
+    action: download ? "SELLER_DOCUMENT_DOWNLOADED" : "SELLER_DOCUMENT_VIEWED",
     entity: "SellerDocument",
     entityId: document.id,
-    after: { type },
+    after: { type, ...(taskId && { taskId }) },
   });
-  return { url: getPrivateFileUrl({ ...document, expiresInSeconds: LINK_SECONDS }), expiresInSeconds: LINK_SECONDS };
+  return { url: getPrivateFileUrl({ ...document, download, expiresInSeconds: LINK_SECONDS }), expiresInSeconds: LINK_SECONDS };
 }
 
-export async function getBankAccount(userId, actorId) {
+export async function getBankAccount(userId, actorId, { taskId } = {}) {
   const account = await prisma.sellerBankAccount.findFirst({ where: { sellerProfile: { userId } } });
   if (!account) throw new ApiError(404, "Bank details are not added yet");
   const accountNumber = decrypt(account.accountNumberEncrypted);
@@ -199,6 +202,7 @@ export async function getBankAccount(userId, actorId) {
     action: "SELLER_BANK_ACCOUNT_VIEWED",
     entity: "SellerBankAccount",
     entityId: account.id,
+    after: taskId ? { taskId } : undefined,
   });
   return { holderName: account.holderName, accountNumber, ifsc: account.ifsc };
 }
