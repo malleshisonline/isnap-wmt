@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, FileText, ReceiptIndianRupee, Trophy, UserPlus } from "lucide-react";
+import { Bell, CalendarClock, CircleCheckBig, ClipboardList, FileText, ReceiptIndianRupee, Trophy, UserPlus } from "lucide-react";
 import { timeAgo } from "../../dashboard/utils/formatTime";
 
 // A type that is not listed here gets the bell, so new modules work without changes.
@@ -10,6 +10,8 @@ const ICONS = {
   FOLLOW_UP_TODAY: CalendarClock,
   BILL_REMINDER: ReceiptIndianRupee,
   DOCUMENTS_PENDING: FileText,
+  TASK_ASSIGNED: ClipboardList,
+  TASK_COMPLETED: CircleCheckBig,
 };
 
 export default function NotificationItem({ item, onOpen }) {
