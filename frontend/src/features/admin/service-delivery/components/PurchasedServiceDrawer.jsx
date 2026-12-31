@@ -8,6 +8,7 @@ import { dayLabel, marketplaceLabel, timeLabel } from "../schemas/deliverySchema
 import GenerateTasks from "./GenerateTasks";
 import RegularEmployee from "./RegularEmployee";
 import TaskLists from "./TaskLists";
+import Loading from "../../../../components/ui/Loading";
 
 function Facts({ service }) {
   const { seller, delivery } = service;
@@ -42,7 +43,7 @@ export default function PurchasedServiceDrawer({ id, onClose }) {
 
   return (
     <Drawer title={service?.serviceName ?? "Purchased service"} onClose={onClose}>
-      {isPending && <p className="text-sm text-muted">Loading...</p>}
+      {isPending && <Loading />}
       {error && !service && <p role="alert" className="text-sm text-red-600">{errorMessage(error, "Couldn't load this service.")}</p>}
       {service && (
         <div className="space-y-6">

@@ -125,6 +125,17 @@ Example response:
 }
 ```
 
+### Own account
+
+All account types, login required. Every route works on the logged-in user only.
+
+| Route | What it does |
+|---|---|
+| **GET** `/api/v1/account/profile` | Own profile |
+| **PATCH** `/api/v1/account/profile` | Admin: `name`. Manager and Employee: `name`, `mobileNumber`, `gender` (or `null`). Seller: `name`, `mobileNumber`, `spocName`, `spocMobileNumber`. Any other field returns `400` |
+| **PUT** / **DELETE** `/api/v1/account/photo` | Replaces (form field `file`) or removes the profile photo, or the seller's logo. `409` for Admin |
+| **POST** `/api/v1/account/change-password` | `currentPassword`, `newPassword`. Logs out the user's other devices |
+
 ### Admin dashboard
 
 **GET** `/api/v1/admin/dashboard` — requires a logged-in `ADMIN`; no body.
@@ -278,6 +289,8 @@ This currently returns a static welcome message. Authentication is commented out
 ## Service pricing behavior
 
 Admins set up a service in three parts: its details (`/master-data/services`), the marketplaces it is offered on (`PUT /master-data/services/:id/marketplaces`), and its pricing plans (`POST /master-data/services/:id/plans`, `PATCH /master-data/plans/:id`). Marketplaces belong to segments (`/master-data/segments`). A plan is a flat fee, a price per marketplace, a price per SKU, or a commission on monthly sales. Prices are sent and stored in whole paise, and percentages in basis points (1800 = 18%).
+
+Services, service groups, marketplaces, segments and task templates (`DELETE /master-data/task-templates/services/:id` for a whole template, `/tasks/:id` for one task) can be deleted only while nothing uses them; otherwise the API returns 409 and they should be deactivated. Deleting a service also deletes its pricing plans and task template.
 
 A new service starts inactive. It can go live only with a GST rate, an active plan, and a price for every segment it offers; otherwise the API returns 409 with `details.missing`. A change that would leave a live service unsellable is rejected in the same way. Commission slabs start at ₹0, and "above ₹X" is stored as ₹X + 1 paisa.
 

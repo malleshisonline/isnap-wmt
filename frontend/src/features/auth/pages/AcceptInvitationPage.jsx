@@ -13,6 +13,7 @@ import {
 } from "../schemas/invitationSchema";
 import { useState } from "react";
 import { EyeOff, Eye } from "lucide-react";
+import Loading from "../../../components/ui/Loading";
 
 const REDIRECT_DELAY_MS = 2500;
 
@@ -79,9 +80,7 @@ export default function AcceptInvitationPage() {
   if (check.isPending) {
     return (
       <AuthCard title="Accept Invitation">
-        <p role="status" className="text-center text-sm text-gray-600">
-          Checking your invitation...
-        </p>
+        <Loading label="Checking your invitation..." />
       </AuthCard>
     );
   }

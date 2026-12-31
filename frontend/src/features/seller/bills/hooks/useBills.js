@@ -4,7 +4,7 @@ import { getBills, startBillPayment, verifyBillPayment } from "../api/billsApi";
 
 const BILLS = ["seller-bills"];
 
-export const useBills = () => useQuery({ queryKey: BILLS, queryFn: getBills });
+export const useBills = (options) => useQuery({ queryKey: BILLS, queryFn: getBills, ...options });
 
 export const usePayBill = (bill) =>
   useCheckout({

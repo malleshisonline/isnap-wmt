@@ -5,6 +5,7 @@ import { errorMessage } from "../../../../lib/errorMessage";
 import PurchasedServiceDrawer from "../components/PurchasedServiceDrawer";
 import { usePurchasedServices } from "../hooks/usePurchasedServices";
 import { marketplaceLabel, timeLabel } from "../schemas/deliverySchema";
+import Loading from "../../../../components/ui/Loading";
 
 const LIMIT = 10;
 const HEADINGS = ["Seller", "Service", "Department", "Marketplaces", "Onboarded on", "Tasks", "Action"];
@@ -58,7 +59,7 @@ export default function PurchasedServicesPage() {
               <tr>{HEADINGS.map((h) => <th key={h} scope="col" className="px-4 py-4 text-center text-xs font-semibold text-ink">{h}</th>)}</tr>
             </thead>
             <tbody>
-              {isPending && <tr><td colSpan={HEADINGS.length} className="p-10 text-center text-muted">Loading...</td></tr>}
+              {isPending && <tr><td colSpan={HEADINGS.length} className="p-10 text-center text-muted"><Loading /></td></tr>}
               {!isPending && !error && services.length === 0 && (
                 <tr><td colSpan={HEADINGS.length} className="p-10 text-center text-muted">
                   {filters.search || filters.state

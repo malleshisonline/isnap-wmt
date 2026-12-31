@@ -6,6 +6,7 @@ import OwnSubmissions from "../components/OwnSubmissions";
 import ProductFileForm from "../components/ProductFileForm";
 import ProductLinkForm from "../components/ProductLinkForm";
 import { useProducts } from "../hooks/useProducts";
+import Loading from "../../../../components/ui/Loading";
 
 const day = (value) =>
   new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -23,7 +24,7 @@ export default function SellerProductsPage() {
         <h1 className="text-2xl font-bold text-ink">Products</h1>
         <p className="mt-1 text-sm text-muted">Send us your product details and images. Our catalogue team uses them to list your products.</p>
       </header>
-      {isPending && <p role="status" className="p-4 text-muted">Loading your products...</p>}
+      {isPending && <Loading label="Loading your products..." />}
       {!data && error && (
         <div role="alert" className="p-4">
           <p className="text-red-600">{errorMessage(error, "Couldn't load your products.")}</p>

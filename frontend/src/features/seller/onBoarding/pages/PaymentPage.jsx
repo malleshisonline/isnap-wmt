@@ -6,6 +6,7 @@ import PayNow from "../components/PayNow";
 import { useDownloadAgreement } from "../hooks/useAgreement";
 import { onboardingErrorMessage } from "../hooks/useBusinessInfo";
 import { usePayment, usePayNow } from "../hooks/usePayment";
+import Loading from "../../../../components/ui/Loading";
 
 export default function PaymentPage() {
   const { status } = useOutletContext();
@@ -13,7 +14,7 @@ export default function PaymentPage() {
   const payment = usePayNow();
   const download = useDownloadAgreement();
 
-  if (isPending) return <p role="status" className="text-muted">Loading your payment...</p>;
+  if (isPending) return <Loading label="Loading your payment..." />;
   if (!data) {
     return (
       <div role="alert">

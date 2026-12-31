@@ -2,6 +2,7 @@ import { errorMessage } from "../../../../lib/errorMessage";
 import ProgressSummary from "../components/ProgressSummary";
 import ServiceCard from "../components/ServiceCard";
 import { useServices } from "../hooks/useSellerTasks";
+import Loading from "../../../../components/ui/Loading";
 
 export default function SellerTasksPage() {
   const { data, isPending, error, refetch } = useServices();
@@ -9,12 +10,12 @@ export default function SellerTasksPage() {
   const firstWithTasks = services?.find((service) => service.total > 0)?.id;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       <header>
-        <h1 className="text-2xl font-bold text-ink">Task Progress</h1>
-        <p className="mt-1 text-sm text-muted">Track the progress of your selected services and marketplace launches.</p>
+        <h1 className="text-xl font-bold leading-6 text-ink">Task Progress</h1>
+        <p className="text-sm leading-5 text-muted">Track the progress of your selected services and marketplace launches.</p>
       </header>
-      {isPending && <p role="status" className="p-4 text-muted">Loading your services...</p>}
+      {isPending && <Loading label="Loading your services..." />}
       {!services && error && (
         <div role="alert" className="p-4">
           <p className="text-red-600">{errorMessage(error, "Couldn't load your services.")}</p>

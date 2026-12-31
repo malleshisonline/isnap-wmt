@@ -9,6 +9,7 @@ import {
   formatPaise, isSelected, linesFor, problemWith, readChoice, toPayload, totalsOf,
 } from "../schemas/serviceSelectionSchema";
 import { toast } from "../../../../lib/toast";
+import Loading from "../../../../components/ui/Loading";
 
 export default function SelectServicesPage() {
   const { profile } = useOutletContext();
@@ -80,7 +81,7 @@ export default function SelectServicesPage() {
     });
   };
 
-  if (isPending) return <p role="status" className="text-muted">Loading services...</p>;
+  if (isPending) return <Loading label="Loading services..." />;
   if (error) {
     return (
       <div role="alert">

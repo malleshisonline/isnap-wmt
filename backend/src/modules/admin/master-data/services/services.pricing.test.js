@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewSelection } from "./services.pricing.js";
+import { priceSelection, summarise } from "../../../seller/onboarding/service-order.pricing.js";
 import { checkPlan, missingForSale } from "./services.rules.js";
 
 const segment = (id, status = "ACTIVE") => ({ id, name: id, status });
@@ -67,19 +67,13 @@ describe("checkPlan", () => {
   });
 });
 
-describe("previewSelection", () => {
+describe("priceSelection", () => {
   it("uses the segment price, then the default, and adds GST", () => {
-    const priced = service({ pricingPlans: [plan({ rates: [
-      { segmentId: null, unitAmount: 500000 }, { segmentId: "quick", unitAmount: 1100000 },
-    ] })] });
-    const { summary } = previewSelection(priced, {
-      pricingPlanId: "p1", marketplaces: [{ marketplaceId: "amazon" }, { marketplaceId: "blinkit" }],
-    });
-    expect(summary.oneTime).toEqual({ amount: 1600000, gst: 288000, total: 1888000 });
-  });
-
-  it("rejects a marketplace the service does not offer", () => {
-    expect(() => previewSelection(service(), { pricingPlanId: "p1", marketplaces: [{ marketplaceId: "etsy" }] }))
-      .toThrow("not offered");
+    const chosen = plan({ rates: [{ segmentId: null, unitAmount: 500000 }, { segmentId: "quick", unitAmount: 1100000 }] });
+    const { charges, commissionSlabs } = priceSelection(service(), chosen, [
+      { id: "amazon", name: "amazon", segmentId: "national" }, { id: "blinkit", name: "blinkit", segmentId: "quick" },
+    ]);
+    const { oneTime } = summarise([{ termMonths: null, charges, commissionSlabs }]);
+    expect(oneTime).toEqual({ amount: 1600000, gst: 288000, total: 1888000 });
   });
 });

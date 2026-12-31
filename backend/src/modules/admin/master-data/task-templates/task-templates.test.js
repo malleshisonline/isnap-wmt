@@ -135,6 +135,68 @@ describe("task templates", () => {
   });
 });
 
+describe("deleting", () => {
+  const del = (who, path, status) => send(who, "delete", path, undefined, status);
+  const row = async () => (await send("admin", "get", "")).services.find((s) => s.id === ids.launch);
+
+  it("is for Admin only", async () => {
+    const [{ id }] = await tasksOf();
+    for (const [who, status] of [["manager", 403], ["employee", 403], ["seller", 403], ["anon", 401]]) {
+      await del(who, `/tasks/${id}`, status);
+      await del(who, `/services/${ids.launch}`, status);
+    }
+    expect((await tasksOf()).some((t) => t.id === id)).toBe(true);
+  });
+
+  it("deletes one unused task and records it", async () => {
+    const { task: extra } = await addTask({ title: "Extra" });
+    const { totalTasks } = await row();
+    await del("admin", `/tasks/${extra.id}`, 200);
+    expect((await row()).totalTasks).toBe(totalTasks - 1);
+    expect(await prisma.auditLog.count({ where: { entityId: extra.id, action: "task-template.task-deleted" } })).toBe(1);
+    await del("admin", `/tasks/${extra.id}`, 404);
+  });
+
+  it("keeps a task that was used for a seller, and its template", async () => {
+    const [{ id: definitionId }] = await tasksOf();
+    const { departmentId } = await prisma.service.findUnique({ where: { id: ids.launch } });
+    const plan = await prisma.pricingPlan.create({
+      data: { serviceId: ids.launch, code: "STANDARD", name: "Standard", basis: "FLAT", billingCycle: "ONE_TIME" },
+    });
+    const profile = await prisma.sellerProfile.findFirst({ where: { contactEmail: `${tag}@seller.local` } });
+    const order = await prisma.serviceOrder.create({
+      data: { sellerProfileId: profile.id, items: { create: { serviceId: ids.launch, planId: plan.id } } },
+      include: { items: true },
+    });
+    const startDate = new Date("2026-12-01");
+    const delivery = await prisma.serviceDelivery.create({
+      data: { orderItemId: order.items[0].id, departmentId, startDate, generatedById: users[0] },
+    });
+    const generated = await prisma.task.create({
+      data: { deliveryId: delivery.id, departmentId, definitionId, title: "Used", priority: "LOW", startDate, dueDate: startDate },
+    });
+    try {
+      expect((await del("admin", `/tasks/${definitionId}`, 409)).message).toContain("Deactivate");
+      await del("admin", `/services/${ids.launch}`, 409);
+      expect((await prisma.task.findUnique({ where: { id: generated.id } })).definitionId).toBe(definitionId);
+    } finally {
+      await prisma.task.delete({ where: { id: generated.id } });
+      await prisma.serviceDelivery.delete({ where: { id: delivery.id } });
+      await prisma.serviceOrder.delete({ where: { id: order.id } });
+      await prisma.pricingPlan.delete({ where: { id: plan.id } });
+    }
+  });
+
+  it("deletes a whole template but not the service, which can get a new one", async () => {
+    await addTask({ title: "Only" }, 201, "manager", ids.plain);
+    await del("admin", `/services/${ids.plain}`, 200);
+    const { service } = await send("admin", "get", `/services/${ids.plain}`);
+    expect(service.tasks).toEqual([]);
+    await del("admin", `/services/${ids.plain}`, 404);
+    await addTask({ title: "Again" }, 201, "manager", ids.plain);
+  });
+});
+
 describe("access", () => {
   const listed = async (who) => (await send(who, "get", "")).services.map((s) => s.id);
 

@@ -1,7 +1,6 @@
 import { prisma } from "../../../../config/db.js";
 import { httpError, paginate } from "../catalogue.shared.js";
 import { presentPlan } from "../plans/plans.service.js";
-import { previewSelection } from "./services.pricing.js";
 import { assertReady, CATALOGUE, lockService } from "./services.readiness.js";
 import { missingForSale } from "./services.rules.js";
 
@@ -121,8 +120,6 @@ export const listServiceOptions = async () => {
 };
 
 export const getServiceById = async (id) => presentService(await findService(id));
-
-export const previewPrice = async (id, selection) => previewSelection(await findService(id), selection);
 
 export const deleteService = async (id) => {
   await findService(id);

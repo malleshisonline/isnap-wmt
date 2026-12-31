@@ -83,6 +83,9 @@ export function AuthProvider({ children }) {
     return authenticatedUser;
   }
 
+  // After users edit their own profile, so the top bar shows the new name and photo
+  const updateUser = (changes) => setUser((current) => current && { ...current, ...changes });
+
   async function logout() {
     try {
       await logoutUser();
@@ -98,6 +101,7 @@ export function AuthProvider({ children }) {
         authLoading,
         login,
         logout,
+        updateUser,
       }}
     >
       {children}

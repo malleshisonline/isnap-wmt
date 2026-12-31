@@ -2,6 +2,7 @@ import PageHeader from "../../../../components/ui/PageHeader";
 import { errorMessage } from "../../../../lib/errorMessage";
 import BillCard from "../components/BillCard";
 import { useBills } from "../hooks/useBills";
+import Loading from "../../../../components/ui/Loading";
 
 export default function BillsPage() {
   const { data: bills, isPending, error, refetch } = useBills();
@@ -9,7 +10,7 @@ export default function BillsPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Monthly Bills" />
-      {isPending && <p role="status" className="p-4 text-muted">Loading your bills...</p>}
+      {isPending && <Loading label="Loading your bills..." />}
       {!bills && error && (
         <div role="alert" className="p-4">
           <p className="text-red-600">{errorMessage(error, "Couldn't load your bills.")}</p>

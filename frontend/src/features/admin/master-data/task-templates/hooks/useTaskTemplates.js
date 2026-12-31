@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getTaskTemplate, getTaskTemplates, saveTask, updateTaskStatus } from "../api/taskTemplatesApi";
+import { deleteTask, deleteTemplate, getTaskTemplate, getTaskTemplates, saveTask, updateTaskStatus } from "../api/taskTemplatesApi";
 
 const KEY = "task-templates";
 
@@ -18,3 +18,5 @@ const useTemplateMutation = (mutationFn) => {
 
 export const useSaveTask = () => useTemplateMutation(saveTask);
 export const useTaskStatus = () => useTemplateMutation(updateTaskStatus);
+export const useDeleteTask = () => useTemplateMutation(deleteTask);
+export const useDeleteTemplate = () => useTemplateMutation(deleteTemplate);

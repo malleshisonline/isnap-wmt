@@ -6,6 +6,7 @@ import { toast } from "../../../lib/toast";
 import { usePurchasedService, usePurchasedServices } from "../../admin/service-delivery/hooks/usePurchasedServices";
 import { useBasePath } from "../../auth/hooks/useBasePath";
 import NewTaskForm from "../components/NewTaskForm";
+import Loading from "../../../components/ui/Loading";
 
 const sellerName = ({ seller }) => seller.businessName ?? seller.sellerName;
 
@@ -26,7 +27,7 @@ function ChooseService({ onChoose }) {
         onChange={(e) => setSearch(e.target.value)}
         className="mt-4 h-12 w-full max-w-lg rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-[#3fa535]"
       />
-      {isPending && <p className="mt-4 text-sm text-muted">Loading...</p>}
+      {isPending && <Loading />}
       {error && <p role="alert" className="mt-4 text-sm text-red-600">{errorMessage(error, "Couldn't load services.")}</p>}
       {!isPending && !error && services.length === 0 && (
         <p className="mt-4 text-sm text-muted">{search ? "Nothing matches your search." : "No service has generated tasks yet. Generate them from Purchased Services first."}</p>

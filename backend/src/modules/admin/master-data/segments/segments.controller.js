@@ -27,3 +27,8 @@ export const updateStatus = handle(async (req, res) => {
   const segment = await service.updateSegment(req.params.id, req.validated.body);
   res.json({ message: "Segment status updated.", segment });
 });
+
+export const remove = handle(async (req, res) => {
+  await service.deleteSegment(req.params.id);
+  res.json({ message: "Segment deleted." });
+});

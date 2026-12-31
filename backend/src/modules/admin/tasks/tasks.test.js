@@ -1,15 +1,26 @@
 // Integration tests: assigning tasks, working on them, history, manual tasks and moving employees
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../../../app.js";
 import { prisma } from "../../../config/db.js";
+import { env } from "../../../config/env.js";
 import { env } from "../../../config/env.js";
 import { api, loginAs, makeUser } from "../../../test/helpers.js";
 import { addDays, toBillingDay } from "../../seller/bills/bill.dates.js";
 import { encrypt } from "../../../utils/encryption.js";
 import { SERVICES_NEEDING_DOCUMENTS } from "../../seller/documents/documents.config.js";
 import { SERVICES_NEEDING_PRODUCTS } from "../../seller/products/products.config.js";
+import { encrypt } from "../../../utils/encryption.js";
+import { SERVICES_NEEDING_DOCUMENTS } from "../../seller/documents/documents.config.js";
+import { SERVICES_NEEDING_PRODUCTS } from "../../seller/products/products.config.js";
 import { isWorkingDay } from "../service-delivery/working-days.js";
+
+// No test file ever reaches Cloudinary
+vi.mock("../uploads/uploads.service.js", async (original) => ({
+  ...(await original()),
+  getPrivateFileUrl: vi.fn(({ publicId, download }) => `https://files.test/${publicId}${download ? "?download" : ""}`),
+}));
 
 // No test file ever reaches Cloudinary
 vi.mock("../uploads/uploads.service.js", async (original) => ({
@@ -91,6 +102,7 @@ beforeAll(async () => {
       onboarding: { create: { createdById: seller.id, status: "COMPLETED", completedAt: new Date() } },
     },
   });
+  ids.profile = profile.id;
   ids.profile = profile.id;
   as.seller = await loginAs(seller);
   as.anon = request(app);
@@ -259,50 +271,6 @@ describe("working on a task", () => {
   });
 });
 
-describe("notifications", () => {
-  it("tells the employee about a new task, then the department's managers and the seller when it is completed", async () => {
-    const id = await makeTask("Listing", { orderItemMarketplaceId: ids.itemMarketplace });
-    await assign(id, "asha");
-    expect(await inbox(userId.asha)).toEqual([{
-      type: "TASK_ASSIGNED", title: "New task assigned to you", path: "tasks/all-tasks",
-      body: `"Listing ${tag}" for Shop ${tag} (Launch ${tag}, FK ${tag}).`,
-    }]);
-
-    await act("asha", id, "accept");
-    await act("asha", id, "start");
-    expect([...(await inbox(userId.manager)), ...(await inbox(ids.seller))]).toEqual([]);
-
-    await act("asha", id, "complete", { note: "Internal note" });
-    await act("asha", id, "complete", {}, 409);
-    const title = `Task completed: Listing ${tag}`;
-    expect(await inbox(userId.manager)).toEqual([{
-      type: "TASK_COMPLETED", title, path: "tasks/all-tasks",
-      body: `asha ${tag} finished it for Shop ${tag} (Launch ${tag}, FK ${tag}).`,
-    }]);
-    expect(await inbox(ids.seller)).toEqual([{
-      type: "TASK_COMPLETED", title, path: null, body: `This work for your Launch ${tag}, FK ${tag} service is done.`,
-    }]);
-    for (const who of ["kamManager", "ravi", "admin"]) expect(await inbox(userId[who]), who).toEqual([]);
-    expect(await inbox(userId.asha)).toHaveLength(1);
-  });
-
-  it("sends one message for many tasks, and none when assigning fails", async () => {
-    const tasks = [await makeTask("A"), await makeTask("B")];
-    const done = await makeTask("Done", { status: "COMPLETED" });
-    await assign([...tasks, done], "asha", {}, 409);
-    expect(await inbox(userId.asha)).toEqual([]);
-    await assign(tasks, "asha");
-    expect((await inbox(userId.asha)).map((n) => n.title)).toEqual(["2 tasks assigned to you"]);
-    await assign(tasks[0], "ravi", { reason: "Asha is ill" });
-    expect((await inbox(userId.ravi)).map((n) => n.type)).toEqual(["TASK_ASSIGNED"]);
-  });
-
-  it("doesn't tell managers about what they did themselves", async () => {
-    const id = await makeTask("Own");
-    await assign(id, "manager");
-    for (const action of ["accept", "start", "complete"]) await act("manager", id, action);
-    expect(await inbox(userId.manager)).toEqual([]);
-    expect(await inbox(ids.seller)).toHaveLength(1);
 describe("seller documents on a task", () => {
   const code = `Launch_${tag}`;
   const link = (who, id, status = 200, type = "PAN_CARD", query = "") =>

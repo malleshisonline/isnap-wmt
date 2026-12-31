@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { refreshCatalogue } from "../../catalogue-shared/resource";
 import {
-  createService, getService, getServices, previewServicePrice, savePlan,
+  createService, deleteService, getService, getServices, savePlan,
   saveServiceMarketplaces, updatePlanStatus, updateService, updateServiceStatus,
 } from "../api/servicesApi";
 
@@ -29,11 +29,9 @@ function useServiceMutation(mutationFn) {
 export const useCreateService = () => useServiceMutation(createService);
 export const useUpdateService = () => useServiceMutation(updateService);
 export const useServiceStatus = () => useServiceMutation(updateServiceStatus);
+export const useDeleteService = () => useServiceMutation(deleteService);
 export const useSaveMarketplaces = () => useServiceMutation(saveServiceMarketplaces);
 export const useSavePlan = () => useServiceMutation(savePlan);
 export const usePlanStatus = () => useServiceMutation(updatePlanStatus);
-
-// Only calculates a price, so nothing needs refreshing
-export const usePricePreview = () => useMutation({ mutationFn: previewServicePrice });
 
 export { errorMessage as serviceErrorMessage } from "../../../../../lib/errorMessage";

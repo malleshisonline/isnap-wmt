@@ -9,13 +9,23 @@ export async function listBills(userId) {
     where: { sellerProfile: { userId } },
     orderBy: { periodStart: "desc" },
     include: {
-      order: { include: { items: { include: { charges: { orderBy: { sortOrder: "asc" } } } } } },
+      order: { include: {
+          items: {
+            orderBy: [{ service: { sortOrder: "asc" } }, { id: "asc" }],
+            include: { service: { select: { name: true } }, charges: { orderBy: { sortOrder: "asc" } } },
+          },
+        },
+       },
       payments: { where: { status: "CAPTURED" }, select: { gatewayPaymentId: true } },
     },
   });
   return bills.map(({ order, payments, ...bill }) => ({
     ...presentBill(bill),
     paymentId: payments[0]?.gatewayPaymentId ?? null,
+    // The services this bill is for. The lines have one entry for each marketplace.
+    services: [...new Set(
+      order.items.filter((item) => linesFor([item], bill.number).length).map((item) => item.serviceName ?? item.service.name),
+    )],
     lines: linesFor(order.items, bill.number).map((line) => ({
       id: line.id,
       description: line.description,

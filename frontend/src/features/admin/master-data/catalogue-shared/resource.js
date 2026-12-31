@@ -40,6 +40,14 @@ const createResource = (path, queryKey) => {
         onSuccess: () => refreshCatalogue(queryClient),
       });
     },
+
+    useDelete: () => {
+      const queryClient = useQueryClient();
+      return useMutation({
+        mutationFn: (id) => api.delete(`${url}/${id}`),
+        onSuccess: () => refreshCatalogue(queryClient),
+      });
+    },
   };
 };
 

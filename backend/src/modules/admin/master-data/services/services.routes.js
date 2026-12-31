@@ -6,7 +6,6 @@ import {
   createServiceSchema,
   updateServiceSchema,
   listServicesQuerySchema,
-  pricePreviewSchema,
   serviceMarketplacesSchema,
   planSchema,
 } from "./services.validation.js";
@@ -24,7 +23,6 @@ router.patch("/:id", id, validate(updateServiceSchema), controller.updateService
 router.patch("/:id/status", id, validate(statusSchema), controller.updateServiceStatus);
 router.put("/:id/marketplaces", id, validate(serviceMarketplacesSchema), controller.setMarketplaces);
 router.post("/:id/plans", id, validate(planSchema), createPlan);
-router.post("/:id/price-preview", id, validate(pricePreviewSchema), controller.previewPrice);
 router.delete("/:id", id, controller.deleteService);
 
 export default router;

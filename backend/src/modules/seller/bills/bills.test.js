@@ -234,6 +234,7 @@ describe("paying a bill", () => {
     expect([first.status, second.status]).toEqual([200, 200]);
     const [listed] = (await agent.get(URL)).body.data.bills;
     expect(listed).toMatchObject({ id: bill.id, status: "PAID", isOverdue: false, paymentId: remote.id, totalAmount: 2006000 });
+    expect([...listed.services].sort()).toEqual(["ADS", "KAM"]);
     expect(listed.lines.map((line) => [line.description, line.amount]).sort()).toEqual([["ADS MONTHLY", 100000], ["KAM MONTHLY", 1600000]]);
     expect((await agent.post(`${URL}/${bill.id}/pay`)).status).toBe(409);
   });

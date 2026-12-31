@@ -5,6 +5,7 @@ import { errorMessage } from "../../../lib/errorMessage";
 import NotificationItem from "../components/NotificationItem";
 import SoundToggle from "../components/SoundToggle";
 import { useMarkAllRead, useNotificationsPage, useOpenNotification } from "../hooks/useNotifications";
+import Loading from "../../../components/ui/Loading";
 
 const PAGE_SIZE = 20;
 const FILTERS = [["All", false], ["Unread", true]];
@@ -36,7 +37,7 @@ export default function NotificationsPage() {
           </div>
         </div>
 
-        {isPending && <p role="status" className="p-6 text-sm text-muted">Loading your notifications...</p>}
+        {isPending && <Loading label="Loading your notifications..." />}
         {!data && error && (
           <div role="alert" className="p-6">
             <p className="text-sm text-red-600">{errorMessage(error, "Couldn't load your notifications.")}</p>

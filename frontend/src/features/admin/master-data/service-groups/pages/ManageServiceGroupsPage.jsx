@@ -26,8 +26,8 @@ const config = {
       <FormField id="description" label="Description" error={errors.description} className="md:col-span-full">
         <Textarea id="description" {...register("description")} />
       </FormField>
-      <FormField id="sortOrder" label="Sort order" error={errors.sortOrder}>
-        <Input id="sortOrder" type="number" min="0" {...register("sortOrder")} />
+      <FormField id="sortOrder" label="Sort order (0 to 10, lowest first)" error={errors.sortOrder}>
+        <Input id="sortOrder" type="number" min="0" max="10" {...register("sortOrder")} />
       </FormField>
     </>
   ),

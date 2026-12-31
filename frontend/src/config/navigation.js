@@ -1,8 +1,8 @@
-import { ClipboardList, FolderOpen, FileText, LayoutGrid, Package, Users, Bell, KeyRound, PackageCheck, ReceiptIndianRupee, ShieldCheck } from "lucide-react";
+import { CalendarDays, ClipboardList, FolderOpen, FileText, LayoutGrid, Package, SquareCheck, Users, Bell, PackageCheck, ShieldCheck } from "lucide-react";
 
 // `permission`: the user needs it to see the item and open its pages.
 // `adminOnly`: only Admin sees it (access control, and reports until they get a permission).
-// Items with neither (dashboard, notifications, password) are always available.
+// Items with neither (dashboard, notifications) are always available.
 const dashboard = { label: "Dashboard", icon: LayoutGrid, path: "dashboard" };
 const master = { label: "Master Data", icon: Users, children: ["Services", "Service Groups", "Segments", "Marketplaces", "States", "Categories", { label: "Task Templates", path: "task-templates", permission: "task-templates.view" }], permission: "master-data.view" };
 // Sub-menu by status (from #31); each opens /<role>/leads/<status>, and "All Leads" redirects to /leads.
@@ -19,10 +19,10 @@ const teams = { label: "Teams", icon: FileText, children: ["Departments", "Emplo
 const purchased = { label: "Purchased Services", icon: PackageCheck, path: "purchased-services", permission: "tasks.create" };
 const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", { label: "Add Task", path: "add-task", permission: "tasks.create" }], permission: "tasks.view" };
 // Sellers have one page with the progress of their services, so no sub-menu
-const sellerTasks = { label: "Tasks", icon: ClipboardList, path: "tasks", permission: "tasks.view" };
+const sellerTasks = { label: "Tasks", icon: SquareCheck, path: "tasks", permission: "tasks.view" };
 const invoices = { label: "Invoices", icon: FileText, children: ["All Invoices"], permission: "billing.view" };
 // A seller's own monthly subscription bills. Not GST invoices, so not under "Invoices".
-const bills = { label: "Monthly Bills", icon: ReceiptIndianRupee, path: "bills", permission: "billing.view" };
+const bills = { label: "Monthly Bills", icon: CalendarDays, path: "bills", permission: "billing.view" };
 // Business documents the seller uploads for the brand launch.
 const documents = { label: "Documents", icon: FolderOpen, path: "documents" };
 const reports = { label: "Reports", icon: LayoutGrid, children: ["Task Report", "Lead Report"], adminOnly: true };
@@ -30,7 +30,6 @@ const products = { label: "Products", icon: Package, children: ["All Products"],
 // Sellers send their product files and image links on one page, so no sub-menu
 const sellerProducts = { label: "Products", icon: Package, path: "products", permission: "catalog.view" };
 const notifications = { label: "Notifications", icon: Bell, path: "notifications" };
-const password = { label: "Change Password", icon: KeyRound, path: "change-password" };
 // Short labels so they fit the sidebar on one line; `path` keeps the URLs as /access-control/...
 const accessControl = {
   label: "Access",
@@ -42,8 +41,8 @@ const accessControl = {
 
 // One menu for all staff (Admin, Manager, Employee, custom roles): what each person sees is
 // decided by their permissions, never by their role name (CLAUDE.md §11).
-const STAFF = [dashboard, master, leads, sellers, teams, purchased, tasks, invoices, reports, products, accessControl, notifications, password];
-const SELLER = [dashboard, documents, sellerProducts, sellerTasks, bills, notifications, password];
+const STAFF = [dashboard, master, leads, sellers, teams, purchased, tasks, invoices, reports, products, accessControl, notifications];
+const SELLER = [dashboard, documents, sellerProducts, sellerTasks, bills, notifications];
 
 export const navigationFor = (accountType) => (accountType === "SELLER" ? SELLER : STAFF);
 

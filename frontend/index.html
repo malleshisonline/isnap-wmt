@@ -7,7 +7,15 @@
     <title>frontend</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown while the app itself is downloaded. React replaces it. Looks like components/ui/Loading.jsx -->
+      <style>
+        .boot { display: grid; min-height: 100vh; place-items: center; }
+        .boot::after { content: ""; width: 38px; height: 38px; border: 4px solid #3fa535; border-right-color: transparent; border-radius: 50%; animation: boot 1s linear infinite; }
+        @keyframes boot { to { transform: rotate(360deg); } }
+      </style>
+      <div class="boot" role="status" aria-label="Loading"></div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

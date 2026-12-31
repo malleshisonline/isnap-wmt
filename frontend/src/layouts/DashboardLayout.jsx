@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
 import useIdleLogout from "../features/auth/hooks/useIdleLogout.js";
+import PageLoader from "../components/ui/PageLoader";
 
 export default function DashboardLayout() {
   const [open, setOpen] = useState(() => window.innerWidth >= 1024);
@@ -21,9 +22,9 @@ export default function DashboardLayout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setOpen((v) => !v)} />
-        <main className="flex-1 overflow-y-auto p-3">
+        <PageLoader className="h-full overflow-y-auto p-3">
           <Outlet />
-        </main>
+        </PageLoader>
       </div>
     </div>
   );

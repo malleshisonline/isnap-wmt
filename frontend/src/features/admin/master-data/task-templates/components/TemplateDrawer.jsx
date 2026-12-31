@@ -1,13 +1,15 @@
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import Drawer from "../../../../../components/ui/Drawer";
 import { errorMessage } from "../../../../../lib/errorMessage";
 import { toast } from "../../../../../lib/toast";
-import { useTaskStatus, useTaskTemplate } from "../hooks/useTaskTemplates";
+import DeleteDialog from "../../catalogue-shared/DeleteDialog";
+import { useDeleteTask, useTaskStatus, useTaskTemplate } from "../hooks/useTaskTemplates";
 import { dueLabel, PRIORITIES, repeatLabel, scopeLabel } from "../schemas/taskSchema";
 import TaskForm from "./TaskForm";
+import Loading from "../../../../../components/ui/Loading";
 
-function TaskCard({ task, canEdit, onEdit }) {
+function TaskCard({ task, canEdit, onEdit, onDelete }) {
   const status = useTaskStatus();
   const active = task.status === "ACTIVE";
   const priority = PRIORITIES[task.priority];
@@ -42,6 +44,11 @@ function TaskCard({ task, canEdit, onEdit }) {
               Edit
             </button>
           )}
+          {onDelete && (
+            <button type="button" aria-label={`Delete ${task.title}`} onClick={onDelete} className="cursor-pointer rounded-md bg-red-50 p-2 text-red-500 dark:bg-red-950/40">
+              <Trash2 size={16} />
+            </button>
+          )}
         </div>
       </div>
       {task.instructions && <p className="mt-3 whitespace-pre-line break-words text-sm text-muted">{task.instructions}</p>}
@@ -50,8 +57,10 @@ function TaskCard({ task, canEdit, onEdit }) {
   );
 }
 
-function TemplateTasks({ service, canEdit }) {
+function TemplateTasks({ service, canEdit, canDelete }) {
   const [editing, setEditing] = useState(null); // task id, "new" or null
+  const [deleting, setDeleting] = useState(null);
+  const remove = useDeleteTask();
   const nextOrder = Math.max(0, ...service.tasks.map((task) => task.sortOrder)) + 1;
 
   const form = (task) => (
@@ -76,8 +85,25 @@ function TemplateTasks({ service, canEdit }) {
       )}
       {service.tasks.map((task) => editing === task.id
         ? form(task)
-        : <TaskCard key={task.id} task={task} canEdit={canEdit} onEdit={() => setEditing(task.id)} />)}
+        : (
+          <TaskCard
+            key={task.id}
+            task={task}
+            canEdit={canEdit}
+            onEdit={() => setEditing(task.id)}
+            onDelete={canDelete ? () => setDeleting(task) : undefined}
+          />
+        ))}
 
+      {deleting && (
+        <DeleteDialog
+          noun="task"
+          name={`"${deleting.title}"`}
+          mutation={remove}
+          target={deleting.id}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {editing === "new" && form()}
       {canEdit && editing === null && (
         <button type="button" onClick={() => setEditing("new")} className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[#268b1a]">
@@ -88,14 +114,14 @@ function TemplateTasks({ service, canEdit }) {
   );
 }
 
-export default function TemplateDrawer({ serviceId, canEdit, onClose }) {
+export default function TemplateDrawer({ serviceId, canEdit, canDelete, onClose }) {
   const { data: service, isPending, error } = useTaskTemplate(serviceId);
 
   return (
     <Drawer title={service ? `Task template: ${service.name}` : "Task template"} onClose={onClose}>
-      {isPending && <p className="text-sm text-muted">Loading...</p>}
+      {isPending && <Loading />}
       {error && !service && <p role="alert" className="text-sm text-red-600">{errorMessage(error, "Couldn't load the template.")}</p>}
-      {service && <TemplateTasks service={service} canEdit={canEdit} />}
+      {service && <TemplateTasks service={service} canEdit={canEdit} canDelete={canDelete} />}
     </Drawer>
   );
 }

@@ -35,6 +35,6 @@ await notify({
 
 `jobs/notification.worker.js` runs every 5 minutes; bills go through `jobs/billing.worker.js` every hour.
 
-New notifications play a short sound, once for all open tabs; users switch it off in the bell pop-up or on the Notifications page (remembered per browser).
+New notifications play a short sound, once for all open tabs; users switch it off in the bell pop-up, on the Notifications page or in Settings (remembered per browser). Settings can also switch notifications off: that hides the count and mutes the sound, but they are still saved.
 
 The bell calls `GET /notifications/latest` every 30 seconds. That route does not extend the login session, so idle logout still works.
