@@ -5,6 +5,7 @@ import sellerBusinessDetailsRouter from "./profile/businessDetails.routes.js";
 import sellerTasksRouter from "./tasks/tasks.routes.js";
 import billsRouter from "./bills/bills.routes.js";
 import sellerDocumentsRouter from "./documents/documents.routes.js";
+import sellerProductsRouter from "./products/products.routes.js";
 import staffRouter from "./staff/staff.routes.js";  
 
 
@@ -17,6 +18,7 @@ SellerPortalRouter.use("/profile", sellerBusinessDetailsRouter);
 SellerPortalRouter.use("/tasks", sellerTasksRouter);
 SellerPortalRouter.use("/bills", billsRouter);
 SellerPortalRouter.use("/documents", sellerDocumentsRouter);
+SellerPortalRouter.use("/products", sellerProductsRouter);
 
 
 export default SellerPortalRouter;

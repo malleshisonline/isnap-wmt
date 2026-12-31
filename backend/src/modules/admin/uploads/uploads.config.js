@@ -78,6 +78,27 @@ export const UPLOAD_TYPES = {
             allowed_formats: ['jpg', 'png', 'pdf'],
         },
     },
+    // Sellers upload these through /seller-portal/products, not POST /uploads/:type
+    'product-file': {
+        adminOnly: true,
+        maxMb: 10,
+        mimeTypes: [
+            'text/csv',
+            'application/csv',
+            'application/vnd.ms-excel', // what Windows sends for .csv when Excel is installed
+            'text/plain',
+            'application/octet-stream',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ],
+        extensions: ['.csv', '.xlsx'],
+        allowedLabel: 'CSV or Excel (.xlsx)',
+        isPrivate: true,
+        cloudinary: {
+            folder: 'isnap/sellers/products',
+            resource_type: 'raw',
+            type: 'authenticated',
+        },
+    },
     'category-csv': {
         permissions: ['master-data.create', 'master-data.edit'],
         maxMb: 10,

@@ -9,7 +9,7 @@ import { nextDay } from "./repeat-days.js";
 import { planTasks } from "./task-plan.js";
 
 // Purchased = agreement signed, anything due paid, onboarding finished
-const PURCHASED = { order: { status: "AGREED", sellerProfile: { onboarding: { status: "COMPLETED" } } } };
+export const PURCHASED = { order: { status: "AGREED", sellerProfile: { onboarding: { status: "COMPLETED" } } } };
 
 // Before generation the work belongs to the service's department, afterwards to the team that started it
 const inScope = ({ user, scope }) => {
