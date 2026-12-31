@@ -29,6 +29,8 @@ await notify({
 | `FOLLOW_UP_SOON` / `FOLLOW_UP_MISSED` | Lead owner | Within the hour before / one hour after the planned time |
 | `FOLLOW_UP_TODAY` | Lead owner | Daily from 09:00 IST, when something is planned or overdue |
 | `BILL_REMINDER` | Seller | With each bill email: issued, 3 days before, due day, daily while overdue |
+| `TASK_ASSIGNED` | Employee who gets the task | When a manager assigns or reassigns it; one message for a bulk assignment. Also when the daily job creates their repeating tasks: one message per run |
+| `TASK_COMPLETED` | Managers of the task's department, and the seller who bought the service | When the employee completes it |
 | `DOCUMENTS_PENDING` | Seller who bought Brand Launch | Daily from 09:00 IST until all documents are uploaded |
 
 `jobs/notification.worker.js` runs every 5 minutes; bills go through `jobs/billing.worker.js` every hour.

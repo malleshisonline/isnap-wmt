@@ -13,6 +13,7 @@ import * as products from "../../seller/products/products.service.js";
 import { httpError, paginate } from "../master-data/catalogue.shared.js";
 import { findItem } from "../service-delivery/purchased-services.service.js";
 import { IN_HAND, lockEmployees } from "./open-tasks.js";
+import { notifyTaskCompleted, notifyTasksAssigned } from "./task.notifications.js";
 
 const FINISHED = ["COMPLETED", "CANCELLED"];
 
@@ -274,6 +275,7 @@ export const assignTasks = async ({ taskIds, employeeId, reason }, access) => {
         after: { assigneeId: employeeId, reason: reason ?? null },
       })),
     });
+    await notifyTasksAssigned(tx, { taskIds, employeeId, actorId: access.user.id });
   });
   return { assigned: taskIds.length };
 };
@@ -381,6 +383,7 @@ export const completeTask = async (id, note, access) => {
       data: { status: "COMPLETED", endedAt: now, activeKey: null },
     });
     await log(tx, id, access, "COMPLETED", { note });
+    await notifyTaskCompleted(tx, id);
   });
   return getTask(id, access);
 };

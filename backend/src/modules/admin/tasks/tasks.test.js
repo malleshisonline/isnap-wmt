@@ -22,6 +22,7 @@ const users = [];
 const ids = {};
 const as = {};
 const employee = {}; // employee ids by name
+const userId = {}; // user ids by name
 const today = toBillingDay(new Date());
 const workday = isWorkingDay(today) ? today : addDays(today, 1);
 const text = (day) => day.toISOString().slice(0, 10);
@@ -46,7 +47,11 @@ const makeTask = async (title, data = {}) =>
     },
   })).id;
 
+const inbox = (id) =>
+  prisma.notification.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { type: true, title: true, body: true, path: true } });
+
 const clearTasks = async () => {
+  await prisma.notification.deleteMany({ where: { userId: { in: users } } });
   const task = { delivery: { orderItem: { serviceName: { endsWith: tag } } } };
   await prisma.taskActivity.deleteMany({ where: { task } });
   await prisma.taskAssignment.deleteMany({ where: { task } });
@@ -73,6 +78,7 @@ beforeAll(async () => {
   ]) {
     const user = await makeUser({ name, role, tag, departmentId: department, track: users });
     as[name] = await loginAs(user);
+    userId[name] = user.id;
     employee[name] = (await prisma.employee.findUnique({ where: { userId: user.id } }))?.id;
   }
   await prisma.user.updateMany({ where: { employee: { id: employee.gone } }, data: { accountStatus: "SUSPENDED" } });
@@ -253,6 +259,50 @@ describe("working on a task", () => {
   });
 });
 
+describe("notifications", () => {
+  it("tells the employee about a new task, then the department's managers and the seller when it is completed", async () => {
+    const id = await makeTask("Listing", { orderItemMarketplaceId: ids.itemMarketplace });
+    await assign(id, "asha");
+    expect(await inbox(userId.asha)).toEqual([{
+      type: "TASK_ASSIGNED", title: "New task assigned to you", path: "tasks/all-tasks",
+      body: `"Listing ${tag}" for Shop ${tag} (Launch ${tag}, FK ${tag}).`,
+    }]);
+
+    await act("asha", id, "accept");
+    await act("asha", id, "start");
+    expect([...(await inbox(userId.manager)), ...(await inbox(ids.seller))]).toEqual([]);
+
+    await act("asha", id, "complete", { note: "Internal note" });
+    await act("asha", id, "complete", {}, 409);
+    const title = `Task completed: Listing ${tag}`;
+    expect(await inbox(userId.manager)).toEqual([{
+      type: "TASK_COMPLETED", title, path: "tasks/all-tasks",
+      body: `asha ${tag} finished it for Shop ${tag} (Launch ${tag}, FK ${tag}).`,
+    }]);
+    expect(await inbox(ids.seller)).toEqual([{
+      type: "TASK_COMPLETED", title, path: null, body: `This work for your Launch ${tag}, FK ${tag} service is done.`,
+    }]);
+    for (const who of ["kamManager", "ravi", "admin"]) expect(await inbox(userId[who]), who).toEqual([]);
+    expect(await inbox(userId.asha)).toHaveLength(1);
+  });
+
+  it("sends one message for many tasks, and none when assigning fails", async () => {
+    const tasks = [await makeTask("A"), await makeTask("B")];
+    const done = await makeTask("Done", { status: "COMPLETED" });
+    await assign([...tasks, done], "asha", {}, 409);
+    expect(await inbox(userId.asha)).toEqual([]);
+    await assign(tasks, "asha");
+    expect((await inbox(userId.asha)).map((n) => n.title)).toEqual(["2 tasks assigned to you"]);
+    await assign(tasks[0], "ravi", { reason: "Asha is ill" });
+    expect((await inbox(userId.ravi)).map((n) => n.type)).toEqual(["TASK_ASSIGNED"]);
+  });
+
+  it("doesn't tell managers about what they did themselves", async () => {
+    const id = await makeTask("Own");
+    await assign(id, "manager");
+    for (const action of ["accept", "start", "complete"]) await act("manager", id, action);
+    expect(await inbox(userId.manager)).toEqual([]);
+    expect(await inbox(ids.seller)).toHaveLength(1);
 describe("seller documents on a task", () => {
   const code = `Launch_${tag}`;
   const link = (who, id, status = 200, type = "PAN_CARD", query = "") =>

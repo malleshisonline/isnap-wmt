@@ -25,6 +25,8 @@ Set `DATABASE_URL` and replace the example `SESSION_SECRET` in `.env`. Set `FRON
 
 `npm run db:seed:departments` adds the KAM, Catalogue, Sales, Tech and Digital Marketing departments with one manager and two employees each, plus one HR account, from `prisma/seed-departments.js`. It is safe to re-run, keeps existing departments and managers, and refuses to run in production.
 
+`npm run db:seed:demo` fills an **empty** local database for a presentation: staff, master data, task templates, and leads, sellers, bills and tasks at every stage. Don't combine it with the other seeds; it runs the catalogue seed itself. It stops without changing anything when users already exist. Restart the backend afterwards.
+
 The API listens on `http://localhost:5000` by default.
 
 ## Postman environment
@@ -304,7 +306,7 @@ Generating a service's tasks also saves its repeating tasks as `TaskSchedule` ro
 - No tasks are created on Sundays. A monthly task that falls on a Sunday is created on Monday. Day 31 means the last day of shorter months.
 - After downtime each schedule creates one task for the days it missed, not one per day.
 - Schedules stop after the plan's term. While the seller is suspended no tasks are created, and those days are not made up for.
-- A schedule can have a regular employee, who gets each new task and still accepts or rejects it. If they are inactive or have left the department, the task starts unassigned.
+- A schedule can have a regular employee, who gets each new task and still accepts or rejects it. They get one notification for all tasks created in a run. If they are inactive or have left the department, the task starts unassigned.
 
 ## Invitation/email troubleshooting
 
