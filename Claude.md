@@ -202,11 +202,11 @@ and writes `changedAt` and `changedById`. Never set `status` directly.
 - Store the signed copy and its version. New services are added through an **addendum**, never by editing a signed agreement.
 
 ### Catalog
-- Product CSV upload by category, with a sample file. Validate every row and give a downloadable error report plus a success count ("254 products uploaded").
+- Product CSV upload by category, with a sample file. Validate every row and give a downloadable error report plus a success count ("254 products uploaded"). On hold until the product columns are agreed; see the decisions log, 31 Dec 2026.
 
 ### Files and privacy
 - All files are private and served by **short-lived signed URLs**.
-- ID proofs (Aadhaar, PAN, passport, DL) are visible to **Admin only**. Don't return them in any other role's response, not even the URL.
+- ID proofs (Aadhaar, PAN, passport, DL) are visible to **Admin only**. Don't return them in any other role's response, not even the URL. One exception: seller documents on a Brand Launch task (see the decisions log, 31 Dec 2026).
 
 ---
 
@@ -389,5 +389,8 @@ Build these behind config or an adapter until they are confirmed:
   - A task is complete when the employee completes it. In-app notifications go to the employee on assignment, and to the department's managers and the seller on completion.
 - **Lead assignment (30 Dec 2026):** managers assign leads to Sales employees only, those employees follow up, managers create the seller. The simpler lead statuses above replace the blueprint's list. The manager's "lead won" alert will be an in-app notification in a later phase, not an email.
 - **Leads dashboard (30 Dec 2026):** built ahead of Phase 2b at the team's request. Only employees of the Sales department see it, with their own assigned leads; everyone else sees the welcome banner. Each lead counts once, under its current status.
-- **Seller documents (30 Dec 2026):** after onboarding, sellers who bought Brand Launch and Setup upload PAN card, GST certificate, bank details with proof, address proof and identity proof. There is no approve/reject step for now, and GST is required. Files are private in Cloudinary (only the reference is stored). Only Admin can open them, and each view is audit-logged; other staff see progress only. Account numbers are encrypted with `DATA_ENCRYPTION_KEY`. Sellers with missing documents get a daily in-app reminder.
+- **Seller documents (30 Dec 2026):** after onboarding, sellers who bought Brand Launch and Setup upload PAN card, GST certificate, bank details with proof, address proof and identity proof. There is no approve/reject step for now, and GST is required. Files are private in Cloudinary (only the reference is stored). Admin can open them, and each view is audit-logged; other staff see progress only, except the employee on the launch task (next entry). Account numbers are encrypted with `DATA_ENCRYPTION_KEY`. Sellers with missing documents get a daily in-app reminder.
+- **Seller documents on tasks (31 Dec 2026):** the employee assigned to a Brand Launch and Setup task can view and download all five seller documents and see the full bank details, only while that task is Accepted or In progress. Access ends when it is completed, reassigned or cancelled. Each view and download is audit-logged with the task. Managers see only what is uploaded.
+- **Seller task progress (31 Dec 2026):** the seller's Tasks menu is a single read-only page: each purchased service with its progress, and its tasks as New, In Progress, Completed or Delayed. Employee names, rejections, comments and cancelled tasks stay internal.
+- **Seller products (31 Dec 2026):** sellers who bought Catalogue Live send CSV or Excel files with product data and Google Drive links to images, as many as they need (`ProductSubmission`). For now only the link and the file itself are checked, not the rows or columns. Files are private. The employee assigned to a Catalogue Live task can open them while the task is Accepted or In progress. Removing a submission hides it, the record stays.
 - **In-app notifications (30 Dec 2026):** one shared module; other modules only call `notify()`. The bell checks every 30 seconds (no web sockets). Sales managers get the "lead won" notification here. See `docs/notifications.md`.

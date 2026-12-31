@@ -66,10 +66,12 @@ export const getPrivateFileUrl = ({
     format,
     resourceType = 'image',
     expiresInSeconds = 600,
+    download = false, // true: the browser saves the file instead of showing it
 }) =>
     cloudinary.utils.private_download_url(publicId, format, {
         resource_type: resourceType,
         type: 'authenticated',
+        attachment: download,
         expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds,
     });
 

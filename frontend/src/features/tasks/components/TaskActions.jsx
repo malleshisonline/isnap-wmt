@@ -30,33 +30,40 @@ const DIALOGS = {
   },
 };
 
-function ProgressForm({ task, run, pending }) {
+// Only for the employee, while the task is in progress
+export function ProgressForm({ task }) {
+  const { can } = usePermissions();
+  const { mutate, isPending, error } = useTaskAction();
   const [progress, setProgress] = useState(String(task.progress));
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState("");
+  if (!task.isMine || task.status !== "IN_PROGRESS" || !can("tasks.edit")) return null;
 
   const submit = (e) => {
     e.preventDefault();
     if (!/^\d{1,2}$/.test(progress.trim())) return setProblem("Enter a whole number from 0 to 99.");
     setProblem("");
-    run("progress", { progress: Number(progress), note: note.trim() || null }, "Progress saved.", () => setNote(""));
+    mutate(
+      { id: task.id, action: "progress", body: { progress: Number(progress), note: note.trim() || null } },
+      { onSuccess: () => { toast.success("Progress saved."); setNote(""); } },
+    );
   };
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-4 sm:grid-cols-[8rem_1fr_auto] sm:items-end">
+    <form noValidate onSubmit={submit} className="grid gap-4 rounded-lg border border-line p-4 sm:grid-cols-[8rem_1fr_auto] sm:items-end">
       <FormField id="task-progress" label="Progress (%)">
         <Input id="task-progress" inputMode="numeric" value={progress} onChange={(e) => setProgress(e.target.value)} />
       </FormField>
       <FormField id="task-progress-note" label="What did you do? (optional)">
         <Input id="task-progress-note" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </FormField>
-      <button type="submit" disabled={pending} className={secondary}>Save progress</button>
-      {problem && <p role="alert" className="text-sm text-red-600 sm:col-span-full">{problem}</p>}
+      <button type="submit" disabled={isPending} className={secondary}>Save progress</button>
+      {(problem || error) && <p role="alert" className="text-sm text-red-600 sm:col-span-full">{problem || errorMessage(error)}</p>}
     </form>
   );
 }
 
-// What this person can do with the task now. onDialog tells the drawer to ignore Escape meanwhile.
+// The drawer's footer: what this person can do with the task now. onDialog tells the drawer to ignore Escape meanwhile.
 export default function TaskActions({ task, onDialog, onLeave }) {
   const { can } = usePermissions();
   const { mutate, isPending, error, reset } = useTaskAction();
@@ -73,13 +80,12 @@ export default function TaskActions({ task, onDialog, onLeave }) {
   const mine = task.isMine && can("tasks.edit");
   const manages = can("tasks.assign") && !isFinished(task);
   const working = mine && isInHand(task);
-  if (!working && !manages) return null;
 
   const settings = DIALOGS[dialog];
   return (
-    <section aria-label="Actions" className="space-y-4 rounded-lg border border-line p-4">
-      {working && task.status === "IN_PROGRESS" && <ProgressForm key={task.progress} task={task} run={run} pending={isPending} />}
-      <div className="flex flex-wrap gap-3">
+    <section aria-label="Actions" className="space-y-3">
+      <div className="flex flex-wrap justify-end gap-3">
+        <button type="button" onClick={onLeave} className={`${secondary} mr-auto`}>Close</button>
         {working && task.status === "ASSIGNED" && (
           <>
             <button type="button" disabled={isPending} onClick={() => run("accept", {}, "Task accepted.")} className={primary}>Accept</button>
@@ -90,7 +96,7 @@ export default function TaskActions({ task, onDialog, onLeave }) {
           <button type="button" disabled={isPending} onClick={() => run("start", {}, "Task started.")} className={primary}>Start task</button>
         )}
         {working && task.status === "IN_PROGRESS" && (
-          <button type="button" disabled={isPending} onClick={() => open("complete")} className={primary}>Complete task</button>
+          <button type="button" disabled={isPending} onClick={() => open("complete")} className={primary}>Mark as completed</button>
         )}
         {manages && (
           <>

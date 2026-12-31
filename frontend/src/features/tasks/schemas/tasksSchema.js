@@ -8,6 +8,13 @@ export const isFinished = (task) => FINISHED.includes(task.status);
 // An employee already has it, so taking it away needs a reason
 export const isInHand = (task) => ["ASSIGNED", "ACCEPTED", "IN_PROGRESS"].includes(task.status);
 
+// Why the seller's files on a task can't be opened now
+export const closedReason = (task) => {
+  if (!task.isMine) return "Only the employee working on this task can open these files.";
+  if (task.status === "ASSIGNED") return "Accept the task to open these files.";
+  return "These files can be opened only while you are working on the task.";
+};
+
 export const HISTORY_STATUSES = {
   PENDING: "Waiting for an answer",
   ACCEPTED: "Accepted",
