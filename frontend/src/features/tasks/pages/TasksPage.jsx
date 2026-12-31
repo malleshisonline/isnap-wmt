@@ -12,6 +12,7 @@ import Badge from "../components/Badge";
 import TaskDrawer from "../components/TaskDrawer";
 import { useTasks } from "../hooks/useTasks";
 import { isFinished } from "../schemas/tasksSchema";
+import Loading from "../../../components/ui/Loading";
 
 const LIMIT = 20;
 const cell = "px-4 py-4 text-center text-sm text-muted";
@@ -127,7 +128,7 @@ export default function TasksPage() {
               </tr>
             </thead>
             <tbody>
-              {isPending && <tr><td colSpan={columns} className="p-10 text-center text-muted">Loading...</td></tr>}
+              {isPending && <tr><td colSpan={columns} className="p-10 text-center text-muted"><Loading /></td></tr>}
               {!isPending && !error && tasks.length === 0 && (
                 <tr><td colSpan={columns} className="p-10 text-center text-muted">
                   {filtered ? "No task matches these filters." : ownOnly ? "You have no tasks yet." : "No tasks yet. Generate them from Purchased Services."}

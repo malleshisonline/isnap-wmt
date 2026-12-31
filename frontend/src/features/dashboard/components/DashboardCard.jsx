@@ -1,12 +1,13 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
-export default function DashboardCard({ title, icon: Icon, viewAllTo, className = "", children }) {
+// `compact` has less space, for the seller dashboard that must fit in one window
+export default function DashboardCard({ title, icon: Icon, viewAllTo, compact = false, iconClassName = "text-[#3fa535]", className = "", children }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-sm ${className}`}>
-      <div className="mb-4 flex items-center gap-2.5">
-        <Icon size={20} className="shrink-0 text-[#3fa535]" aria-hidden="true" />
-        <h2 className="text-base font-semibold text-ink">{title}</h2>
+    <section className={`min-w-0 rounded-2xl border border-line bg-surface shadow-sm ${compact ? "p-4" : "p-5"} ${className}`}>
+      <div className={`flex items-center gap-2.5 ${compact ? "mb-3" : "mb-4"}`}>
+        <Icon size={compact ? 22 : 20} className={`shrink-0 ${iconClassName}`} aria-hidden="true" />
+        <h2 className={`${compact ? "text-lg font-bold leading-6" : "text-base font-semibold"} text-ink`}>{title}</h2>
         {viewAllTo && (
           <Link
             to={viewAllTo}

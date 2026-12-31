@@ -2,10 +2,11 @@ import { Bell } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useBasePath } from "../../auth/hooks/useBasePath";
-import { useLatestNotifications, useMarkAllRead, useOpenNotification } from "../hooks/useNotifications";
+import { useLatestNotifications, useMarkAllRead, useOpenNotification, useUnreadCount } from "../hooks/useNotifications";
 import { useNotificationSound } from "../hooks/useNotificationSound";
 import NotificationItem from "./NotificationItem";
 import SoundToggle from "./SoundToggle";
+import Loading from "../../../components/ui/Loading";
 
 const CLOSE_DELAY_MS = 200; // the mouse may leave for a moment on its way to the pop-up
 
@@ -19,7 +20,7 @@ export default function NotificationBell() {
   useNotificationSound(data?.items);
   const openItem = useOpenNotification();
   const readAll = useMarkAllRead();
-  const unread = data?.unreadCount ?? 0;
+  const unread = useUnreadCount();
 
   const enter = (event) => {
     if (event.pointerType !== "mouse") return;
@@ -72,7 +73,7 @@ export default function NotificationBell() {
             <SoundToggle />
           </header>
           <div className="max-h-[60vh] divide-y divide-line overflow-y-auto">
-            {isPending && <p role="status" className="p-4 text-sm text-muted">Loading...</p>}
+            {isPending && <Loading />}
             {isError && !data && <p role="alert" className="p-4 text-sm text-red-600">Couldn't load notifications.</p>}
             {data?.items.length === 0 && <p className="p-6 text-center text-sm text-muted">You have no notifications.</p>}
             {data?.items.map((item) => (

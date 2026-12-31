@@ -2,18 +2,13 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { getDashboardRoute } from "../../features/auth/utils/roleRoutes";
+import Loading from "../../components/ui/Loading";
 
 export default function ProtectedRoute({ allowedRole }) {
   const { user, authLoading } = useAuth();
   const location = useLocation();
 
-  if (authLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-gray-600">Checking your session...</p>
-      </div>
-    );
-  }
+  if (authLoading) return <Loading fullScreen label="Checking your session..." />;
 
   if (!user) {
     return (

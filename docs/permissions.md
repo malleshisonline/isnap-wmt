@@ -62,7 +62,7 @@ const leads = await prisma.lead.findMany({ where });
 | `/teams/departments` GET, POST, PATCH, DELETE | `teams.view` / `create` / `edit` / `delete` | OWN and DEPARTMENT both = their own department. Create and delete need ALL. Only Admin can change the manager. |
 | `/teams/department-options` | any staff account | id + name only, for dropdowns |
 | `/master-data/*` | GET = `master-data.view` (`/states` also with `sellers.view`, for the seller form), POST = `create`, PATCH and PUT = `edit`, DELETE = `delete` | none (global data) |
-| `/master-data/task-templates` GET; POST, PATCH | `task-templates.view`; `task-templates.edit` | OWN = nothing; DEPARTMENT = services delivered by their department (`service.departmentId`). Not covered by `master-data.*`. |
+| `/master-data/task-templates` GET; POST, PATCH; DELETE | `task-templates.view`; `task-templates.edit`; `master-data.delete` | OWN = nothing; DEPARTMENT = services delivered by their department (`service.departmentId`). Not covered by `master-data.*`, except deleting, which only Admin can do by default. |
 | `/purchased-services` GET, `/:id/preview` GET, `/:id/generate` POST, `/:id/tasks` POST | `tasks.create` | OWN = nothing; DEPARTMENT = services delivered by their department (`delivery.departmentId` once tasks are generated, `service.departmentId` before). Prices are never returned. |
 | `/purchased-services/:id/schedules/:scheduleId` PATCH | `tasks.create` and `tasks.assign` | Same as above. Sets the regular employee, who must be active and in the service's department. |
 | `/tasks` GET, `/:id` GET, `/:id/comments` POST | `tasks.view` | OWN = tasks assigned to them (`assigneeId`); DEPARTMENT = their department's tasks (`departmentId`). Assignment history is not returned for OWN. |

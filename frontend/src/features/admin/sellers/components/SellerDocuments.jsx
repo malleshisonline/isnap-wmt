@@ -5,6 +5,7 @@ import DocumentStatus from "../../../seller/documents/components/DocumentStatus"
 import { uploadedOn } from "../../../seller/documents/schemas/documentSchema";
 import { getSellerBankAccount, getSellerDocumentLink } from "../api/sellersApi";
 import { useSellerDocuments } from "../hooks/useSellers";
+import Loading from "../../../../components/ui/Loading";
 
 const button = "h-9 cursor-pointer rounded-md border border-line px-4 text-sm text-ink disabled:opacity-60";
 
@@ -18,7 +19,7 @@ export default function SellerDocuments({ sellerId, isAdmin }) {
   const bank = useMutation({ mutationFn: () => getSellerBankAccount(sellerId), gcTime: 0 });
   const failed = open.error ?? bank.error;
 
-  if (isPending) return <p role="status" className="text-sm text-muted">Loading documents...</p>;
+  if (isPending) return <Loading label="Loading documents..." />;
   if (error) return <p role="alert" className="text-sm text-red-600">{errorMessage(error, "Couldn't load the documents.")}</p>;
   if (!data.required && !data.items.some((item) => item.uploadedAt)) {
     return <p className="text-sm text-muted">Not needed yet. Documents are collected after onboarding from sellers who bought Brand Launch.</p>;

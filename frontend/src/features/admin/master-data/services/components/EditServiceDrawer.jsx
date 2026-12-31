@@ -6,6 +6,7 @@ import MarketplacesTab from "./MarketplacesTab";
 import PlansTab from "./PlansTab";
 import ServiceForm from "./ServiceForm";
 import { toast } from "../../../../../lib/toast";
+import Loading from "../../../../../components/ui/Loading";
 
 const TABS = [
   { key: "details", label: "Details" },
@@ -101,7 +102,7 @@ export default function EditServiceDrawer({ serviceId, readOnly, initialTab = "d
 
   return (
     <Drawer title={service?.name ?? "Service"} onClose={onClose}>
-      {isPending && <p className="text-sm text-muted">Loading...</p>}
+      {isPending && <Loading />}
       {error && !service && (
         <p role="alert" className="text-sm text-red-600">{serviceErrorMessage(error, "Couldn't load the service.")}</p>
       )}

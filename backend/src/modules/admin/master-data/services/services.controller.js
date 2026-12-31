@@ -33,10 +33,6 @@ export const setMarketplaces = handle(async (req, res) => {
   res.json({ message: "Marketplaces saved.", service });
 });
 
-export const previewPrice = handle(async (req, res) => {
-  res.json(await serviceService.previewPrice(req.params.id, req.validated.body));
-});
-
 export const deleteService = handle(async (req, res) => {
   await serviceService.deleteService(req.params.id);
   res.json({ message: "Service deleted." });

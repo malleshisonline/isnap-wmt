@@ -1,11 +1,12 @@
-import { Calculator, Eye, SquarePen } from "lucide-react";
+import { Eye, SquarePen, Trash2 } from "lucide-react";
+import Loading from "../../../../../components/ui/Loading";
 
 const th = "whitespace-nowrap px-4 py-4 text-center text-xs font-semibold text-ink";
 const td = "px-4 py-4 text-center text-sm text-muted";
 const action = "grid size-9 cursor-pointer place-items-center rounded-lg transition hover:brightness-95";
 const HEADINGS = ["S.no", "Service", "Code", "Group", "Department", "Pricing plans", "Marketplaces", "Status", "Action"];
 
-export default function ServiceTable({ services, startIndex, loading, onView, onEdit, onPreview, onToggle }) {
+export default function ServiceTable({ services, startIndex, loading, onView, onEdit, onToggle, onDelete }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[960px]">
@@ -13,7 +14,7 @@ export default function ServiceTable({ services, startIndex, loading, onView, on
           <tr>{HEADINGS.map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr>
         </thead>
         <tbody>
-          {loading && <tr><td colSpan={9} className="p-12 text-center text-muted">Loading...</td></tr>}
+          {loading && <tr><td colSpan={9} className="p-12 text-center text-muted"><Loading /></td></tr>}
           {!loading && services.length === 0 && (
             <tr><td colSpan={9} className="p-12 text-center text-muted">No services found.</td></tr>
           )}
@@ -35,18 +36,15 @@ export default function ServiceTable({ services, startIndex, loading, onView, on
                 >
                   {service.status === "ACTIVE" ? "Active" : "Inactive"}
                 </button>
-                {service.missing.length > 0 && (
-                  <span className="mt-1 block text-xs text-red-600" title={service.missing.join(" ")}>Setup incomplete</span>
-                )}
               </td>
               <td className="px-4 py-3">
                 <div className="flex justify-center gap-2">
                   <button aria-label={`View ${service.name}`} onClick={() => onView(service)} className={`${action} bg-field text-ink`}><Eye size={16} /></button>
-                  {onPreview && (
-                    <button aria-label={`Preview price for ${service.name}`} onClick={() => onPreview(service)} className={`${action} bg-green-50 text-green-700`}><Calculator size={16} /></button>
-                  )}
                   {onEdit && (
                     <button aria-label={`Edit ${service.name}`} onClick={() => onEdit(service)} className={`${action} bg-orange-50 text-orange-500 dark:bg-orange-950/40`}><SquarePen size={16} /></button>
+                  )}
+                  {onDelete && (
+                    <button aria-label={`Delete ${service.name}`} onClick={() => onDelete(service)} className={`${action} bg-red-50 text-red-500 dark:bg-red-950/40`}><Trash2 size={16} /></button>
                   )}
                 </div>
               </td>

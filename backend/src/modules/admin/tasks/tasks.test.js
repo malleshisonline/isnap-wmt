@@ -1,15 +1,26 @@
 // Integration tests: assigning tasks, working on them, history, manual tasks and moving employees
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../../../app.js";
 import { prisma } from "../../../config/db.js";
+import { env } from "../../../config/env.js";
 import { env } from "../../../config/env.js";
 import { api, loginAs, makeUser } from "../../../test/helpers.js";
 import { addDays, toBillingDay } from "../../seller/bills/bill.dates.js";
 import { encrypt } from "../../../utils/encryption.js";
 import { SERVICES_NEEDING_DOCUMENTS } from "../../seller/documents/documents.config.js";
 import { SERVICES_NEEDING_PRODUCTS } from "../../seller/products/products.config.js";
+import { encrypt } from "../../../utils/encryption.js";
+import { SERVICES_NEEDING_DOCUMENTS } from "../../seller/documents/documents.config.js";
+import { SERVICES_NEEDING_PRODUCTS } from "../../seller/products/products.config.js";
 import { isWorkingDay } from "../service-delivery/working-days.js";
+
+// No test file ever reaches Cloudinary
+vi.mock("../uploads/uploads.service.js", async (original) => ({
+  ...(await original()),
+  getPrivateFileUrl: vi.fn(({ publicId, download }) => `https://files.test/${publicId}${download ? "?download" : ""}`),
+}));
 
 // No test file ever reaches Cloudinary
 vi.mock("../uploads/uploads.service.js", async (original) => ({
@@ -22,6 +33,7 @@ const users = [];
 const ids = {};
 const as = {};
 const employee = {}; // employee ids by name
+const userId = {}; // user ids by name
 const today = toBillingDay(new Date());
 const workday = isWorkingDay(today) ? today : addDays(today, 1);
 const text = (day) => day.toISOString().slice(0, 10);
@@ -46,7 +58,11 @@ const makeTask = async (title, data = {}) =>
     },
   })).id;
 
+const inbox = (id) =>
+  prisma.notification.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { type: true, title: true, body: true, path: true } });
+
 const clearTasks = async () => {
+  await prisma.notification.deleteMany({ where: { userId: { in: users } } });
   const task = { delivery: { orderItem: { serviceName: { endsWith: tag } } } };
   await prisma.taskActivity.deleteMany({ where: { task } });
   await prisma.taskAssignment.deleteMany({ where: { task } });
@@ -73,6 +89,7 @@ beforeAll(async () => {
   ]) {
     const user = await makeUser({ name, role, tag, departmentId: department, track: users });
     as[name] = await loginAs(user);
+    userId[name] = user.id;
     employee[name] = (await prisma.employee.findUnique({ where: { userId: user.id } }))?.id;
   }
   await prisma.user.updateMany({ where: { employee: { id: employee.gone } }, data: { accountStatus: "SUSPENDED" } });
@@ -85,6 +102,7 @@ beforeAll(async () => {
       onboarding: { create: { createdById: seller.id, status: "COMPLETED", completedAt: new Date() } },
     },
   });
+  ids.profile = profile.id;
   ids.profile = profile.id;
   as.seller = await loginAs(seller);
   as.anon = request(app);

@@ -4,6 +4,7 @@ import { isSalesManager, permissionForPath } from "../../config/navigation";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { usePermissions } from "../../features/auth/hooks/usePermissions";
 import { getDashboardRoute } from "../../features/auth/utils/roleRoutes";
+import Loading from "../../components/ui/Loading";
 
 // Blocks pages the user's role doesn't allow, even when the URL is typed directly.
 export default function PermissionGate() {
@@ -17,7 +18,7 @@ export default function PermissionGate() {
   if (!permission) return <Outlet />;
 
   if (loading) {
-    return <div className="h-40 animate-pulse rounded-xl bg-surface" aria-label="Checking access" />;
+    return <Loading />;
   }
 
   const isSellerCreationPage = pagePath.replace(/\/+$/, "") === "sellers/add-seller";

@@ -1,43 +1,36 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { childLink, isVisible, navigationFor, sectionOf } from "../../config/navigation";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { usePermissions } from "../../features/auth/hooks/usePermissions";
+import { useUnreadCount } from "../../features/notifications/hooks/useNotifications";
 
 const row = "flex w-full cursor-pointer items-center gap-4 rounded-md px-4 py-3 text-sm";
-const linkClass = ({ isActive }) =>
-  `${row} ${isActive ? "bg-[#3fa535] text-white" : "text-gray-700 hover:bg-green-50 dark:hover:bg-hover"}`;
+
+const idle = "text-gray-700 hover:bg-green-50 dark:hover:bg-hover";
+const linkClass = ({ isActive }) => `${row} ${isActive ? "bg-[#3fa535] text-white" : idle}`;
 
 const childLinkClass = ({ isActive }) =>
   `${row} ${isActive ? "bg-green-50 font-semibold text-[#268b1a] dark:bg-hover dark:text-green-300" : "text-gray-700 hover:bg-green-50 dark:hover:bg-hover"}`;
 
 export default function Sidebar({ onNavigate }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { can, isAdmin, loading } = usePermissions();
   // While permissions load, show only the items everyone has (dashboard, password…).
   const items = navigationFor(user.role).filter((item) =>
     loading ? !item.permission && !item.adminOnly : isVisible(item, { can, isAdmin }),
   );
   const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const isSeller = user.role === "SELLER";
+  // The same request as the bell, so this asks the server nothing extra
+  const unread = useUnreadCount();
   const base = `/${user.role.toLowerCase()}`;
   const [open, setOpen] = useState(pathname.split("/")[2]);
 
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } finally {
-      queryClient.clear(); // don't leave data for the next user
-      navigate("/login", { replace: true });
-    }
-  };
-
   return (
     <div className="flex h-full flex-col bg-white shadow-sm">
-      <div className="flex h-20 shrink-0 items-center justify-center border-b border-gray-200">
+      <div className="flex h-17 shrink-0 items-center justify-center border-b border-gray-200">
         <img src="/images/isnap logo.png" alt="isnap" className="h-12" />
       </div>
 
@@ -49,6 +42,11 @@ export default function Sidebar({ onNavigate }) {
             return (
               <NavLink key={key} to={`${base}/${path}`} className={linkClass} onClick={onNavigate}>
                 <Icon size={18} /> {label}
+                {isSeller && path === "notifications" && unread > 0 && (
+                  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-[#fff]">
+                    {unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span>
+                  </span>
+                )}
               </NavLink>
             );
           }
@@ -56,7 +54,7 @@ export default function Sidebar({ onNavigate }) {
           return (
             <div key={key}>
               <button
-                className={`${row} text-gray-700 hover:bg-green-50 dark:hover:bg-hover`}
+                className={`${row} ${idle}`}
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? null : key)}
               >
@@ -75,9 +73,6 @@ export default function Sidebar({ onNavigate }) {
             </div>
           );
         })}
-        <button className={`${row} text-gray-700 hover:bg-green-50 dark:hover:bg-hover`} onClick={handleLogout}>
-          <LogOut size={18} className="text-[#3fa535]" /> Logout
-        </button>
       </nav>
     </div>
   );

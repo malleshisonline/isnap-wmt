@@ -1,8 +1,10 @@
+import Loading from "../../../../components/ui/Loading";
+
 export default function VerifyStatus({ status, onRetry }) {
   return (
     <main className="grid min-h-screen place-items-center p-6 text-center">
       {status === "checking" && (
-        <p role="status" className="text-muted">Checking your link...</p>
+        <Loading label="Checking your link..." />
       )}
       {status === "invalid" && (
         <div role="alert">

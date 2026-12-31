@@ -38,21 +38,6 @@ export const serviceMarketplacesSchema = z
   })
   .strict();
 
-export const pricePreviewSchema = z
-  .object({
-    pricingPlanId: text("Pricing plan"),
-    marketplaces: z
-      .array(
-        z.object({
-          marketplaceId: text("Marketplace"),
-          skuCount: z.number().int().min(1).max(100_000).optional(),
-        }).strict(),
-      )
-      .max(500)
-      .default([]),
-  })
-  .strict();
-
 // ---- Pricing plans ----
 
 const planFields = {

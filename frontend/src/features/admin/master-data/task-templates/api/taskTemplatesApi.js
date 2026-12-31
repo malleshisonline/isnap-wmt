@@ -14,3 +14,8 @@ export const saveTask = async ({ serviceId, taskId, payload }) =>
 
 export const updateTaskStatus = async ({ taskId, status }) =>
   (await api.patch(`${URL}/tasks/${taskId}/status`, { status })).data.task;
+
+export const deleteTask = (taskId) => api.delete(`${URL}/tasks/${taskId}`);
+
+// Deletes every task in the service's template
+export const deleteTemplate = (serviceId) => api.delete(`${URL}/services/${serviceId}`);

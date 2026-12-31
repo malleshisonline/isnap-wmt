@@ -14,6 +14,7 @@ import TaskDocuments from "./TaskDocuments";
 import { Activities, AssignmentHistory } from "./TaskHistory";
 import TaskProducts from "./TaskProducts";
 import TaskSteps from "./TaskSteps";
+import Loading from "../../../components/ui/Loading";
 
 const ignore = () => {};
 
@@ -68,7 +69,7 @@ export default function TaskDrawer({ id, onClose }) {
       footer={task && !error && <TaskActions task={task} onDialog={setDialogOpen} onLeave={onClose} />}
       onClose={dialogOpen ? ignore : onClose}
     >
-      {isPending && <p className="text-sm text-muted">Loading...</p>}
+      {isPending && <Loading />}
       {error && <p role="alert" className="text-sm text-red-600">{errorMessage(error, "Couldn't load this task.")}</p>}
       {task && !error && (
         <div className="space-y-6">

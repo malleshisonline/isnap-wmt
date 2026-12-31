@@ -131,9 +131,34 @@ describe("service catalogue", () => {
     expect(plan.commissionSlabs.map((slab) => slab.minMonthlyGmv)).toEqual([0, 50_000_000_001]);
   });
 
-  it("previews the price with GST", async () => {
-    const { summary } = await send("post", `/services/${ids.service}/price-preview`,
-      { pricingPlanId: ids.plan, marketplaces: [{ marketplaceId: ids.QC.marketplace }] });
-    expect(summary.oneTime.total).toBe(826000);
+  it("limits the sort order of a service group to 10", async () => {
+    await send("patch", `/service-groups/${ids.group}`, { sortOrder: 11 }, 400);
+    await send("patch", `/service-groups/${ids.group}`, { sortOrder: -1 }, 400);
+    const { group } = await send("patch", `/service-groups/${ids.group}`, { sortOrder: 10 });
+    expect(group.sortOrder).toBe(10);
+  });
+
+  it("refuses to delete records in use, and deletes unused ones", async () => {
+    await send("delete", `/service-groups/${ids.group}`, undefined, 409);
+    await send("delete", `/marketplaces/${ids.QC.marketplace}`, undefined, 409);
+    await send("delete", `/segments/${ids.QC.segment}`, undefined, 409); // has a marketplace
+
+    const { segment } = await send("post", "/segments", { name: `Spare ${tag}`, code: `SP_${tag}` }, 201);
+    const rate = await prisma.pricingRate.create({ data: { planId: ids.plan, segmentId: segment.id, unitAmount: 100 } });
+    const body = await send("delete", `/segments/${segment.id}`, undefined, 409); // only a price uses it
+    expect(body.message).toContain("price");
+    await prisma.pricingRate.delete({ where: { id: rate.id } });
+
+    const { marketplace } = await send("post", "/marketplaces",
+      { name: `Spare M ${tag}`, code: `SPM_${tag}`, segmentId: segment.id }, 201);
+    const { group } = await send("post", "/service-groups", { name: `Spare ${tag}` }, 201);
+    const { service } = await send("post", "/services",
+      { name: `Spare ${tag}`, serviceCode: `SPS_${tag}`, groupId: group.id, departmentId: ids.department }, 201);
+    await send("post", `/services/${service.id}/plans`, standard([{ segmentId: null, unitAmount: 100 }]), 201);
+
+    for (const path of [`/services/${service.id}`, `/service-groups/${group.id}`, `/marketplaces/${marketplace.id}`, `/segments/${segment.id}`]) {
+      await send("delete", path);
+      await send("get", path, undefined, 404);
+    }
   });
 });

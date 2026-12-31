@@ -3,6 +3,7 @@ import { errorMessage } from "../../../../lib/errorMessage";
 import DocumentsForm from "../components/DocumentsForm";
 import DocumentsProgress from "../components/DocumentsProgress";
 import { useDocuments } from "../hooks/useDocuments";
+import Loading from "../../../../components/ui/Loading";
 
 export default function DocumentsPage() {
   const { data, isPending, error, refetch } = useDocuments();
@@ -20,7 +21,7 @@ export default function DocumentsPage() {
         </div>
       </header>
 
-      {isPending && <p role="status" className="p-4 text-muted">Loading your documents...</p>}
+      {isPending && <Loading label="Loading your documents..." />}
       {!data && error && (
         <div role="alert" className="p-4">
           <p className="text-red-600">{errorMessage(error, "Couldn't load your documents.")}</p>

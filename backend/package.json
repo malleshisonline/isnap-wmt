@@ -12,6 +12,7 @@
     "db:seed:catalog": "node prisma/seed-catalog.js",
     "db:seed:teams": "node prisma/seed-teams.js",
     "db:seed:departments": "node prisma/seed-departments.js",
+    "db:seed:demo": "node prisma/seed-demo.js",
     "test": "vitest run",
     "db:studio": "prisma studio"
   },

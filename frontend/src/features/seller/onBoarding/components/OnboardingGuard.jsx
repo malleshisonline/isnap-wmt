@@ -1,9 +1,11 @@
+import { SUPPORT_EMAIL } from "../../../../config/support";
 import { Headset, User } from "lucide-react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { onboardingErrorMessage, useOnboardingSession } from "../hooks/useBusinessInfo";
 import OnboardingSteps, { STEPS } from "./OnboardingSteps";
+import Loading from "../../../../components/ui/Loading";
+import PageLoader from "../../../../components/ui/PageLoader";
 
-const SUPPORT_EMAIL = "support@example.com"; // replace with your support address
 
 const STATUS_PATHS = {
   BUSINESS_INFO: "business-info",
@@ -25,7 +27,7 @@ export default function OnboardingGuard() {
   const { data, error, isPending } = useOnboardingSession(true);
 
   if (!data && error) return <Message>{onboardingErrorMessage(error)}</Message>;
-  if (isPending) return <Message>Loading...</Message>;
+  if (isPending) return <Loading fullScreen />;
   if (!data) return <Message>Your onboarding session could not be loaded.</Message>;
 
   const reached = STATUS_PATHS[data.status] ?? "business-info";
@@ -57,9 +59,9 @@ export default function OnboardingGuard() {
           <div aria-hidden="true" className="absolute -bottom-24 -left-16 hidden size-64 rounded-full bg-green-200/60 md:block" />
           <div aria-hidden="true" className="absolute -bottom-36 -left-8 hidden size-64 rounded-full bg-[#268b1a]/70 md:block" />
         </aside>
-        <main className="min-w-0 p-4 md:p-8">
+        <PageLoader className="min-w-0 p-4 md:p-8">
           <Outlet context={data} />
-        </main>
+        </PageLoader>
       </div>
     </div>
   );

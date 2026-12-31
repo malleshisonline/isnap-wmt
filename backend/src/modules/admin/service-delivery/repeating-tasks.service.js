@@ -4,6 +4,7 @@ import { writeAudit } from "../../../core/audit.js";
 import { toBillingDay } from "../../seller/bills/bill.dates.js";
 import { httpError } from "../master-data/catalogue.shared.js";
 import { lockEmployees } from "../tasks/open-tasks.js";
+import { notifyTasksAssigned } from "../tasks/task.notifications.js";
 import { findItem, getPurchased } from "./purchased-services.service.js";
 import { dueDay } from "./repeat-days.js";
 import { addWorkingDays, isWorkingDay } from "./working-days.js";
@@ -18,7 +19,7 @@ const availableEmployee = async (tx, { assigneeId, assigneeSetById, delivery }) 
   });
 };
 
-// true when a task was created
+// The created task, or null when there is nothing to do
 const runSchedule = (id, today) =>
   prisma.$transaction(async (tx) => {
     // Two runs at the same time wait here, and the second one finds the day already checked
@@ -34,13 +35,13 @@ const runSchedule = (id, today) =>
         },
       },
     });
-    if (schedule.checkedOn && schedule.checkedOn >= today) return false;
+    if (schedule.checkedOn && schedule.checkedOn >= today) return null;
     await tx.taskSchedule.update({ where: { id }, data: { checkedOn: today } });
 
     // While the seller is suspended the days pass without tasks, and are not made up for later
-    if (schedule.delivery.orderItem.order.sellerProfile.user.accountStatus !== "ACTIVE") return false;
+    if (schedule.delivery.orderItem.order.sellerProfile.user.accountStatus !== "ACTIVE") return null;
     const day = dueDay(schedule, today);
-    if (!day) return false;
+    if (!day) return null;
 
     const employee = await availableEmployee(tx, schedule);
     const task = await tx.task.create({
@@ -64,8 +65,20 @@ const runSchedule = (id, today) =>
         data: { taskId: task.id, employeeId: employee.id, assignedById: schedule.assigneeSetById, activeKey: task.id },
       });
     }
-    return true;
+    return task;
   });
+
+// One message per employee for the whole run. The tasks are already saved, so a problem here must not stop the job.
+const notifyEmployees = async (tasks) => {
+  const byEmployee = Map.groupBy(tasks.filter((task) => task.assigneeId), (task) => task.assigneeId);
+  for (const [employeeId, own] of byEmployee) {
+    try {
+      await notifyTasksAssigned(prisma, { taskIds: own.map((task) => task.id), employeeId });
+    } catch (error) {
+      console.error(`Repeating tasks notification for employee ${employeeId}:`, error.message);
+    }
+  }
+};
 
 // Safe to run any number of times a day. deliveryId: only one purchased service.
 export const createDueTasks = async ({ now = new Date(), deliveryId } = {}) => {
@@ -84,15 +97,17 @@ export const createDueTasks = async ({ now = new Date(), deliveryId } = {}) => {
     orderBy: { id: "asc" },
   });
 
-  let created = 0;
+  const created = [];
   for (const { id } of schedules) {
     try {
-      if (await runSchedule(id, today)) created += 1;
+      const task = await runSchedule(id, today);
+      if (task) created.push(task);
     } catch (error) {
       console.error(`Repeating task ${id}:`, error.message); // the others continue; the next run tries again
     }
   }
-  return created;
+  await notifyEmployees(created);
+  return created.length;
 };
 
 // Tasks created from now on go to this employee. Existing tasks stay as they are. null = nobody.

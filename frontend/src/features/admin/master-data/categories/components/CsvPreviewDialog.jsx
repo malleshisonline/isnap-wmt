@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { fileUrl } from "../../../teams/employees/api/uploadApi";
+import Loading from "../../../../../components/ui/Loading";
 
 const PREVIEW_ROW_LIMIT = 100;
 
@@ -102,7 +103,7 @@ export default function CsvPreviewDialog({ category, onClose }) {
 
         <div className="overflow-auto p-5">
           {preview.status === "loading" && (
-            <p role="status" className="text-sm text-muted">Loading CSV preview...</p>
+            <Loading label="Loading CSV preview..." />
           )}
           {preview.status === "error" && (
             <p role="alert" className="text-sm text-red-600">

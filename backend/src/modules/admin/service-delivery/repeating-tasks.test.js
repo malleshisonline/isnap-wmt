@@ -33,7 +33,10 @@ const setEmployee = async (who, name, status = 200, schedule = ids.schedule) => 
 };
 const setStatus = (id, accountStatus) => prisma.user.update({ where: { id }, data: { accountStatus } });
 
+const inbox = (name) => prisma.notification.findMany({ where: { userId: ids[name] }, orderBy: { createdAt: "asc" } });
+
 const clearWork = async () => {
+  await prisma.notification.deleteMany({ where: { userId: { in: users } } });
   const task = { delivery: { orderItem: { serviceName: tagged } } };
   await prisma.taskAssignment.deleteMany({ where: { task } });
   await prisma.task.deleteMany({ where: task });
@@ -155,6 +158,18 @@ describe("the regular employee", () => {
     expect((await tasks()).map((t) => t.status)).toEqual(["REJECTED", "UNASSIGNED"]);
   });
 
+  it("gets one message for all of the day's tasks, and none when the job runs again", async () => {
+    for (const key of ["a", "b", "c"]) await makeSchedule({ generationKey: `${key}:${tag}`, assigneeId: employee.asha, assigneeSetById: ids.manager });
+    await makeSchedule({ generationKey: `nobody:${tag}` });
+    expect(await run("2027-01-01")).toBe(4);
+    expect(await run("2027-01-01")).toBe(0);
+    expect(await inbox("asha")).toMatchObject([{ type: "TASK_ASSIGNED", title: "3 tasks assigned to you", path: "tasks/all-tasks" }]);
+    expect(await inbox("manager")).toEqual([]);
+
+    await run("2027-01-02");
+    expect(await inbox("asha")).toHaveLength(2);
+  });
+
   it("leaves the task unassigned when they are suspended or moved to another team", async () => {
     await makeSchedule();
     await setEmployee("manager", "asha");
@@ -167,6 +182,7 @@ describe("the regular employee", () => {
     expect(res.body.service.schedules[0].assignee.available).toBe(false);
     await prisma.employee.update({ where: { id: employee.asha }, data: { departmentId: ids.kam } });
     expect((await tasks()).map((t) => t.status)).toEqual(["UNASSIGNED", "UNASSIGNED"]);
+    expect(await inbox("asha")).toEqual([]);
   });
 
   it("can only be set by the department's manager, to someone of the department", async () => {

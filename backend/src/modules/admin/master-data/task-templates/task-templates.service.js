@@ -68,14 +68,22 @@ export const listTemplates = async (access) => {
       ...serviceFields,
       taskTemplates: {
         where: { status: "ACTIVE" },
-        select: { tasks: { where: { status: "ACTIVE" }, select: { repeat: true } } },
+        select: {
+          tasks: { where: { status: "ACTIVE" }, select: { repeat: true } },
+          _count: { select: { tasks: true } }, // inactive ones too
+        },
       },
     },
   });
   return services.map(({ taskTemplates: [template], ...service }) => {
     const tasks = template?.tasks ?? [];
     const recurring = tasks.filter((task) => task.repeat !== "NONE").length;
-    return { ...service, fixedTasks: tasks.length - recurring, recurringTasks: recurring };
+    return {
+      ...service,
+      fixedTasks: tasks.length - recurring,
+      recurringTasks: recurring,
+      totalTasks: template?._count.tasks ?? 0,
+    };
   });
 };
 
@@ -170,5 +178,53 @@ export const updateTaskStatus = async (id, status, access) => {
       after: { status },
     });
     return presentTask(task);
+  });
+};
+
+// Already used for a seller: it stays, so their tasks keep pointing to where they came from
+const USED = { OR: [{ generated: { some: {} } }, { schedules: { some: {} } }] };
+
+export const deleteTask = async (id, access) => {
+  const { template, ...current } = await findTask(id, access);
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.taskDefinition.deleteMany({ where: { id, NOT: USED } });
+    if (!count) {
+      throw httpError(409, "This task was already used for a seller and cannot be deleted. Deactivate it instead.");
+    }
+    await writeAudit(tx, {
+      actorId: access.user.id,
+      action: "task-template.task-deleted",
+      entity: "TaskDefinition",
+      entityId: id,
+      before: { ...presentTask(current), serviceId: template.serviceId },
+    });
+  });
+};
+
+// Deletes all tasks of the service's template. The service itself stays.
+export const deleteTemplate = async (serviceId, access) => {
+  await findService(serviceId, access, { id: true });
+  await prisma.$transaction(async (tx) => {
+    const template = await tx.taskTemplate.findUnique({
+      where: { activeKey: serviceId },
+      include: { tasks: { include: taskInclude } },
+    });
+    if (!template) throw httpError(404, "This service has no task template.");
+
+    const used = await tx.taskDefinition.count({ where: { AND: [{ templateId: template.id }, USED] } });
+    if (used > 0) {
+      throw httpError(
+        409,
+        `${used} task(s) in this template were already used for sellers, so it cannot be deleted. Open it and deactivate those tasks instead.`,
+      );
+    }
+    await tx.taskTemplate.delete({ where: { id: template.id } });
+    await writeAudit(tx, {
+      actorId: access.user.id,
+      action: "task-template.deleted",
+      entity: "TaskTemplate",
+      entityId: template.id,
+      before: { serviceId, tasks: template.tasks.map(presentTask) },
+    });
   });
 };

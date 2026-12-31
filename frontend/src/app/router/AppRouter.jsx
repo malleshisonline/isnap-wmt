@@ -50,18 +50,15 @@ import ContractPage from "../../features/seller/onBoarding/pages/ContractPage";
 import PaymentPage from "../../features/seller/onBoarding/pages/PaymentPage";
 import BillsPage from "../../features/seller/bills/pages/BillsPage";
 import NotificationsPage from "../../features/notifications/pages/NotificationsPage";
+import ProfilePage from "../../features/account/pages/ProfilePage";
+import SettingsPage from "../../features/account/pages/SettingsPage";
 import DocumentsPage from "../../features/seller/documents/pages/DocumentsPage";
 import SetPasswordPage from "../../features/seller/onBoarding/pages/SetPasswordPage";
+import Loading from "../../components/ui/Loading";
 function HomeRedirect() {
   const { user, authLoading } = useAuth();
 
-  if (authLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        Checking your session...
-      </div>
-    );
-  }
+  if (authLoading) return <Loading fullScreen label="Checking your session..." />;
 
   return (
     <Navigate to={user ? getDashboardRoute(user.role) : "/login"} replace />
@@ -91,6 +88,9 @@ export default function AppRouter() {
             <Route element={<PermissionGate />}>
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="change-password" element={<Navigate to={`/${role.toLowerCase()}/profile`} replace />} />
               {/* Staff pages exist for every staff role; PermissionGate blocks the ones the
                 user's permissions don't allow, and the API checks again on every request. */}
               {role !== "SELLER" && (

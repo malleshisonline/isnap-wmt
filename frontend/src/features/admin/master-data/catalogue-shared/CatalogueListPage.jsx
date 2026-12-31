@@ -1,13 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CirclePlus, SquarePen } from "lucide-react";
+import { CirclePlus, SquarePen, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import Drawer from "../../../../components/ui/Drawer";
 import PageHeader from "../../../../components/ui/PageHeader";
 import Pagination from "../../../../components/ui/Pagination";
 import { usePermissions } from "../../../auth/hooks/usePermissions";
+import DeleteDialog from "./DeleteDialog";
 import { errorMessage } from "./resource";
 import { toast, toastFormErrors } from "../../../../lib/toast";
+import Loading from "../../../../components/ui/Loading";
 
 const LIMIT = 10;
 const control = "h-12 rounded-lg border border-line bg-field px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-[#3fa535]";
@@ -43,10 +45,13 @@ function RecordForm({ record, config, onClose, onSaved }) {
 export default function CatalogueListPage({ config }) {
   const { can } = usePermissions();
   const canEdit = can("master-data.edit");
+  const canDelete = can("master-data.delete");
   const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
   const [drawer, setDrawer] = useState(null); // { record } or null
+  const [deleting, setDeleting] = useState(null);
   const { data, isPending, error } = config.resource.useList({ ...filters, limit: LIMIT });
   const status = config.resource.useStatus();
+  const remove = config.resource.useDelete();
   const rows = data?.[config.itemsKey] ?? [];
   const span = config.columns.length + 2;
   const toggleStatus = (row) => {
@@ -101,7 +106,7 @@ export default function CatalogueListPage({ config }) {
               </tr>
             </thead>
             <tbody>
-              {isPending && <tr><td colSpan={span} className="p-10 text-center text-muted">Loading...</td></tr>}
+              {isPending && <tr><td colSpan={span} className="p-10 text-center text-muted"><Loading /></td></tr>}
               {!isPending && rows.length === 0 && (
                 <tr><td colSpan={span} className="p-10 text-center text-muted">Nothing here yet. Add your first {config.noun.toLowerCase()}.</td></tr>
               )}
@@ -120,11 +125,18 @@ export default function CatalogueListPage({ config }) {
                     </button>
                   </td>
                   <td className={cell}>
-                    {canEdit && (
-                      <button type="button" aria-label={`Edit ${row.name}`} onClick={() => setDrawer({ record: row })} className="cursor-pointer rounded-lg bg-orange-50 p-2 text-orange-500">
-                        <SquarePen size={16} />
-                      </button>
-                    )}
+                    <div className="flex justify-center gap-2">
+                      {canEdit && (
+                        <button type="button" aria-label={`Edit ${row.name}`} onClick={() => setDrawer({ record: row })} className="cursor-pointer rounded-lg bg-orange-50 p-2 text-orange-500">
+                          <SquarePen size={16} />
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button type="button" aria-label={`Delete ${row.name}`} onClick={() => setDeleting(row)} className="cursor-pointer rounded-lg bg-red-50 p-2 text-red-500 dark:bg-red-950/40">
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -133,6 +145,18 @@ export default function CatalogueListPage({ config }) {
         </div>
         <Pagination page={filters.page} totalPages={data?.pagination?.totalPages ?? 1} onChange={(page) => setFilters({ ...filters, page })} />
       </section>
+
+      {deleting && (
+        <DeleteDialog
+          noun={config.noun.toLowerCase()}
+          name={deleting.name}
+          mutation={remove}
+          target={deleting.id}
+          onClose={() => setDeleting(null)}
+          // Deleting the only row of the last page would leave an empty page
+          onDeleted={() => rows.length === 1 && filters.page > 1 && setFilters({ ...filters, page: filters.page - 1 })}
+        />
+      )}
 
       {drawer && (
         <Drawer title={`${drawer.record ? "Edit" : "Add"} ${config.noun}`} onClose={() => setDrawer(null)}>

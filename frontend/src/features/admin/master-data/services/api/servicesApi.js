@@ -18,6 +18,8 @@ export const updateService = async ({ id, payload }) =>
 export const updateServiceStatus = async ({ id, status }) =>
   (await api.patch(`${URL}/${id}/status`, { status })).data.service;
 
+export const deleteService = (id) => api.delete(`${URL}/${id}`);
+
 export const saveServiceMarketplaces = async ({ id, payload }) =>
   (await api.put(`${URL}/${id}/marketplaces`, payload)).data.service;
 
@@ -29,6 +31,3 @@ export const savePlan = async ({ serviceId, planId, payload }) =>
 
 export const updatePlanStatus = async ({ planId, status }) =>
   (await api.patch(`${PLANS_URL}/${planId}/status`, { status })).data.plan;
-
-export const previewServicePrice = async ({ id, payload }) =>
-  (await api.post(`${URL}/${id}/price-preview`, payload)).data;

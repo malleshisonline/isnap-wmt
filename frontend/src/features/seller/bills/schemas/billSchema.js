@@ -14,6 +14,7 @@ export const billsSchema = z.array(z.object({
   isOverdue: z.boolean(),
   paidAt: z.string().nullable(),
   paymentId: z.string().nullable(),
+  services: z.array(z.string()),
   lines: z.array(z.object({ id: z.string(), description: z.string(), amount: z.number() })),
 }));
 

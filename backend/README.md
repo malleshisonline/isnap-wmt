@@ -25,6 +25,8 @@ Set `DATABASE_URL` and replace the example `SESSION_SECRET` in `.env`. Set `FRON
 
 `npm run db:seed:departments` adds the KAM, Catalogue, Sales, Tech and Digital Marketing departments with one manager and two employees each, plus one HR account, from `prisma/seed-departments.js`. It is safe to re-run, keeps existing departments and managers, and refuses to run in production.
 
+`npm run db:seed:demo` fills an **empty** local database for a presentation: staff, master data, task templates, and leads, sellers, bills and tasks at every stage. Don't combine it with the other seeds; it runs the catalogue seed itself. It stops without changing anything when users already exist. Restart the backend afterwards.
+
 The API listens on `http://localhost:5000` by default.
 
 ## Postman environment
@@ -122,6 +124,17 @@ Example response:
   "message": "Logged out successfully."
 }
 ```
+
+### Own account
+
+All account types, login required. Every route works on the logged-in user only.
+
+| Route | What it does |
+|---|---|
+| **GET** `/api/v1/account/profile` | Own profile |
+| **PATCH** `/api/v1/account/profile` | Admin: `name`. Manager and Employee: `name`, `mobileNumber`, `gender` (or `null`). Seller: `name`, `mobileNumber`, `spocName`, `spocMobileNumber`. Any other field returns `400` |
+| **PUT** / **DELETE** `/api/v1/account/photo` | Replaces (form field `file`) or removes the profile photo, or the seller's logo. `409` for Admin |
+| **POST** `/api/v1/account/change-password` | `currentPassword`, `newPassword`. Logs out the user's other devices |
 
 ### Admin dashboard
 
@@ -277,6 +290,8 @@ This currently returns a static welcome message. Authentication is commented out
 
 Admins set up a service in three parts: its details (`/master-data/services`), the marketplaces it is offered on (`PUT /master-data/services/:id/marketplaces`), and its pricing plans (`POST /master-data/services/:id/plans`, `PATCH /master-data/plans/:id`). Marketplaces belong to segments (`/master-data/segments`). A plan is a flat fee, a price per marketplace, a price per SKU, or a commission on monthly sales. Prices are sent and stored in whole paise, and percentages in basis points (1800 = 18%).
 
+Services, service groups, marketplaces, segments and task templates (`DELETE /master-data/task-templates/services/:id` for a whole template, `/tasks/:id` for one task) can be deleted only while nothing uses them; otherwise the API returns 409 and they should be deactivated. Deleting a service also deletes its pricing plans and task template.
+
 A new service starts inactive. It can go live only with a GST rate, an active plan, and a price for every segment it offers; otherwise the API returns 409 with `details.missing`. A change that would leave a live service unsellable is rejected in the same way. Commission slabs start at ₹0, and "above ₹X" is stored as ₹X + 1 paisa.
 
 Saved orders keep their own copy of names, prices, and slabs, so price changes affect only new selections. Once a plan is used in an order, its pricing type and billing cycle are locked.
@@ -304,7 +319,7 @@ Generating a service's tasks also saves its repeating tasks as `TaskSchedule` ro
 - No tasks are created on Sundays. A monthly task that falls on a Sunday is created on Monday. Day 31 means the last day of shorter months.
 - After downtime each schedule creates one task for the days it missed, not one per day.
 - Schedules stop after the plan's term. While the seller is suspended no tasks are created, and those days are not made up for.
-- A schedule can have a regular employee, who gets each new task and still accepts or rejects it. If they are inactive or have left the department, the task starts unassigned.
+- A schedule can have a regular employee, who gets each new task and still accepts or rejects it. They get one notification for all tasks created in a run. If they are inactive or have left the department, the task starts unassigned.
 
 ## Invitation/email troubleshooting
 

@@ -53,3 +53,18 @@ export const updateSegment = async (id, data) => {
     return segment;
   });
 };
+
+export const deleteSegment = async (id) => {
+  const segment = await getSegmentById(id);
+  if (segment._count.marketplaces > 0) {
+    throw httpError(
+      409,
+      `This segment has ${segment._count.marketplaces} marketplace(s). Move them or deactivate the segment.`,
+    );
+  }
+  const prices = await prisma.pricingRate.count({ where: { segmentId: id } });
+  if (prices > 0) {
+    throw httpError(409, `This segment is used in ${prices} service price(s). Deactivate it instead.`);
+  }
+  await prisma.marketplaceSegment.delete({ where: { id } });
+};

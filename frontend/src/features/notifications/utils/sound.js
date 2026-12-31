@@ -1,4 +1,5 @@
-// The notification sound and its on/off setting, which is remembered in this browser.
+// The notification settings, remembered in this browser, and the sound itself.
+const SHOW_SETTING = "notifications";
 const SETTING = "notificationSound";
 const LAST_PLAYED = "notificationSoundFor"; // shared by all tabs, so only one of them plays
 
@@ -11,7 +12,10 @@ const listeners = new Set();
 
 export const isSoundOn = () => localStorage.getItem(SETTING) !== "off";
 
-export const subscribeToSound = (listener) => {
+// Off only hides the count and mutes the sound: notifications are still saved for the user
+export const areNotificationsOn = () => localStorage.getItem(SHOW_SETTING) !== "off";
+
+export const subscribeToSettings = (listener) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
@@ -38,6 +42,11 @@ export async function playSound() {
   }
 }
 
+export function setNotificationsOn(on) {
+  localStorage.setItem(SHOW_SETTING, on ? "on" : "off");
+  listeners.forEach((listener) => listener());
+}
+
 export function setSoundOn(on) {
   localStorage.setItem(SETTING, on ? "on" : "off");
   listeners.forEach((listener) => listener());
@@ -45,7 +54,7 @@ export function setSoundOn(on) {
 }
 
 export function playSoundFor(id) {
-  if (!isSoundOn() || localStorage.getItem(LAST_PLAYED) === id) return;
+  if (!areNotificationsOn() || !isSoundOn() || localStorage.getItem(LAST_PLAYED) === id) return;
   localStorage.setItem(LAST_PLAYED, id);
   void playSound();
 }

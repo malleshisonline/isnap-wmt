@@ -2,6 +2,7 @@ import { useState } from "react";
 import { marketplaceResource } from "../../catalogue-shared/resource";
 import { serviceErrorMessage, useSaveMarketplaces } from "../hooks/useServices";
 import { toast } from "../../../../../lib/toast";
+import Loading from "../../../../../components/ui/Loading";
 
 // Active marketplaces, plus any already ticked that have since been deactivated
 const groupBySegment = (options, linked) => {
@@ -48,7 +49,7 @@ export default function MarketplacesTab({ service, readOnly }) {
           The seller chooses marketplaces for this service
         </label>
 
-        {needsMarketplaces && loading && <p className="text-sm text-muted">Loading marketplaces...</p>}
+        {needsMarketplaces && loading && <Loading label="Loading marketplaces..." />}
         {needsMarketplaces && isError && <p role="alert" className="text-sm text-red-600">Couldn't load the marketplaces.</p>}
         {needsMarketplaces && segments.map((segment) => {
           const ids = segment.marketplaces.map((m) => m.id);
