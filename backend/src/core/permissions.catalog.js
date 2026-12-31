@@ -26,6 +26,9 @@ export const SYSTEM_PERMISSIONS = [
   { module: 'master-data', action: 'edit', label: 'Edit master data' },
   { module: 'master-data', action: 'delete', label: 'Delete master data' },
 
+  { module: 'task-templates', action: 'view', label: 'View task templates' },
+  { module: 'task-templates', action: 'edit', label: 'Create and edit task templates' },
+
   { module: 'tasks', action: 'view', label: 'View tasks' },
   { module: 'tasks', action: 'create', label: 'Create tasks' },
   { module: 'tasks', action: 'edit', label: 'Work on tasks' },
@@ -61,7 +64,8 @@ export const DEFAULT_GRANTS = {
     'sellers.view': 'DEPARTMENT',
     'sellers.create': 'DEPARTMENT',
     'teams.view': 'DEPARTMENT',
-    'master-data.view': 'ALL',
+    'task-templates.view': 'DEPARTMENT',
+    'task-templates.edit': 'DEPARTMENT',
     'tasks.view': 'DEPARTMENT',
     'tasks.create': 'DEPARTMENT',
     'tasks.edit': 'DEPARTMENT',
@@ -76,7 +80,6 @@ export const DEFAULT_GRANTS = {
     'leads.create': 'OWN',
     'leads.edit': 'OWN',
     'sellers.view': 'OWN',
-    'master-data.view': 'ALL',
     'tasks.view': 'OWN',
     'tasks.edit': 'OWN',
     'catalog.view': 'OWN',

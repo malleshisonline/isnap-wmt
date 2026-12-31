@@ -21,6 +21,10 @@ import AddSellerPage from "../../features/admin/pages/AddSellerPage";
 import AcceptInvitationPage from "../../features/auth/pages/AcceptInvitationPage";
 import ManageMasterData from "../../features/admin/pages/ManageMasterData";
 import ManageServicesPage from "../../features/admin/master-data/services/pages/ManageServicesPage";
+import ManageTaskTemplatesPage from "../../features/admin/master-data/task-templates/pages/ManageTaskTemplatesPage";
+import PurchasedServicesPage from "../../features/admin/service-delivery/pages/PurchasedServicesPage";
+import TasksPage from "../../features/tasks/pages/TasksPage";
+import AddTaskPage from "../../features/tasks/pages/AddTaskPage";
 import ManageStatesPage from "../../features/admin/master-data/states/pages/ManageStatesPage";
 import ManageTeamsPage from "../../features/admin/pages/ManageTeamsPage";
 import ManageDepartmentsPage from "../../features/admin/teams/departments/pages/ManageDepartmentsPage";
@@ -129,6 +133,7 @@ export default function AppRouter() {
                       element={<AddCategoryPage />}
                     />
                     <Route path="segments" element={<ManageSegmentsPage />} />
+                    <Route path="task-templates" element={<ManageTaskTemplatesPage />} />
                     <Route
                       path="marketplaces"
                       element={<ManageMarketplacesPage />}
@@ -137,6 +142,12 @@ export default function AppRouter() {
                       path="service-groups"
                       element={<ManageServiceGroupsPage />}
                     />
+                  </Route>
+                  <Route path="purchased-services" element={<PurchasedServicesPage />} />
+                  <Route path="tasks">
+                    <Route index element={<Navigate to="all-tasks" replace />} />
+                    <Route path="all-tasks" element={<TasksPage />} />
+                    <Route path="add-task" element={<AddTaskPage />} />
                   </Route>
                   <Route path="teams" element={<ManageTeamsPage />}>
                     <Route

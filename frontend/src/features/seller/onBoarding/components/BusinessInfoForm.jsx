@@ -1,11 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { FormField, Input, Textarea } from "../../../../components/ui/FormField";
+import { FormField, Input, Select, Textarea } from "../../../../components/ui/FormField";
 import { uploadFile } from "../../../admin/teams/employees/api/uploadApi";
 import { onboardingClient } from "../api/onboardingClient";
-import { onboardingErrorMessage, onboardingMeta, useSaveDraft, useSubmitBusiness } from "../hooks/useBusinessInfo";
+import { onboardingErrorMessage, onboardingMeta, useSaveDraft, useStateOptions, useSubmitBusiness } from "../hooks/useBusinessInfo";
 import { businessInfoSchema, profileToForm, toDraftPayload } from "../schemas/businessInfoSchema";
 import { toast, toastFormErrors } from "../../../../lib/toast";
 
@@ -40,6 +40,9 @@ export default function BusinessInfoForm({ profile }) {
   const [logoFileError, setLogoFileError] = useState("");
   const logoInput = useRef(null);
   const businessLogoUrl = useWatch({ control, name: "businessLogoUrl" });
+  const states = useStateOptions();
+  // Until the list loads, keep showing the state saved in the draft
+  const stateNames = states.data?.map(({ name }) => name) ?? (profile?.state ? [profile.state] : []);
   const draft = useSaveDraft();
   const submit = useSubmitBusiness();
   const logoUpload = useMutation({
@@ -57,6 +60,13 @@ export default function BusinessInfoForm({ profile }) {
   const busy = draft.isPending || submit.isPending || logoUpload.isPending;
   const error = submit.error || draft.error;
   const logoError = logoFileError || (logoUpload.error && onboardingErrorMessage(logoUpload.error));
+
+  // A saved state that is no longer active must be chosen again
+  useEffect(() => {
+    if (!states.data) return;
+    const current = getValues("state").trim().toLowerCase();
+    setValue("state", states.data.find(({ name }) => name.toLowerCase() === current)?.name ?? "");
+  }, [states.data, getValues, setValue]);
 
   const saveDraft = () => {
     submit.reset();
@@ -96,7 +106,20 @@ export default function BusinessInfoForm({ profile }) {
           <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
             {fields.map(([name, label, { wide, ...props } = {}]) => (
               <FormField key={name} id={name} label={label} required error={errors[name]} className={wide ? "md:col-span-full" : undefined}>
-                {wide
+                {name === "state" ? (
+                  <>
+                    <Select id={name} style={{ height: "2.5rem" }} {...register(name)}>
+                      <option value="">{states.isPending ? "Loading states..." : "Select state"}</option>
+                      {stateNames.map((state) => <option key={state} value={state}>{state}</option>)}
+                    </Select>
+                    {states.isError && (
+                      <p role="alert" className="mt-1 text-xs text-red-600">
+                        Couldn't load states.{" "}
+                        <button type="button" onClick={() => states.refetch()} className="cursor-pointer underline">Try again</button>
+                      </p>
+                    )}
+                  </>
+                ) : wide
                   ? <Textarea id={name} style={{ minHeight: "5rem" }} {...props} {...register(name)} />
                   : <Input id={name} style={{ height: "2.5rem" }} {...props} {...register(name)} />}
               </FormField>

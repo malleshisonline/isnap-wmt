@@ -7,6 +7,7 @@ import { getPrivateFileUrl, deleteFileService } from '../../uploads/uploads.serv
 import sendInvitationEmail from '../../../../services/email.service.js';
 import { buildInvitationUrl } from '../../../../services/user.service.js';
 import { scopeFor } from '../../../../core/scope.js';
+import { assertNoOpenTasks } from '../../tasks/open-tasks.js';
 import { assertNoAdminOnlyFields, assertOwnDepartment, isAdmin } from '../teams.access.js';
 
 // OWN = the user's own employee record, DEPARTMENT = their department's employees.
@@ -371,6 +372,7 @@ export const updateEmployeeService = async (id, data, access) => {
 
     try {
         const updated = await prisma.$transaction(async (tx) => {
+            if (movingTo) await assertNoOpenTasks(tx, [id], movingTo);
             const userData = {};
             if (fullName) userData.name = fullName;
             if (email) userData.email = email;

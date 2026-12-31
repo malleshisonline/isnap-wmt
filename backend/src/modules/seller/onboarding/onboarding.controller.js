@@ -3,6 +3,7 @@ import * as service from "./onboarding.service.js";
 import { exchangeToken, requestNewLink } from "./onboarding.service.js";
 import { processEmailOutbox } from "../../../jobs/email.worker.js"; // adjust to your path
 import { uploadFileService } from "../../admin/uploads/uploads.service.js";
+import { listStateOptions } from "../../admin/master-data/states/states.service.js";
 
 export async function startSession(req, res, next) {
   try {
@@ -51,6 +52,14 @@ export async function uploadBusinessLogo(req, res, next) {
       message: "File uploaded successfully",
       data,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listStates(req, res, next) {
+  try {
+    res.json({ data: { states: await listStateOptions() } });
   } catch (err) {
     next(err);
   }
