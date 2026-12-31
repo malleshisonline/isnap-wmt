@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DOCUMENT_TYPES } from "../../seller/documents/documents.config.js";
 import { validate } from "../../../middlewares/validate.middleware.js";
 
 const mobile = z
@@ -68,4 +69,8 @@ export const listSellersQuerySchema = z.object({
 
 export const sellerIdParamSchema = z.object({
   id: z.string().trim().min(1, "Seller id is required"),
+});
+
+export const sellerDocumentParamSchema = sellerIdParamSchema.extend({
+  type: z.enum(DOCUMENT_TYPES),
 });

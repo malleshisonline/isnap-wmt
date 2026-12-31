@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as controller from "./seller.controller.js";
+import * as documents from "./seller.documents.controller.js";
 import { uploadLogo } from "../../../middlewares/upload.middleware.js";
 import {
   createSellerSchema,
@@ -7,6 +8,7 @@ import {
   updateSellerStatusSchema,
   listSellersQuerySchema,
   sellerIdParamSchema,
+  sellerDocumentParamSchema,
 } from "./seller.validation.js";
 import { validate } from "../../../middlewares/validate.middleware.js";
 import requireAuth from "../../../middlewares/requireAuth.js";
@@ -40,6 +42,28 @@ router.get(
   requirePermission("sellers.view"),
   validate(sellerIdParamSchema, "params"),
   controller.getSeller,
+);
+
+// Staff see which documents are uploaded; only Admin can open them (they include ID proofs).
+router.get(
+  "/:id/documents",
+  requirePermission("sellers.view"),
+  validate(sellerIdParamSchema, "params"),
+  documents.getDocuments,
+);
+
+router.get(
+  "/:id/documents/bank-account",
+  requireRole("ADMIN"),
+  validate(sellerIdParamSchema, "params"),
+  documents.getBankAccount,
+);
+
+router.get(
+  "/:id/documents/:type/link",
+  requireRole("ADMIN"),
+  validate(sellerDocumentParamSchema, "params"),
+  documents.getDocumentLink,
 );
 
 router.patch(

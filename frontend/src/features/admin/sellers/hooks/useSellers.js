@@ -9,6 +9,9 @@ export const useSellersQuery = (params) =>
 export const useSellerQuery = (id) =>
   useQuery({ queryKey: ["sellers", "detail", id], queryFn: () => api.getSeller(id) });
 
+export const useSellerDocuments = (id) =>
+  useQuery({ queryKey: ["sellers", "documents", id], queryFn: () => api.getSellerDocuments(id) });
+
 // Only interested Won leads can be converted to a seller.
 export const useConvertibleLeads = ({ enabled = true } = {}) =>
   useQuery({

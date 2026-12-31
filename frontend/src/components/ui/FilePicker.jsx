@@ -52,7 +52,7 @@ export default function FilePicker({
         {label}
         {required && <span className="ml-1 text-red-600" aria-hidden="true">*</span>}
       </label>
-      <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-field px-4 text-sm text-muted">
+      <label className="relative flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-field px-4 text-sm text-muted">
         <Upload size={16} />
         <span className="truncate">{file ? file.name : currentUrl ? "Replace file" : "Choose file"}</span>
         <input id={id} type="file" accept={accept} className="sr-only" onChange={handleInput} />

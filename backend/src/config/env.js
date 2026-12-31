@@ -31,6 +31,8 @@ export const env = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID,
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
+  // Optional at startup: only saving and reading seller bank account numbers needs it.
+  dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY,
   // Optional: only the "Fetch Website Leads" button needs these.
   websiteApiUrl: process.env.WEBSITE_API_URL,
   websiteApiKey: process.env.WEBSITE_API_KEY,

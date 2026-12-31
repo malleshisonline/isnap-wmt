@@ -1,4 +1,4 @@
-import { ClipboardList, FileText, LayoutGrid, Users, Bell, KeyRound, PackageCheck, ReceiptIndianRupee, ShieldCheck } from "lucide-react";
+import { ClipboardList, FolderOpen, FileText, LayoutGrid, Users, Bell, KeyRound, PackageCheck, ReceiptIndianRupee, ShieldCheck } from "lucide-react";
 
 // `permission`: the user needs it to see the item and open its pages.
 // `adminOnly`: only Admin sees it (access control, and reports until they get a permission).
@@ -21,6 +21,8 @@ const tasks = { label: "Tasks", icon: ClipboardList, children: ["All Tasks", { l
 const invoices = { label: "Invoices", icon: FileText, children: ["All Invoices"], permission: "billing.view" };
 // A seller's own monthly subscription bills. Not GST invoices, so not under "Invoices".
 const bills = { label: "Monthly Bills", icon: ReceiptIndianRupee, path: "bills", permission: "billing.view" };
+// Business documents the seller uploads for the brand launch.
+const documents = { label: "Documents", icon: FolderOpen, path: "documents" };
 const reports = { label: "Reports", icon: LayoutGrid, children: ["Task Report", "Lead Report"], adminOnly: true };
 const products = { label: "Products", icon: FileText, children: ["All Products"], permission: "catalog.view" };
 const notifications = { label: "Notifications", icon: Bell, path: "notifications" };
@@ -37,7 +39,7 @@ const accessControl = {
 // One menu for all staff (Admin, Manager, Employee, custom roles): what each person sees is
 // decided by their permissions, never by their role name (CLAUDE.md §11).
 const STAFF = [dashboard, master, leads, sellers, teams, purchased, tasks, invoices, reports, products, accessControl, notifications, password];
-const SELLER = [dashboard, products, tasks, bills, password];
+const SELLER = [dashboard, documents, products, tasks, bills, notifications, password];
 
 export const navigationFor = (accountType) => (accountType === "SELLER" ? SELLER : STAFF);
 

@@ -19,7 +19,7 @@ export default function useIdleLogout() {
       if (loggingOut) return;
       loggingOut = true;
       // skipAuthRedirect: we redirect ourselves on the next line
-      await api.post("/api/v1/auth/logout", null, { skipAuthRedirect: true }).catch(() => {});
+      await api.post("/auth/logout", null, { skipAuthRedirect: true }).catch(() => {});
       window.location.assign("/login");
     };
 

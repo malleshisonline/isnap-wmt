@@ -3,6 +3,7 @@ import { ApiError } from "../../../utils/ApiError.js"; // or your own error clas
 import { SALES_DEPARTMENT } from "../../../config/salesDepartment.js";
 import { scopeFor } from "../../../core/scope.js";
 import { writeAudit } from "../../../core/audit.js";
+import { notifyAssigned, notifyWon } from "./lead.notifications.js";
 import { createLeadSchema } from "./lead.validation.js";
 
 // A lead has no department of its own: it belongs to whoever it is assigned to.
@@ -70,7 +71,7 @@ function assertStatusRules({ status, contactOutcome, followUpAt, lostReason }) {
 export async function createLead({ assignedToId, ...data }, access, assignAccess) {
   try {
     return await prisma.$transaction(async (tx) => {
-      if (assignedToId) await findAssignee(tx, assignedToId, assignAccess);
+      const assignee = assignedToId ? await findAssignee(tx, assignedToId, assignAccess) : null;
       const lead = await tx.lead.create({
         data: {
           ...(assignedToId ? { ...data, assignedToId } : withCreatorAssignment(data, access)),
@@ -78,7 +79,10 @@ export async function createLead({ assignedToId, ...data }, access, assignAccess
         },
         include: leadInclude,
       });
-      if (assignedToId) await auditAssignment(tx, lead.id, null, assignedToId, access);
+      if (assignee) {
+        await auditAssignment(tx, lead.id, null, assignedToId, access);
+        await notifyAssigned(tx, { userId: assignee.user.id, leads: [lead], actorId: access.user.id });
+      }
       return lead;
     });
   } catch (e) {
@@ -301,7 +305,11 @@ export async function updateLead(id, input, access, assignAccess) {
       // Clear stale fields when status moves away from them
       if (data.status && data.status !== "LOST") data.lostReason = null;
       if (data.status && data.status !== existing.status) data.statusChangedAt = new Date();
-      return tx.lead.update({ where: { id }, data, include: leadInclude });
+      const lead = await tx.lead.update({ where: { id }, data, include: leadInclude });
+      if (lead.status === "WON" && existing.status !== "WON") {
+        await notifyWon(tx, { lead, actorId: access.user.id });
+      }
+      return lead;
     });
   } catch (e) {
     if (e.code === "P2002")
@@ -379,7 +387,7 @@ export async function listAssignees(access) {
 async function findAssignee(tx, assignedToId, access) {
   const assignee = await tx.employee.findFirst({
     where: { AND: [{ id: assignedToId }, assigneeWhere(access)] },
-    select: { id: true, user: { select: { name: true } } },
+    select: { id: true, user: { select: { id: true, name: true } } },
   });
   if (!assignee) throw new ApiError(400, "Select an active Sales employee you can assign leads to.");
   return assignee;
@@ -399,7 +407,7 @@ async function assignInTransaction(tx, { leadIds, assignedToId }, access) {
   const assignee = await findAssignee(tx, assignedToId, access);
   const leads = await tx.lead.findMany({
     where: { AND: [{ id: { in: leadIds } }, leadScope(access)] },
-    select: { id: true, assignedToId: true, seller: { select: { id: true } } },
+    select: { id: true, customerName: true, assignedToId: true, seller: { select: { id: true } } },
   });
   // All or nothing, so the user never has to work out which leads were left behind.
   if (leads.length !== leadIds.length) throw new ApiError(404, "One or more leads were not found.");
@@ -416,6 +424,7 @@ async function assignInTransaction(tx, { leadIds, assignedToId }, access) {
   for (const lead of changed) {
     await auditAssignment(tx, lead.id, lead.assignedToId, assignedToId, access);
   }
+  await notifyAssigned(tx, { userId: assignee.user.id, leads: changed, actorId: access.user.id });
   return { assignedCount: changed.length, assignedTo: { id: assignee.id, name: assignee.user.name } };
 }
 

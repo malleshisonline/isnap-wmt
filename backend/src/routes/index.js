@@ -18,6 +18,7 @@ import {
   rolesRouter,
 } from "../modules/admin/access-control/access.routes.js";
 
+import notificationRoutes from "../modules/shared/notifications/notifications.routes.js";
 import SellerPortalRouter from "../modules/seller/seller.routes.js";
 
 const router = Router();
@@ -50,6 +51,7 @@ router.use('/uploads', uploadsRouter);
 router.use("/roles", rolesRouter);
 router.use("/permissions", permissionsRouter);
 router.use("/access", accessRouter);
+router.use("/notifications", notificationRoutes);
 
 //seller Module Routes
 router.use("/seller-portal",SellerPortalRouter)

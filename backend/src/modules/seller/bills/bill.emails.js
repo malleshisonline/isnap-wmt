@@ -15,6 +15,9 @@ const SUBJECTS = {
   overdue: (bill) => `Overdue: your iSnap monthly bill of ${rupees(bill.totalAmount)}`,
 };
 
+// Also the title of the in-app notification
+export const billTitle = (stage, bill) => SUBJECTS[stage](bill);
+
 // Null when the bill was paid or cancelled after the email was queued: then nothing is sent
 const findDueBill = async (id) => {
   const bill = await prisma.monthlyBill.findUnique({ where: { id }, include: { sellerProfile: true } });
@@ -32,7 +35,7 @@ export async function sendBillReminder({ to, data }) {
   if (!bill) return;
   await sendMail({
     to,
-    subject: SUBJECTS[data.stage](bill),
+    subject: billTitle(data.stage, bill),
     text: [
       `Hello ${bill.sellerProfile.sellerName},`,
       "",
